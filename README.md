@@ -82,8 +82,9 @@ pnpm dev
 anything missing. To try the Studio without installing a compiler, create a
 Raspberry Pi project: its Python simulation runs in the browser.
 
-Open [Studio](http://localhost:3000/studio). Configure **Studio → Assistant → Configure AI providers** or set
-`GEMINI_API_KEY` / `GROQ_API_KEY` in `frontend/.env.local` and restart the backend.
+Open [Studio](http://localhost:3000/studio). Configure **Studio → Assistant → Configure AI providers** (then press
+**Test Connection**, which makes a real request with the assistant's tools) or set `GEMINI_API_KEY`, `GROQ_API_KEY`,
+`OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `frontend/.env.local` and restart the backend.
 Editing, examples and Python syntax checks work without AI credentials. Cloud
 providers may charge for usage. Local models need their model files downloaded first.
 
@@ -120,8 +121,8 @@ Undo and Redo step through saved revisions, and removing a part offers to
    simulates the Python script (the first run downloads the interpreter, about
    13 MB). Press buttons and move
    potentiometer sliders in the circuit view while it runs; connected LEDs glow
-   with their pin's duty cycle. Serial shows the emulated UART output and
-   Plotter graphs the numbers in it. Signals measures each pin; click the
+   with their pin's duty cycle. Serial shows the emulated UART output, and while a program runs you can type a line
+   to it (it arrives on `Serial` in a sketch, or from `input()` in a script). Plotter graphs the numbers in it. Signals measures each pin; click the
    waveform to place A/B cursors, and export VCD. Stop saves a recording (at
    most 10,000 events; dropped events are reported). Compare saved runs.
 5. Open Wiring check to compare the sketch's pin usage with the circuit.
@@ -209,13 +210,14 @@ production, run `pnpm build`, start FastAPI from `backend/` with
 `pnpm start` from the repository root. Windows uses `.venv\Scripts\python.exe`.
 The full app requires Node, Python and writable persistent storage.
 
-Workspaces use `data/projectcraft.db` and attachments use `data/uploads/`.
+Workspaces use `data/projectcraft.db`.
 Stop the backend before backing up these files, or use SQLite's online backup API.
 `PROJECTCRAFT_DATA_PATH` selects a studio directory; its parent holds runtime data.
 The versioned project catalog remains in `data/projects/`.
 
-This is a trusted single-user/local-network application without built-in login.
-Use authentication at your reverse proxy or a VPN for remote access.
+This is a trusted single-user application without built-in login. Both servers listen on `127.0.0.1`; set
+`PROJECTCRAFT_HOST=0.0.0.0` to serve other machines, and add `PROJECTCRAFT_ALLOWED_HOSTS=your.domain` when it is
+reached by a name. Use authentication at your reverse proxy or a VPN for remote access. See [SECURITY.md](SECURITY.md).
 
 ## Development
 
