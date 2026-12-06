@@ -75,9 +75,14 @@ jobs:
             if curl -fsS http://localhost:3000/api/health > /dev/null; then break; fi
             sleep 1
           done
-          pnpm test:e2e
-          pnpm test:a11y
-          pnpm test:ui
+          for check in test:e2e test:a11y test:ui; do
+            if ! pnpm "$check" > "$RUNNER_TEMP/$check.log" 2>&1; then
+              cat "$RUNNER_TEMP/$check.log"
+              echo "::error title=$check failed::$(tail -c 1500 "$RUNNER_TEMP/$check.log" | sed ':a;N;$!ba;s/\n/%0A/g')"
+              echo "::error title=backend log::$(tail -c 800 "$RUNNER_TEMP/backend.log" | sed ':a;N;$!ba;s/\n/%0A/g')"
+              exit 1
+            fi
+          done
         env:
           PROJECTCRAFT_DATA_PATH: ${{ runner.temp }}/projectcraft-browser/studio
           PLAYWRIGHT_CHANNEL: chrome
