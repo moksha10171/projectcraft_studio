@@ -1,16 +1,18 @@
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime, timezone
 
 from fastapi import APIRouter
 
 from app.agent.settings import WORKSPACE_AGENT_NAME
+from app.agent.providers import DEFAULT_MODELS
 from app.agent.settings import DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL
-from app.config import DB_PATH, PROJECTS_DIR, STUDIO_DIR
 from app.routes.projects import _get_categories, _get_projects
 
 router = APIRouter(tags=["health"])
+log = logging.getLogger(__name__)
 
 
 def _db_status() -> dict:
@@ -19,9 +21,10 @@ def _db_status() -> dict:
         from app.db.models import Workspace
         with SessionLocal() as s:
             count = s.query(Workspace).count()
-        return {"status": "ok", "workspaces": count, "path": str(DB_PATH)}
-    except Exception as exc:
-        return {"status": "error", "error": str(exc)}
+        return {"status": "ok", "workspaces": count}
+    except Exception:
+        log.exception("Database check failed")
+        return {"status": "error"}
 
 
 def _has_key(name: str) -> bool:
@@ -32,7 +35,7 @@ def _has_key(name: str) -> bool:
 def health():
     has_gemini = _has_key("GEMINI_API_KEY")
     has_groq = _has_key("GROQ_API_KEY")
-    has_ai = has_gemini or has_groq
+    has_ai = any(_has_key(f"{name.upper()}_API_KEY") for name in DEFAULT_MODELS)
 
     try:
         projects = _get_projects()
@@ -74,8 +77,6 @@ def health():
                 "status": "ok" if data_ok else "error",
                 "projectCount": project_count,
                 "categoryCount": category_count,
-                "projectsDir": str(PROJECTS_DIR),
-                "studioDir": str(STUDIO_DIR),
             },
             "database": _db_status(),
         },

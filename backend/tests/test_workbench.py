@@ -80,7 +80,7 @@ def test_build_record_and_recording_provenance(client):
 
 
 def test_fresh_install_keeps_legacy_sources(client):
-    client.put('/api/studio/files', json={'workspaceId': 'legacy', 'name': 'main.py', 'content': 'print(1)'})
+    client.put('/api/studio/workspace', json={'workspaceId': 'legacy', 'section': 'codebase', 'data': {'files': [{'name': 'main.py', 'content': 'print(1)'}], 'deviceMode': 'raspberry-pi'}})
     projects = client.get('/api/workbench/projects').json()
     assert next(p for p in projects if p['id'] == 'legacy')['files'][0]['content'] == 'print(1)'
 

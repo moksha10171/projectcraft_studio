@@ -1,18 +1,93 @@
-"""Local compiler checks. Submitted code is never executed or uploaded."""
+"""Local compiler checks. Submitted code is never executed or uploaded, and the compiler is confined (see sandbox)."""
 
 import ast
-import hashlib
-import re
 import asyncio
+import hashlib
+import json
+import logging
+import os
+import re
 import shutil
+import signal
+import subprocess
 import tempfile
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.services import sandbox
+
 router = APIRouter(prefix="/compile", tags=["compiler"])
+log = logging.getLogger(__name__)
+
+TIMEOUT_S = 120
+PARALLEL_BUILDS = 2  # Compilers are heavy; further builds wait their turn.
+_queue: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
+
+
+def _slots() -> asyncio.Semaphore:
+    global _queue
+    loop = asyncio.get_running_loop()
+    if _queue is None or _queue[0] is not loop:
+        _queue = (loop, asyncio.Semaphore(PARALLEL_BUILDS))
+    return _queue[1]
+
+
+@lru_cache(maxsize=4)
+def _arduino_directory(cli: str, key: str, fallback: str) -> str:
+    configured = os.environ.get(f"ARDUINO_DIRECTORIES_{key.upper()}", "").strip()
+    if configured:
+        return configured
+    try:
+        answer = subprocess.run([cli, "config", "get", f"directories.{key}", "--format", "json"], capture_output=True, text=True, timeout=20)
+        value = json.loads(answer.stdout) if answer.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        value = None
+    return value if isinstance(value, str) and value else os.path.expanduser(fallback)
+
+
+def _compiler_command(cli: str, arguments: list[str], temp: str) -> list[str]:
+    if sandbox.mode() != "landlock":
+        return [cli, *arguments]
+    data = _arduino_directory(cli, "data", "~/.arduino15")
+    user = _arduino_directory(cli, "user", "~/Arduino")
+    cache = os.environ.get("ARDUINO_BUILD_CACHE_PATH") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "arduino")
+    os.makedirs(cache, exist_ok=True)
+    extra = [p for p in os.environ.get("PROJECTCRAFT_COMPILER_READ_PATHS", "").split(os.pathsep) if p]
+    return sandbox.command(cli, arguments, read=[data, user, *extra], write=[temp, cache])
+
+
+def _stop(process: asyncio.subprocess.Process) -> None:
+    """End the compiler and the tools it started."""
+    try:
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        pass
+
+
+async def _run_compiler(cli: str, arguments: list[str], temp: str) -> tuple[int, str]:
+    async with _slots():
+        process = await asyncio.create_subprocess_exec(
+            *_compiler_command(cli, arguments, temp), env=sandbox.clean_environment(temp),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=os.name == "posix",
+        )
+        try:
+            output, _ = await asyncio.wait_for(process.communicate(), timeout=TIMEOUT_S)
+        except asyncio.TimeoutError:
+            _stop(process)
+            await process.communicate()
+            raise HTTPException(504, f"Compilation exceeded {TIMEOUT_S} seconds")
+        finally:
+            if process.returncode is None:
+                _stop(process)
+    return process.returncode, output.decode(errors="replace")
 
 
 class SourceFile(BaseModel):
@@ -29,7 +104,7 @@ class CompileRequest(BaseModel):
 
 @router.get("/info")
 def compiler_info():
-    return {"arduinoCli": shutil.which("arduino-cli") is not None, "pythonSyntax": True,
+    return {"arduinoCli": shutil.which("arduino-cli") is not None, "pythonSyntax": True, "sandbox": sandbox.mode(),
             "boards": ["arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"]}
 
 
@@ -40,7 +115,7 @@ async def compile_code(body: CompileRequest):
     names = set()
     for source in body.files:
         path = PurePosixPath(source.name)
-        if path.is_absolute() or ".." in path.parts or "\\" in source.name or ":" in source.name:
+        if str(path) == "." or path.is_absolute() or ".." in path.parts or "\\" in source.name or ":" in source.name or "\0" in source.name:
             raise HTTPException(400, "Use relative project file names without parent traversal")
         if str(path) in names:
             raise HTTPException(400, "Duplicate project file name")
@@ -54,7 +129,7 @@ async def compile_code(body: CompileRequest):
         for source in files:
             try:
                 ast.parse(source.content, filename=source.name)
-            except (SyntaxError, ValueError) as exc:
+            except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
                 errors.append(f"{source.name}:{getattr(exc, 'lineno', 1)}: {getattr(exc, 'msg', str(exc))}")
         return {"valid": not errors, "errors": errors, "engine": "python-ast",
                 "output": "Python syntax check only; imports and GPIO behavior are not executed.",
@@ -66,28 +141,28 @@ async def compile_code(body: CompileRequest):
     ino_files = [f for f in body.files if f.name.endswith(".ino")]
     if not ino_files:
         raise HTTPException(400, "No Arduino sketch (.ino) to compile")
+    if sandbox.mode() != "landlock":
+        for source in body.files:
+            reason = sandbox.unsafe_source(source.name, source.content)
+            if reason:
+                return {"valid": False, "errors": [reason], "engine": "arduino-cli", "board": body.board, "output": reason,
+                        "diagnostics": [{"severity": "error", "message": reason}]}
     # Arduino requires a primary .ino matching its enclosing directory.
     with tempfile.TemporaryDirectory(prefix="projectcraft-") as temp:
         sketch = Path(temp) / "sketch"
         sketch.mkdir()
         primary = next((f for f in ino_files if f.name == "sketch.ino"), ino_files[0])
-        for source in body.files:
-            if Path(source.name).suffix not in {".ino", ".h", ".hpp", ".c", ".cpp", ".S"}:
-                continue
-            dest = sketch / ("sketch.ino" if source is primary else source.name)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(source.content, encoding="utf-8")
-        process = await asyncio.create_subprocess_exec(
-            cli, "compile", "--fqbn", body.board, "--build-path", str(Path(temp) / "build"), str(sketch),
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-        )
         try:
-            output, _ = await asyncio.wait_for(process.communicate(), timeout=120)
-        except asyncio.TimeoutError:
-            process.kill()
-            await process.communicate()
-            raise HTTPException(504, "Compilation exceeded 120 seconds")
-        text = output.decode(errors="replace")[-20_000:]
+            for source in body.files:
+                if Path(source.name).suffix not in {".ino", ".h", ".hpp", ".c", ".cpp", ".S"}:
+                    continue
+                dest = sketch / ("sketch.ino" if source is primary else source.name)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(source.content, encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise HTTPException(400, f"The project files could not be written: {source.name}") from exc
+        status, output = await _run_compiler(cli, ["compile", "--fqbn", body.board, "--build-path", str(Path(temp) / "build"), str(sketch)], temp)
+        text = output[-20_000:]
         diagnostics = []
         for line in text.splitlines():
             match = re.search(r"(?:^|/)([^/:]+\.(?:ino|cpp|c|h|hpp)):(\d+)(?::(\d+))?:\s*(error|warning|fatal error):\s*(.*)", line)
@@ -97,12 +172,12 @@ async def compile_code(body: CompileRequest):
                                     "line": int(number), "column": int(column or 1),
                                     "severity": "warning" if severity == "warning" else "error", "message": message})
         text = text.replace(temp, '<build>')
-        if process.returncode and not diagnostics:
+        if status and not diagnostics:
             diagnostics.append({"severity": "error", "message": text or 'Compiler exited without diagnostics'})
-        result = {"valid": process.returncode == 0, "errors": [] if process.returncode == 0 else [text],
+        result = {"valid": status == 0, "errors": [] if status == 0 else [text],
                   "engine": "arduino-cli", "board": body.board, "output": text, "diagnostics": diagnostics}
         artifact = Path(temp) / 'build' / 'sketch.ino.hex'
-        if body.includeArtifact and process.returncode == 0 and artifact.is_file():
+        if body.includeArtifact and status == 0 and artifact.is_file():
             content = artifact.read_text()
             result['artifact'] = {"format": "intel-hex", "content": content,
                                   "sha256": hashlib.sha256(content.encode()).hexdigest()}

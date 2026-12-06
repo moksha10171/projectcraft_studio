@@ -40,9 +40,10 @@ def test_codebase_snapshot_removes_deleted_files_and_restores_pi_mode(client):
     assert snapshot['deviceMode'] == 'raspberry-pi' and snapshot['wiring'] is None
 
 
-def test_upload_workspace_cannot_escape_data_folder(client):
-    result = client.post('/api/studio/uploads?workspaceId=../../escape', files={'file': ('file.txt', io.BytesIO(b'test'), 'text/plain')})
-    assert result.status_code == 400
+def test_endpoints_the_interface_never_used_are_gone(client):
+    assert client.post('/api/studio/uploads?workspaceId=x', files={'file': ('a.txt', io.BytesIO(b'x'), 'text/plain')}).status_code in (404, 405)
+    assert client.put('/api/studio/files', json={'workspaceId': 'x', 'name': 'a.py', 'content': ''}).status_code in (404, 405)
+    assert client.get('/api/studio/wiring').status_code in (404, 405)
 
 
 def test_project_pagination_rejects_negative_values(client):

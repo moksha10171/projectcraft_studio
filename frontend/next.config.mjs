@@ -5,6 +5,8 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const monorepoRoot = path.join(projectRoot, '..')
 
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:8000'
+// React's development build needs eval; production only needs WebAssembly, for the Python interpreter.
+const scriptEval = process.env.NODE_ENV === 'production' ? "'wasm-unsafe-eval'" : "'unsafe-eval'"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -25,6 +27,7 @@ const nextConfig = {
       { source: '/api/projects/:path*', destination: `${backendUrl}/api/projects/:path*` },
       { source: '/api/agent/info', destination: `${backendUrl}/api/agent/info` },
       { source: '/api/agent/models', destination: `${backendUrl}/api/agent/models` },
+      { source: '/api/agent/test', destination: `${backendUrl}/api/agent/test` },
       { source: '/api/agent/client-results/:id', destination: `${backendUrl}/api/agent/client-results/:id` },
       { source: '/api/agent', destination: `${backendUrl}/api/agent` },
       { source: '/api/compile/:path*', destination: `${backendUrl}/api/compile/:path*` },
@@ -43,6 +46,8 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
+    // The default 30 s cuts off a first compile (which can take two minutes) and a model that thinks for long.
+    proxyTimeout: 180_000,
   },
   async headers() {
     return [
@@ -53,14 +58,19 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+              `script-src 'self' 'unsafe-inline' ${scriptEval}`,
               "worker-src 'self' blob:",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https: blob:",
               "font-src 'self' data:",
               // 3D board models are embedded from Sketchfab only after the visitor asks to load one.
               "frame-src https://sketchfab.com",
-              "connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com https://api.openai.com https://api.anthropic.com",
+              // AI providers are called by the backend, never by the page.
+              "connect-src 'self'",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+              "frame-ancestors 'none'",
             ].join('; '),
           },
           { key: 'X-Frame-Options', value: 'DENY' },

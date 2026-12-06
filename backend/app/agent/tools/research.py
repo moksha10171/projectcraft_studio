@@ -7,10 +7,14 @@ readable text. This gives any provider benefit from real web research.
 
 from __future__ import annotations
 
+import asyncio
+import ipaddress
 import logging
 import os
 import re
+import socket
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -20,6 +24,8 @@ SCRAPE_MAX_CHARS = 3000
 SCRAPE_TIMEOUT = 10.0
 SUMMARY_MAX_CHARS = 6000
 MAX_SCRAPE_URLS = 3
+SCRAPE_MAX_BYTES = 1_000_000
+MAX_REDIRECTS = 3
 
 
 # ── Search providers ──────────────────────────────────────────────────────────
@@ -50,10 +56,10 @@ async def _search_brave(query: str, num: int = 5) -> list[dict]:
     key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
     if not key:
         return []
-    q = query.replace(" ", "+")
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.get(
-            f"https://api.search.brave.com/res/v1/web/search?q={q}&count={num}",
+            "https://api.search.brave.com/res/v1/web/search",
+            params={"q": query[:400], "count": num},
             headers={"Accept": "application/json", "X-Subscription-Token": key},
         )
         resp.raise_for_status()
@@ -100,26 +106,47 @@ def _extract_text_selectolax(html: str) -> str:
         return ""
 
 
-async def _scrape_url(url: str) -> str:
-    if not url or not url.startswith("http"):
-        return ""
+async def _public_address(url: str) -> bool:
+    """Only pages on the public internet are read: a search result or redirect must not reach local services."""
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        return False
     try:
-        async with httpx.AsyncClient(
-            timeout=SCRAPE_TIMEOUT,
-            follow_redirects=True,
-            headers={"User-Agent": "ProjectCraft-Research/1.0 (+https://github.com/projectcraft)"},
-        ) as client:
-            resp = await client.get(url)
-            if resp.status_code >= 400:
-                return ""
-            content_type = resp.headers.get("content-type", "")
-            if "text/html" not in content_type and "text/plain" not in content_type:
-                return ""
-            html = resp.text
+        found = await asyncio.get_running_loop().getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
+        return bool(found) and all(ipaddress.ip_address(item[4][0].split("%")[0]).is_global for item in found)
+    except (OSError, ValueError):
+        return False
 
+
+async def _fetch_page(url: str) -> str:
+    """The text of one page, following only redirects that stay public, and reading a bounded amount."""
+    async with httpx.AsyncClient(timeout=SCRAPE_TIMEOUT, headers={"User-Agent": "ProjectCraft-Research/1.0"}) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            if not await _public_address(url):
+                return ""
+            async with client.stream("GET", url) as response:
+                if response.is_redirect:
+                    url = urljoin(url, response.headers.get("location", ""))
+                    continue
+                content_type = response.headers.get("content-type", "")
+                if response.status_code >= 400 or ("text/html" not in content_type and "text/plain" not in content_type):
+                    return ""
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body += chunk
+                    if len(body) >= SCRAPE_MAX_BYTES:
+                        break
+                return bytes(body[:SCRAPE_MAX_BYTES]).decode(response.encoding or "utf-8", errors="replace")
+    return ""
+
+
+async def _scrape_url(url: str) -> str:
+    try:
+        html = await _fetch_page(url or "")
+        if not html:
+            return ""
         # Try selectolax first (faster), fall back to bs4
-        text = _extract_text_selectolax(html) or _extract_text_bs4(html)
-        return text
+        return _extract_text_selectolax(html) or _extract_text_bs4(html)
     except Exception as exc:
         log.debug("Scrape failed for %s: %s", url, exc)
         return ""
@@ -164,7 +191,6 @@ async def web_search(query: str, context: str = "") -> dict[str, Any]:
     summary = "\n".join(summary_parts) or "No results found."
 
     # Scrape top URLs in parallel
-    import asyncio
     urls_to_scrape = [r["url"] for r in results[:MAX_SCRAPE_URLS] if r.get("url")]
     scraped_texts = await asyncio.gather(*[_scrape_url(url) for url in urls_to_scrape], return_exceptions=True)
 

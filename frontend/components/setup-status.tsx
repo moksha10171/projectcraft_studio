@@ -5,7 +5,7 @@ import Link from "next/link"
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-interface Health { checks?: { environment?: { hasGeminiKey?: boolean; hasGroqKey?: boolean } } }
+interface Health { checks?: { environment?: { hasAiProvider?: boolean } } }
 type State = { kind: "checking" } | { kind: "offline" } | { kind: "online"; serverKey: boolean }
 
 /** Whether this installation's backend answers, and whether it holds an AI key. Both come from /api/health. */
@@ -18,7 +18,7 @@ export function SetupStatus() {
       if (!response.ok) throw new Error("health check failed")
       const health = (await response.json()) as Health
       const environment = health.checks?.environment
-      setState({ kind: "online", serverKey: !!(environment?.hasGeminiKey || environment?.hasGroqKey) })
+      setState({ kind: "online", serverKey: !!environment?.hasAiProvider })
     } catch { setState({ kind: "offline" }) }
   }, [])
   useEffect(() => { void check() }, [check])

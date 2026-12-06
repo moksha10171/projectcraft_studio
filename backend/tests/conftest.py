@@ -6,6 +6,7 @@ from pathlib import Path
 # Set before importing app.config: validation never touches developer workspaces.
 _test_data = tempfile.TemporaryDirectory(prefix="projectcraft-tests-")
 os.environ["PROJECTCRAFT_DATA_PATH"] = str(Path(_test_data.name) / "studio")
+os.environ["PROJECTCRAFT_ALLOWED_HOSTS"] = "testserver"  # The name FastAPI's test client sends.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest

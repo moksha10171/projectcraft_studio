@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    AgentTurn, ChatMessage, ProjectFile, ToolCallRecord, Upload,
+    AgentTurn, ChatMessage, ProjectFile, ToolCallRecord,
     UsageLog, Wiring, Workspace,
 )
 
@@ -318,48 +318,6 @@ def upsert_wiring(session: Session, workspace_id: str, manifest: dict) -> Wiring
     session.flush()
     return row
 
-
-# ── Uploads ───────────────────────────────────────────────────────────────────
-
-def create_upload(
-    session: Session,
-    workspace_id: str,
-    *,
-    filename: str,
-    path: str,
-    mime_type: str | None = None,
-    size: int | None = None,
-) -> Upload:
-    up = Upload(
-        id=_uid(),
-        workspace_id=workspace_id,
-        filename=filename,
-        path=path,
-        mime_type=mime_type,
-        size=size,
-    )
-    session.add(up)
-    session.flush()
-    return up
-
-
-def list_uploads(session: Session, workspace_id: str, enabled_only: bool = True) -> list[Upload]:
-    q = session.query(Upload).filter_by(workspace_id=workspace_id)
-    if enabled_only:
-        q = q.filter_by(enabled=True)
-    return q.order_by(Upload.created_at.desc()).all()
-
-
-def disable_upload(session: Session, upload_id: str) -> bool:
-    up = session.get(Upload, upload_id)
-    if not up:
-        return False
-    up.enabled = False
-    session.flush()
-    return True
-
-
-# ── Usage log ─────────────────────────────────────────────────────────────────
 
 def log_usage(
     session: Session,

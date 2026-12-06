@@ -25,7 +25,6 @@ if _env_data:
     DATA_ROOT = STUDIO_DIR.parent
 
 DB_PATH = DATA_ROOT / "projectcraft.db"
-UPLOADS_DIR = DATA_ROOT / "uploads"
 
 API_PREFIX = "/api"
 CORS_ORIGINS = os.environ.get(

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import API_PREFIX, CORS_ORIGINS
 from app.db.engine import init_db
 from app.routes import agent, health, projects, studio, compile, workbench
+from app.security import RequestGuard
 
 
 @asynccontextmanager
@@ -16,6 +17,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ProjectCraft API", version="0.1.0", lifespan=lifespan)
 
+# Added first, so it runs inside CORS and its refusals stay readable to allowed origins.
+app.add_middleware(RequestGuard, origins=CORS_ORIGINS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in CORS_ORIGINS if o.strip()],

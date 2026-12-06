@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "dev": "next dev",
+    "dev": "node ../scripts/frontend.mjs dev",
     "env:init": "node ../scripts/init-env.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "start": "next start",
+    "start": "node ../scripts/frontend.mjs start",
     "type-check": "tsc --noEmit",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
