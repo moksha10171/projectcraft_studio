@@ -24,6 +24,8 @@ export function decodeHex(hex: string): Uint16Array {
   return new Uint16Array(bytes.buffer)
 }
 
+const RX_LIMIT = 1024 // Typed bytes waiting for the sketch to read them.
+
 export class UnoEngine implements Engine {
   readonly cpu: CPU
   readonly ports: { B: AVRIOPort; C: AVRIOPort; D: AVRIOPort }
@@ -37,6 +39,8 @@ export class UnoEngine implements Engine {
   private frameStart = 0
   private highCycles: Record<string, number> = {}
   private highSince: Record<string, number> = {}
+  private incoming: number[] = []
+  private feeding = false
 
   constructor(hex: string) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
@@ -100,6 +104,25 @@ export class UnoEngine implements Engine {
     if (this.adc.channelValues[channel] === rounded) return
     this.adc.channelValues[channel] = rounded
     this.push({ timeUs: this.timeUs, pin: `A${channel}`, volts: rounded })
+  }
+  /**
+   * Type into the sketch's UART. Bytes arrive at the sketch's baud rate once it has called Serial.begin(),
+   * one at a time, each after the previous one was read.
+   */
+  serial(text: string): boolean {
+    const bytes = new TextEncoder().encode(text)
+    if (this.incoming.length + bytes.length > RX_LIMIT) return false
+    this.incoming.push(...bytes)
+    this.push({ timeUs: this.timeUs, rx: text })
+    if (!this.feeding) this.feed()
+    return true
+  }
+  private feed = () => {
+    this.feeding = this.incoming.length > 0
+    if (!this.feeding) return
+    const unread = this.cpu.data[usart0Config.UCSRA] & 0x80 // RXC: the last byte has not been read yet.
+    if (!unread && !this.usart.rxBusy && this.usart.writeByte(this.incoming[0])) this.incoming.shift()
+    this.cpu.addClockEvent(this.feed, Math.max(1600, Math.round(this.clockHz * 10 / this.usart.baudRate))) // About one character time.
   }
   run(us: number) { this.advance(us * 16) }
   advance(cycles: number) {

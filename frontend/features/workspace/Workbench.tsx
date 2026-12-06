@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Square, Sun, Upload, X } from 'lucide-react'
+import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -16,6 +16,8 @@ import { Signals } from '../execution/Signals'
 import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
+import { SerialMonitor } from './SerialMonitor'
+import { ConfirmButton } from './ConfirmButton'
 import { ResultsPanel } from './ResultsPanel'
 import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
 import { FileSection } from './FileSection'
@@ -71,6 +73,7 @@ export default function Workbench() {
   const [dialog, setDialog] = useState(false)
   const [nameEdit, setNameEdit] = useState<string | null>(null) // Text in the header field while it is being edited.
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
+  const [waiting, setWaiting] = useState(false)
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
   const building = builder !== null
@@ -94,7 +97,7 @@ export default function Workbench() {
 
   const stop = useCallback(async () => {
     if (stopTask.current) return stopTask.current
-    worker.current?.terminate(); worker.current = null; setRunning(false); setStates({}); setLevels({}); setNotice('')
+    worker.current?.terminate(); worker.current = null; setRunning(false); setWaiting(false); setStates({}); setLevels({}); setNotice('')
     const execution = executing.current; executing.current = null
     const recording = { events: [...trace.current], durationUs: clock.current, dropped: lost.current }
     const task = (async () => {
@@ -238,7 +241,7 @@ export default function Workbench() {
     setError(''); trace.current = []; clock.current = 0; lost.current = 0; pressed.current.clear()
     setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({})
     // Stay on a live view the user already chose; otherwise show text output if the program prints any.
-    const prints = content.files.some(f => /\bSerial\.print|\bprint\(/.test(f.content))
+    const prints = content.files.some(f => /\bSerial\.(?:print|read|available|parse)|\bprint\(|\binput\(/.test(f.content))
     setResults(tab => ['serial', 'plotter', 'signals'].includes(tab) ? tab : prints ? 'serial' : 'signals')
     setSurface(view => view === 'code' ? 'circuit' : view) // On a phone, show the parts that are about to change.
     const instance = new Worker(new URL('../execution/sim.worker.ts', import.meta.url), { type: 'module' })
@@ -251,7 +254,7 @@ export default function Workbench() {
         if (data.notice) setNotice(data.notice)
         const capacity = Math.max(0, 10_000 - trace.current.length)
         trace.current.push(...data.events.slice(0, capacity)); lost.current = Math.max(lost.current, data.dropped || 0) + Math.max(0, data.events.length - capacity)
-        clock.current = data.timeUs; setTimeUs(data.timeUs); setStates(data.states); setLevels(previous => smoothLevels(previous, data.levels || {})); const nextTiming = trackTiming(timingRef.current, data.events); if (nextTiming !== timingRef.current) { timingRef.current = nextTiming; setTiming(nextTiming) } setDropped(lost.current); setEvents([...trace.current])
+        clock.current = data.timeUs; setTimeUs(data.timeUs); setStates(data.states); setLevels(previous => smoothLevels(previous, data.levels || {})); const nextTiming = trackTiming(timingRef.current, data.events); if (nextTiming !== timingRef.current) { timingRef.current = nextTiming; setTiming(nextTiming) } setDropped(lost.current); setEvents([...trace.current]); setWaiting(Boolean(data.waiting))
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
@@ -270,6 +273,20 @@ export default function Workbench() {
     for (const [channel, volts] of Object.entries(analogInputs(draftRef.current.circuit, potsRef.current))) worker.current?.postMessage({ type: 'analog', channel: Number(channel), volts })
   }
 
+  const removeProject = async () => {
+    const doomed = projectRef.current
+    if (!doomed) return
+    try {
+      await stop(); await persist().catch(() => { /* It is being deleted either way. */ })
+      await request(`/projects/${doomed.id}`, { method: 'DELETE' })
+      cache.remove(`projectcraft:draft:${doomed.id}`); cache.remove('projectcraft:last-project')
+      const rest = projects.filter(p => p.id !== doomed.id)
+      projectRef.current = null; draftRef.current = null
+      setProjects(rest); setProject(null); setDraft(null); setRuns([]); setPatches([]); setRun(null); setEvents([]); setTimeUs(0); setRemoved(null); setError(''); setAssistant(false); setRailOpen(false)
+      if (rest.length) await activate(await request<Project>(`/projects/${rest[0].id}`))
+      else setDialog(true)
+    } catch (e) { setError(e instanceof Error ? e.message : 'The project could not be deleted') }
+  }
   const downloadDraft = () => {
     if (!projectRef.current || !draftRef.current) return
     const raw = cache.get(`projectcraft:draft:${projectRef.current.id}`)
@@ -381,6 +398,7 @@ export default function Workbench() {
           <button type="button" className="rail-action" onClick={() => { setRailOpen(false); setDialog(true) }}><Plus size={15} />New Project</button>
           <button type="button" className="rail-action" onClick={() => importInput.current?.click()}><Upload size={15} />Import Project</button>
           <button type="button" className="rail-action" disabled={!project} onClick={() => { setRailOpen(false); setResults('runs'); setSurface('results') }}><History size={15} />Run History<span className="count">{runs.length}</span></button>
+          {project && <ConfirmButton key={project.id} className="rail-action" label="Delete Project" confirmLabel="Confirm Delete" accessibleName={project.name} icon={<Trash2 size={15} />} disabled={building} onConfirm={() => void removeProject()} />}
         </div>
         <FileSection key={project?.id} draft={draft} activeFile={currentFile?.name} onOpen={name => { setActiveFile(name); setSurface('code'); setRailOpen(false) }} onChange={(files, active) => { if (draftRef.current) { change({ ...draftRef.current, files }); setActiveFile(active) } }} />
         <div className="rail-footer"><span className="eyebrow"><span className="status-dot" />Local Workspace</span><p>Your files and your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/projectcraft_studio" target="_blank" rel="noreferrer">Source and Setup ↗</a></div></aside>
@@ -407,7 +425,7 @@ export default function Workbench() {
               {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
               {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
-              {results === 'serial' && <><div className="result-caption">{events.some(e => e.serial) ? 'Serial output · simulated time' : draft.boardId === 'pi4' ? 'No output yet. Run a script that calls print().' : 'No serial output yet. Run a sketch that calls Serial.print().'}</div><pre className="serial-output">{events.filter(e => e.serial).map(e => e.serial).join('')}</pre></>}
+              {results === 'serial' && <SerialMonitor events={events} running={running} waiting={waiting} python={draft.boardId === 'pi4'} onSend={line => worker.current?.postMessage({ type: 'serial', text: `${line}\n` })} />}
               {results === 'signals' && <Signals events={events} timeUs={timeUs} dropped={dropped} />}
               {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved recording appears here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span><code>{item.id.slice(0, 8)}</code></button>)}</div>}
               {results === 'compare' && <CompareRuns runs={runs} />}

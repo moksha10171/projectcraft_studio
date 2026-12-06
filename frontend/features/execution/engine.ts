@@ -22,6 +22,10 @@ export interface Engine {
   input(pin: number, high: boolean): void
   /** Optional: apply a voltage (0–5 V) to an analog input. Engines without an ADC leave this undefined. */
   analog?(channel: number, volts: number): void
+  /** Text typed into the serial monitor. Returns false when the program is too far behind to take more. */
+  serial(text: string): boolean
+  /** True while the program is blocked waiting for typed input. */
+  readonly waitingForInput?: boolean
   /** Set when the program stopped on its own (finished or crashed) with a message for the user. */
   readonly notice?: string
 }

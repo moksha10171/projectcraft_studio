@@ -18,10 +18,12 @@ export interface PyodideLike {
 export type PyodideLoader = () => Promise<PyodideLike>
 export interface PythonFile { name: string; content: string }
 
-type Raw = ['p', number, string, number] | ['s', number, string] | ['d', number, string, number | null]
+type Raw = ['p', number, string, number] | ['s', number, string] | ['d', number, string, number | null] | ['w', number, boolean]
 interface Outcome { events: Raw[]; endUs: number; ended: boolean; error: string | null; truncated: boolean }
 
 export const MAX_SIM_SECONDS = 30
+/** An input extends the simulated horizon, so an interactive script can be used for longer, up to this. */
+const MAX_HORIZON_US = 600e6
 const RETAINED = 4000 // Per drain window, matching the Uno adapter's buffer.
 
 export class PythonEngine implements Engine {
@@ -33,6 +35,8 @@ export class PythonEngine implements Engine {
   private cursor = 0
   private outcome!: Outcome
   private timeline: [number, number, boolean][] = []
+  private typed: [number, string][] = []
+  waitingForInput = false
   private duty: Record<string, number> = {}
   private pending: TraceEvent[] = []
   private windowHigh: Record<string, number> = {}
@@ -60,7 +64,9 @@ export class PythonEngine implements Engine {
   }
 
   private simulate() {
-    const args = JSON.stringify({ main: this.main, limitUs: this.maxUs, inputs: this.timeline })
+    const lastInput = Math.max(0, ...this.timeline.map(item => item[0]), ...this.typed.map(item => item[0]))
+    const limitUs = Math.max(this.maxUs, Math.min(MAX_HORIZON_US, lastInput + this.maxUs))
+    const args = JSON.stringify({ main: this.main, limitUs, inputs: this.timeline, typed: this.typed })
     const text = this.pyodide.globals.get('__run')(args)
     this.outcome = JSON.parse(text) as Outcome
     this.events = this.outcome.events
@@ -75,6 +81,7 @@ export class PythonEngine implements Engine {
         this.states[event[2]] = event[3]
         this.push({ timeUs: event[1], pin: event[2], value: event[3] })
       } else if (event[0] === 's') this.push({ timeUs: event[1], serial: event[2] })
+      else if (event[0] === 'w') this.waitingForInput = event[2]
       else if (event[3] === null) delete this.duty[event[2]]
       else this.duty[event[2]] = event[3] / 100
     }
@@ -102,7 +109,8 @@ export class PythonEngine implements Engine {
       this.notice = this.outcome.error ? `The script stopped with an error: ${this.outcome.error}` : 'The script finished. Pin levels stay as the script left them.'
     } else if (!this.noticed && this.timeUs >= this.outcome.endUs) {
       this.noticed = true
-      this.notice = `Simulation stopped at the ${this.maxUs / 1e6} s limit; a script that never ends is cut off there.`
+      this.notice = this.waitingForInput ? 'The script is waiting for input. Type a line in the Serial tab and press Send.'
+        : `Simulation stopped at the ${Math.round(this.outcome.endUs / 1e6)} s limit; a script that never ends is cut off there.`
     }
   }
 
@@ -125,8 +133,22 @@ export class PythonEngine implements Engine {
     if (last ? last[2] === high : high) return // No change from what the script already saw.
     // Applied 1 µs after the playhead so every event up to the playhead is identical in the new run.
     this.timeline.push([Math.round(this.timeUs) + 1, pin, high])
+    this.replay()
+  }
+
+  serial(text: string): boolean {
+    if (this.timeUs >= MAX_HORIZON_US) return false
+    this.typed.push([Math.round(this.timeUs) + 1, text])
+    this.replay()
+    this.push({ timeUs: this.timeUs, rx: text })
+    return true
+  }
+
+  /** Run the script again with the newest input and carry on from the playhead. */
+  private replay() {
+    const seen = Math.min(this.timeUs, this.outcome.endUs) // Past a cut-off, nothing has been shown yet.
     this.simulate()
-    this.cursor = this.events.findIndex(event => event[1] > this.timeUs)
+    this.cursor = this.events.findIndex(event => event[1] > seen)
     if (this.cursor < 0) this.cursor = this.events.length
     this.noticed = false
     this.notice = undefined

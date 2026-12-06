@@ -49,6 +49,20 @@ export function serialPlot(events: TraceEvent[]): SerialPlot {
   return { samples: samples.slice(-MAX_SAMPLES), series, lines }
 }
 
+/** The serial monitor's text in order, with what the user typed kept apart from what the program sent. */
+export function transcript(events: TraceEvent[]): { typed: boolean; text: string }[] {
+  const parts: { typed: boolean; text: string }[] = []
+  for (const event of events) {
+    if (event.rx) parts.push({ typed: true, text: event.rx })
+    else if (event.serial) {
+      const last = parts.at(-1)
+      if (last && !last.typed) last.text += event.serial
+      else parts.push({ typed: false, text: event.serial })
+    }
+  }
+  return parts
+}
+
 export function toCsv(plot: SerialPlot): string {
   const quote = (text: string) => /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   const rows = [['time_us', ...plot.series].map(quote).join(',')]

@@ -3,12 +3,14 @@ import type { Engine } from './engine'
 import { UnoEngine } from './avr-engine'
 import { PythonEngine, type PyodideLike } from './python-engine'
 import { runBatch } from './batch'
+import { BLOCKED_NAVIGATOR, lockdown } from './lockdown'
 
 let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
 const waitingInputs = new Map<number, boolean>(), waitingAnalog = new Map<number, number>()
+const waitingText: string[] = []
 let generation = 0 // Bumped on every load/stop so a slow interpreter start cannot resurrect a stopped run.
 function stop() { running = false; generation++; if (timer) clearTimeout(timer); timer = undefined }
 function tick() {
@@ -16,15 +18,19 @@ function tick() {
   try {
     const started = performance.now()
     engine.run(10_000) // Simulation advances by simulated time, never React frames.
-    postMessage({ type: 'frame', timeUs: engine.timeUs, states: engine.states, levels: engine.levels(), events: engine.drain(), dropped: engine.dropped, notice: engine.notice })
+    postMessage({ type: 'frame', timeUs: engine.timeUs, states: engine.states, levels: engine.levels(), events: engine.drain(), dropped: engine.dropped, notice: engine.notice, waiting: Boolean(engine.waitingForInput) })
     timer = setTimeout(tick, Math.max(0, 10 - (performance.now() - started)))
   } catch (error) { stop(); postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Emulation failed' }) }
 }
 /** Pyodide is served from /pyodide (copied from the npm package at build time), not bundled into the worker. */
 async function loadInterpreter(): Promise<PyodideLike> {
   const url = `${self.location.origin}/pyodide/pyodide.mjs`
+  const indexURL = `${self.location.origin}/pyodide/`
   const runtime = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)
-  return runtime.loadPyodide({ indexURL: `${self.location.origin}/pyodide/` })
+  const interpreter = await runtime.loadPyodide({ indexURL })
+  lockdown(self) // The interpreter has everything it needs; user code gets no network or storage.
+  lockdown(self.navigator, BLOCKED_NAVIGATOR)
+  return interpreter
 }
 async function create(data: { board?: string; hex?: string; files?: { name: string; content: string }[]; inputs?: Record<string, boolean> }): Promise<Engine> {
   if (data.board === 'pi4') {
@@ -36,10 +42,13 @@ async function create(data: { board?: string; hex?: string; files?: { name: stri
   for (const [pin, high] of Object.entries(data.inputs || {})) uno.input(Number(pin), Boolean(high))
   return uno
 }
+function type(text: string) {
+  if (engine && !engine.serial(text)) postMessage({ type: 'status', message: 'The program has not read the earlier input yet, so that line was not sent.' })
+}
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      stop(); engine = null; waitingInputs.clear(); waitingAnalog.clear(); const mine = generation
+      stop(); engine = null; waitingInputs.clear(); waitingAnalog.clear(); waitingText.length = 0; const mine = generation
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
@@ -48,12 +57,14 @@ self.onmessage = async ({ data }) => {
       for (const [channel, volts] of Object.entries(data.analog || {})) engine.analog?.(Number(channel), Number(volts))
       for (const [channel, volts] of waitingAnalog) engine.analog?.(channel, volts)
       waitingAnalog.clear()
+      waitingText.splice(0).forEach(type)
       if (typeof data.batchSeconds === 'number') { // Headless run for the assistant: no pacing, one result message.
         postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds) }); engine = null; return
       }
       running = true; postMessage({ type: 'started' }); tick()
     } else if (data.type === 'input') { if (engine) engine.input(data.pin, data.high); else waitingInputs.set(data.pin, data.high) }
     else if (data.type === 'analog') { if (engine) engine.analog?.(data.channel, data.volts); else waitingAnalog.set(data.channel, data.volts) }
+    else if (data.type === 'serial') { if (engine) type(data.text); else waitingText.push(data.text) }
     else if (data.type === 'pause') stop()
     else if (data.type === 'resume' && engine && !running) { running = true; tick() }
     else if (data.type === 'stop') { stop(); engine = null; postMessage({ type: 'stopped' }) }

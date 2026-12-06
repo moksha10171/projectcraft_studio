@@ -4,7 +4,7 @@
  * is deterministic, and the script's pin activity is recorded as a trace. Nothing here talks to hardware.
  *
  * Modelled: GPIO modes, outputs, inputs with pull-ups, software PWM, edge callbacks, LED/PWMLED/Buzzer/
- * Button/Servo/AngularServo/TonalBuzzer, print() output. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
+ * Button/Servo/AngularServo/TonalBuzzer, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
  */
 export const PI_SHIM = String.raw`
 import sys, types, json, heapq, traceback, math, builtins
@@ -18,7 +18,7 @@ _VALID_BCM = set(range(2, 28))
 _EDGE_BUDGET = 40000  # Enough for 30 s of a 50 Hz servo, or about 20 s of a 1 kHz tone.
 
 class _Sim:
-    def __init__(self, limit_us, inputs):
+    def __init__(self, limit_us, inputs, typed):
         self.now = 0
         self.limit = limit_us
         self.events = []
@@ -35,8 +35,11 @@ class _Sim:
         self.edge_budget = _EDGE_BUDGET
         self.truncated = False
         self.numbering = None
+        self.typed = []       # text from the serial monitor that the script has not read yet
         for item in inputs:
             self.at(item[0], (lambda pin, high: lambda: self.drive(pin, high))(item[1], item[2]))
+        for item in typed:
+            self.at(item[0], (lambda text: lambda: self.typed.append(text))(item[1]))
 
     # ---- scheduler -------------------------------------------------------
     def at(self, t, fn):
@@ -75,6 +78,14 @@ class _Sim:
             self.advance(max(t, self.now))
             fn()
         return True
+
+    # ---- typed input ---------------------------------------------------------
+    def readline(self):
+        if not self.typed:
+            self.events.append(['w', self.now, True])
+            self.wait_until(lambda: bool(self.typed))
+            self.events.append(['w', self.now, False])
+        return self.typed.pop(0)
 
     # ---- trace -----------------------------------------------------------
     def emit_pin(self, pin, value):
@@ -598,6 +609,19 @@ class _Out:
     def flush(self):
         pass
 
+class _In:
+    """The serial monitor as standard input: input() waits on the virtual clock for a typed line."""
+    def readline(self, *args):
+        return _s().readline()
+    read = readline
+    def __iter__(self):
+        return self
+    __next__ = readline
+    def isatty(self):
+        return False
+    def flush(self):
+        pass
+
 _real = {}
 def _install(sim):
     global _sim
@@ -622,10 +646,11 @@ def _install(sim):
 
 def __run(args_json):
     args = json.loads(args_json)
-    sim = _Sim(int(args['limitUs']), args['inputs'])
+    sim = _Sim(int(args['limitUs']), args['inputs'], args.get('typed', []))
     _install(sim)
-    old_out, old_err = sys.stdout, sys.stderr
+    old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin
     sys.stdout = sys.stderr = _Out()
+    sys.stdin = _In()
     error = None
     ended = False
     try:
@@ -647,7 +672,7 @@ def __run(args_json):
         frames = [f for f in traceback.extract_tb(exc.__traceback__) if not f.filename.startswith('<')]
         sim.text('Traceback (most recent call last):\n' + ''.join(traceback.format_list(frames)) + error + '\n')
     finally:
-        sys.stdout, sys.stderr = old_out, old_err
+        sys.stdout, sys.stderr, sys.stdin = old_out, old_err, old_in
         if '/home/pyodide' in sys.path:
             sys.path.remove('/home/pyodide')
         for name in list(sys.modules):

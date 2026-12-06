@@ -4,11 +4,11 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import update, select
+from sqlalchemy import delete, update, select
 from sqlalchemy.orm import Session
 
 from app.db import repo
-from app.db.models import ExperimentProject, ExperimentRevision, ExperimentPatch
+from app.db.models import ExperimentProject, ExperimentRevision, ExperimentPatch, ExperimentRun, Workspace
 from app.domain.project import Project, ProjectContent, ProposedFiles, BOARDS, source_hash
 
 
@@ -84,6 +84,19 @@ def step_history(db: Session, project_id: str, base_revision: int, direction: st
         target = _revision(db, project_id, current.redoTo)
         restored_from, redo_to = target.restoredFrom or current.redoTo, target.redoTo
     return save_project(db, project_id, _content(target), current.revision, restored_from, redo_to)
+
+
+def delete_project(db: Session, project_id: str) -> None:
+    """Remove a project and everything recorded about it. This is the one operation that cannot be undone."""
+    get_project(db, project_id)
+    for model in (ExperimentRevision, ExperimentRun, ExperimentPatch):
+        db.execute(delete(model).where(model.project_id == project_id))
+    db.execute(delete(ExperimentProject).where(ExperimentProject.id == project_id))
+    # The assistant's copy of the files and the conversation. Left behind, the files would be imported again.
+    workspace = db.get(Workspace, project_id)
+    if workspace:
+        db.delete(workspace)
+    db.commit()
 
 
 def create_project(db: Session, content: ProjectContent):

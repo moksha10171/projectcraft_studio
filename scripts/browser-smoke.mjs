@@ -259,6 +259,28 @@ try {
     assert.ok(piTrace.some(e => e.pin === 'GPIO17' && e.value === 1), 'the gpiozero callback lit the LED')
   }
 
+  // Typing to a running program, a Python worker without network access, and deleting a project.
+  {
+    const script = 'import js\nprint("fetch:", getattr(js, "fetch", None))\nname = input("Name? ")\nprint("hello", name)\n'
+    await page.locator('input[aria-label="Import project file"]').setInputFiles({ name: 'greeter.py', mimeType: 'text/x-python', buffer: Buffer.from(script) })
+    await page.locator('.code-surface .surface-title', { hasText: 'greeter.py' }).waitFor()
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await page.getByRole('tab', { name: 'Serial' }).click()
+    const typed = page.getByLabel('Serial Input')
+    await page.locator('.serial-output', { hasText: 'Name?' }).waitFor({ timeout: 180_000 })
+    assert.match(await page.locator('.serial-output').innerText(), /fetch: None/, 'user code cannot reach fetch')
+    await typed.fill('Ada')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.locator('.serial-output', { hasText: 'hello Ada' }).waitFor({ timeout: 30_000 })
+    assert.equal(await typed.inputValue(), '')
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    const doomed = await page.locator('#project-switcher').inputValue()
+    await page.getByRole('button', { name: 'Delete Project' }).click()
+    await page.getByRole('button', { name: 'Confirm Delete' }).click()
+    await page.waitForFunction(id => ![...document.querySelectorAll('#project-switcher option')].some(o => o.value === id), doomed, { timeout: 15_000 })
+    assert.equal((await page.request.get(`${origin}/api/workbench/projects/${doomed}`)).status(), 404)
+  }
+
   // Servo and buzzer: what the part shows is derived from the pulses the running program puts on its pin.
   {
     const create = async (board, template, name) => {

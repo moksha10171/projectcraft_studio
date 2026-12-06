@@ -13,7 +13,7 @@ from app.db import repo
 from app.domain.project import Name, Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
 from app.routes.projects import _get_projects
 from app.routes.studio import get_db
-from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch, step_history
+from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch, step_history, delete_project
 from app.services.builds import build_project
 
 router = APIRouter(prefix='/workbench', tags=['workbench'])
@@ -37,12 +37,16 @@ class SignalEvent(Contract):
     timeUs: float = Field(ge=0, allow_inf_nan=False)
     pin: str | None = Field(default=None, pattern=r'^(D(?:[0-9]|1[0-3])|A[0-5]|GPIO(?:[0-9]|1[0-9]|2[0-7]))$')
     value: Literal[0, 1] | None = None
-    # Analog input stimulus applied to A0-A5, in volts. Digital levels use `value`; UART text uses `serial`.
+    # Analog input stimulus applied to A0-A5, in volts. Digital levels use `value`; UART text the program sent
+    # uses `serial`, and text the user typed to it uses `rx`.
     volts: float | None = Field(default=None, ge=0, le=5, allow_inf_nan=False)
     serial: str | None = Field(default=None, max_length=1000)
+    rx: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode='after')
     def one_kind_of_event(self):
+        if self.rx is not None and any(value is not None for value in (self.pin, self.value, self.volts, self.serial)):
+            raise ValueError('Typed serial input is an event of its own')
         if self.volts is not None and (not (self.pin or '').startswith('A') or self.value is not None or self.serial is not None):
             raise ValueError('An analog stimulus needs an A0-A5 pin and no digital value or serial text')
         return self
@@ -357,6 +361,12 @@ def read_project(project_id: str, db: Session = Depends(get_db)):
 @router.put('/projects/{project_id}')
 def update_project(project_id: str, body: SaveProject, db: Session = Depends(get_db)):
     return save_project(db, project_id, body.content, body.baseRevision)
+
+
+@router.delete('/projects/{project_id}')
+def remove_project(project_id: str, db: Session = Depends(get_db)):
+    delete_project(db, project_id)
+    return {'deleted': project_id}
 
 
 @router.post('/projects/{project_id}/undo')

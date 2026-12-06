@@ -1,10 +1,11 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { Bot, ArrowUp, Square, Settings2, X, Check, FileDiff, Loader2, AlertTriangle, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react'
+import { Bot, ArrowUp, Square, Settings2, X, Check, FileDiff, Loader2, AlertTriangle, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquarePlus } from 'lucide-react'
 import { useAgentEngine, type ChatMessage, type ToolCallEntry } from '@/hooks/useAgentEngine'
 import type { ModelConfig } from '@/hooks/useAgentEngine'
 import type { ModelSection } from '@/lib/arduino-studio/agent-types'
 import { ModelSettings } from './ModelSettings'
+import { ConfirmButton } from '../workspace/ConfirmButton'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import type { Project, Patch, Verification } from '../project/types'
 import { Markdown } from './Markdown'
@@ -127,6 +128,13 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
     return () => { if (opener?.isConnected) opener.focus() }
   }, [])
   const pending = patches.filter(p => p.status === 'proposed')
+  const newConversation = async () => {
+    try {
+      const response = await fetch(`/api/studio/workspace?workspaceId=${project.id}&section=chat`, { method: 'DELETE' })
+      if (!response.ok) throw new Error('The conversation could not be cleared')
+      setError(''); setHistory([]); agent.clearHistory(); composer.current?.focus()
+    } catch (e) { setError(e instanceof Error ? e.message : 'The conversation could not be cleared') }
+  }
   useEffect(() => { const el = scroll.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight }, [agent.messages, pending.length])
   const send = async () => {
     if (!input.trim() || busy) return
@@ -137,7 +145,8 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
     {settings ? <ModelSettings models={models} onChange={setModels} /> : <>
       <div className="assistant-intents" role="group" aria-label="Assistant intent">{(['explain', 'debug', 'modify'] as const).map(value => <button aria-pressed={intent === value} key={value} disabled={busy} onClick={() => setIntent(value)}>{INTENT_LABELS[value]}</button>)}</div>
       {agent.messages.length <= 1 && !busy && <div className="assistant-starters" role="group" aria-label="Suggested questions">{STARTERS[intent].map(text => <button type="button" key={text} onClick={() => setInput(text)}>{text}</button>)}</div>}
-      <p className="assistant-context">{project.boardId.toUpperCase()} · revision {project.revision} · {active?.name || 'Server configuration / optional AI'}</p>
+      <div className="assistant-context"><p>{project.boardId.toUpperCase()} · revision {project.revision} · {active?.name || 'Server configuration / optional AI'}</p>
+        {agent.messages.some(message => message.role === 'user') && <ConfirmButton className="small-button" label="New Conversation" confirmLabel="Confirm Clear" icon={<MessageSquarePlus size={13} />} disabled={busy} onConfirm={() => void newConversation()} />}</div>
       <div className="assistant-scroll" ref={scroll} aria-live="polite" tabIndex={0} aria-label="Conversation">{agent.messages.map(message => <Message key={message.id} message={message} />)}
         {busy && agent.status === 'thinking' && <p className="assistant-working"><Loader2 size={12} className="spin" />Working…</p>}
         {pending.map(patch => <Proposal key={patch.id} patch={patch} project={project} busy={busy} onDecision={onDecision} onError={setError} />)}

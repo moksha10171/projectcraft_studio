@@ -60,6 +60,7 @@ jobs:
           PROJECTCRAFT_DIMMER_HEX_FIXTURE: ${{ runner.temp }}/projectcraft-firmware/dimmer.hex
           PROJECTCRAFT_SERVO_HEX_FIXTURE: ${{ runner.temp }}/projectcraft-firmware/servo.hex
           PROJECTCRAFT_BUZZER_HEX_FIXTURE: ${{ runner.temp }}/projectcraft-firmware/buzzer.hex
+          PROJECTCRAFT_ECHO_HEX_FIXTURE: ${{ runner.temp }}/projectcraft-firmware/echo.hex
       - run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: 1

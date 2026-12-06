@@ -101,6 +101,9 @@ def describe(run: dict, current_revision: int, title: str | None = None) -> str:
     for pin, steps in sorted(stimulus.items()):
         shown = ' → '.join(f'{volts:g} V at {_time(at)}' for at, volts in steps[:6])
         lines.append(f'- Analog input {pin} (applied stimulus): {shown}' + (f' … ({len(steps)} changes)' if len(steps) > 6 else ''))
+    typed = ''.join(event.get('rx') or '' for event in run.get('trace') or [])
+    if typed:
+        lines.append(f'Typed to the program by the user ({len(typed)} chars{", first 200 shown" if len(typed) > 200 else ""}): {typed[:200]!r}')
     serial = summary['serial']
     lines.append(f'UART text ({len(serial)} chars{", first 400 shown" if len(serial) > 400 else ""}): {serial[:400]!r}' if serial else 'UART text: none.')
     if run.get('dropped'):
