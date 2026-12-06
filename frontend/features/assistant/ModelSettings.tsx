@@ -1,12 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { Eye, EyeOff, Loader2, Plus, Trash2 } from 'lucide-react'
-import { createModelSection, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS, PROVIDER_MODEL_SUGGESTIONS, type AIProvider, type ModelSection } from '@/lib/arduino-studio/agent-types'
+import { createModelSection, DEFAULT_MAX_TOKENS, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS, PROVIDER_MODEL_SUGGESTIONS, type AIProvider, type ModelSection } from '@/lib/arduino-studio/agent-types'
 import { baseUrlError, cleanName, cleanToken, integerError, nameError, typingName } from '@/lib/text'
 import { ConfirmButton } from '@/features/workspace/ConfirmButton'
 
 const MIN_TOKENS = 512, MAX_TOKENS = 32768
 const PROVIDERS = Object.keys(PROVIDER_LABELS) as AIProvider[]
+interface TestResult { state: 'idle' | 'testing' | 'ok' | 'warning' | 'failed'; message: string }
+const UNTESTED: TestResult = { state: 'idle', message: '' }
 
 /** Problems that would make a request fail, keyed by field. An empty key is allowed: the server may hold one. */
 export function modelErrors(model: ModelSection) {
@@ -20,13 +22,16 @@ export function modelErrors(model: ModelSection) {
 function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model: ModelSection; onActivate: () => void; onUpdate: (changes: Partial<ModelSection>) => void; onRemove: () => void; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen)
   const [showKey, setShowKey] = useState(false)
-  const [tokens, setTokens] = useState(String(model.maxTokens ?? 8192))
-  const [test, setTest] = useState<{ state: 'idle' | 'testing' | 'ok' | 'failed'; message: string }>({ state: 'idle', message: '' })
+  const [tokens, setTokens] = useState(String(model.maxTokens ?? DEFAULT_MAX_TOKENS))
+  const [tested, setTest] = useState<TestResult & { settings: string }>({ ...UNTESTED, settings: '' })
   const errors = modelErrors(model), tokenError = integerError(tokens, 'Max tokens', MIN_TOKENS, MAX_TOKENS)
   const invalid = !!(errors.name || errors.model || errors.baseUrl || tokenError)
   const native = model.supportsNativeTools ?? model.provider !== 'custom'
   const id = (field: string) => `${model.id}-${field}`
-  const update = (changes: Partial<ModelSection>) => { setTest({ state: 'idle', message: '' }); onUpdate(changes) }
+  // A result describes the settings it was asked with; after any change it no longer applies.
+  const settings = JSON.stringify([model.provider, model.apiKey, model.baseUrl, model.model, model.temperature, native])
+  const test = tested.settings === settings ? tested : UNTESTED
+  const update = onUpdate
   // A loaded list belongs to the provider, key and address it was asked with.
   const account = `${model.provider}\n${model.apiKey}\n${model.baseUrl || ''}`
   const [catalog, setCatalog] = useState<{ account: string; loading: boolean; models: string[]; message: string; failed?: boolean }>({ account: '', loading: false, models: [], message: '' })
@@ -44,22 +49,17 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
   }
 
   const runTest = async () => {
-    setTest({ state: 'testing', message: 'Testing the connection…' })
+    const finish = (result: TestResult) => setTest({ ...result, settings })
+    finish({ state: 'testing', message: 'Asking the model to use one of the assistant\u2019s tools\u2026' })
     try {
-      const response = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], modelConfig: { provider: model.provider, apiKey: model.apiKey, model: model.model, baseUrl: model.baseUrl, maxTokens: 16 } }) })
-      if (!response.ok || !response.body) { setTest({ state: 'failed', message: `The server answered HTTP ${response.status}.` }); return }
-      const reader = response.body.getReader(), decoder = new TextDecoder()
-      let received = ''
-      while (true) {
-        const { done, value } = await reader.read()
-        if (value) received += decoder.decode(value, { stream: true })
-        const failure = /"type":\s*"error"[^\n]*?"message":\s*"((?:[^"\\]|\\.)*)"/.exec(received)
-        if (failure) { setTest({ state: 'failed', message: failure[1].slice(0, 200) }); break }
-        if (/"type":\s*"(text_delta|done)"/.test(received)) { setTest({ state: 'ok', message: 'Connected. The provider replied.' }); break }
-        if (done) { setTest({ state: 'failed', message: 'The provider did not reply.' }); break }
-      }
-      void reader.cancel()
-    } catch (error) { setTest({ state: 'failed', message: error instanceof Error ? error.message : 'Network error' }) }
+      const response = await fetch('/api/agent/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        provider: model.provider, apiKey: model.apiKey, baseUrl: model.provider === 'custom' ? model.baseUrl || '' : '', model: model.model, temperature: model.temperature ?? 0.2, supportsNativeTools: native,
+      }) })
+      const body = await response.json().catch(() => null)
+      if (!response.ok || !body) return finish({ state: 'failed', message: typeof body?.detail === 'string' ? body.detail : `The server answered HTTP ${response.status}.` })
+      const took = `(${(body.durationMs / 1000).toFixed(1)} s)`
+      finish({ state: !body.ok ? 'failed' : body.tools === false ? 'warning' : 'ok', message: `${body.message} ${took}` })
+    } catch (error) { finish({ state: 'failed', message: error instanceof Error ? error.message : 'Network error' }) }
   }
 
   return <li className={`model-card ${model.isActive ? 'active' : ''}`}>
@@ -82,7 +82,7 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
       <label className="field"><span>System Prompt Override</span><textarea rows={3} maxLength={20_000} value={model.systemPromptOverride || ''} placeholder="Optional. Leave empty to use the built-in instructions." onChange={e => update({ systemPromptOverride: e.target.value })} /></label>
       <div className="test-row"><button type="button" disabled={invalid || test.state === 'testing'} onClick={() => void runTest()}>{test.state === 'testing' && <Loader2 size={14} className="spin" />}Test Connection</button>
         <ConfirmButton label="Remove" confirmLabel="Confirm Remove" icon={<Trash2 size={14} />} onConfirm={onRemove} /></div>
-      <p role="status" className={test.state === 'failed' ? 'field-error' : 'field-hint'}>{test.message}</p>
+      <p role="status" className={`test-result ${test.state}`}>{test.message}</p>
     </div>}
   </li>
 }

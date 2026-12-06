@@ -76,10 +76,12 @@ TOOLS = [
           'and read back measurements: per-pin frequency, period and duty cycle, analog stimulus and printed/serial text. Use it to verify '
           'behaviour, not just that the code compiles, for example that an LED blinks at 2 Hz or that PWM duty follows a potentiometer. '
           'Uno runs the compiled firmware in AVR8js; Raspberry Pi runs the Python script against a simulated RPi.GPIO/gpiozero. '
-          'Optionally set potentiometer positions (part id -> 0..1) and hold buttons (part ids) from the start. '
+          'Optionally set potentiometer positions (0..1) and hold buttons (part ids) from the start. '
           'It runs in the user\'s open Studio tab and takes a few seconds; it is a simulation, not hardware.',
           {'seconds': {'type': 'number', 'description': 'Simulated seconds to run (default 3, at most 10 for Uno and 30 for Raspberry Pi)'},
-           'pots': {'type': 'object', 'description': 'Potentiometer positions by part id, 0 = terminal 1, 1 = terminal 2', 'additionalProperties': {'type': 'number'}},
+           'pots': {'type': 'array', 'description': 'Potentiometer positions (optional)', 'items': {'type': 'object', 'properties': {
+               'part': {'type': 'string', 'description': 'Potentiometer part id'},
+               'position': {'type': 'number', 'description': '0 = terminal 1, 1 = terminal 2'}}, 'required': ['part', 'position']}},
            'hold': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Button part ids held pressed from the start'}}),
     _tool('BOARD_INFO', 'Board Facts',
           'Pin capabilities and electrical limits of the target board (PWM, analog, interrupt, I2C/SPI pins; logic level; current '
@@ -310,8 +312,10 @@ class ProjectSession:
             return ToolResult(f'ERROR: seconds must be between 0.1 and {limit:g} for this board.', error=True)
         parts = {p.id: p.kind for p in self.project.circuit.parts}
         pots, hold = args.get('pots') or {}, args.get('hold') or []
+        if isinstance(pots, list) and all(isinstance(item, dict) for item in pots):
+            pots = {str(item.get('part')): item.get('position') for item in pots}
         if not isinstance(pots, dict) or not isinstance(hold, list):
-            return ToolResult('ERROR: pots must be an object of part id -> position and hold a list of button ids.', error=True)
+            return ToolResult('ERROR: pots must be a list of {part, position} entries and hold a list of button ids.', error=True)
         for part_id, position in pots.items():
             if parts.get(part_id) != 'potentiometer':
                 return ToolResult(f'ERROR: {part_id} is not a potentiometer in this circuit. Potentiometers: {", ".join(i for i, k in parts.items() if k == "potentiometer") or "none"}.', error=True)

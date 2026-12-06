@@ -202,7 +202,10 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
         signal: abortRef.current.signal,
       });
 
-      if (!resp.ok) throw new Error(`Agent API error: ${resp.status}`);
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => null);
+        throw new Error(typeof body?.detail === 'string' ? body.detail : `The assistant request failed (HTTP ${resp.status}).`);
+      }
       if (!resp.body) throw new Error('No response body');
 
       setStatus('streaming');
@@ -221,6 +224,8 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
 
       let streamingContent = '';
       let thinkingContent = '';
+      // Reading continues after an error: edits drafted before it are still handed over afterwards.
+      let failure = '';
 
       for await (const chunk of parseStream(resp.body)) {
         if (abortRef.current?.signal.aborted) break;
@@ -279,7 +284,7 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
           });
 
         } else if (chunk.type === 'error') {
-          throw new Error(chunk.message);
+          failure = chunk.message;
 
         } else if (chunk.type === 'done') {
           break;
@@ -287,6 +292,11 @@ export function useAgentEngine(_systemPrompt?: string, options?: AgentEngineOpti
       }
 
       updateLastMessage(m => ({ ...m, isStreaming: false }));
+      if (failure) {
+        // Nothing arrived before the error: an empty reply above it would only be noise.
+        setMessages(prev => prev.filter(m => m.id !== assistantMsgId || m.content || m.thinking || m.toolCalls?.length));
+        throw new Error(failure);
+      }
       setStatus('done');
 
     } catch (err) {

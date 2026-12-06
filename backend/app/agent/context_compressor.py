@@ -13,6 +13,7 @@ COMPRESSED_PLACEHOLDER = "[Content compressed — earlier in conversation]"
 class AgentMessage(TypedDict, total=False):
     calls: list[dict]
     call_id: str
+    blocks: list[dict]  # Anthropic's own content blocks, replayed unchanged within one run.
     role: str          # user | assistant | tool_result | tool_use | system
     content: str
     tool: str | None

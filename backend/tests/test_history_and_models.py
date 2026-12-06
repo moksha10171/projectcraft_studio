@@ -1,3 +1,4 @@
+from app.agent import streaming
 import asyncio
 import contextlib
 
@@ -60,19 +61,19 @@ def test_hosted_providers_never_send_a_server_key_to_a_requested_address(monkeyp
 
 def test_gemini_requests_send_the_key_in_a_header_not_the_url(monkeypatch):
     sent = {}
+    original = httpx.AsyncClient
 
-    @contextlib.asynccontextmanager
-    async def fake_stream(self, method, url, json=None, headers=None):
-        sent.update(url=url, headers=headers)
-        yield httpx.Response(400, content=b'refused')
+    def refuse(request):
+        sent.update(url=str(request.url), key=request.headers.get('x-goog-api-key'))
+        return httpx.Response(400, content=b'refused')
 
-    monkeypatch.setattr(httpx.AsyncClient, 'stream', fake_stream)
+    monkeypatch.setattr(streaming.httpx, 'AsyncClient', lambda **kwargs: original(transport=httpx.MockTransport(refuse), **kwargs))
 
     async def drain():
         return [chunk async for chunk in _stream_gemini('g-private', 'gemini-flash-latest', [{'role': 'user', 'content': 'Hi'}], '')]
 
     chunks = asyncio.run(drain())
-    assert sent['headers'] == {'x-goog-api-key': 'g-private'}
+    assert sent['key'] == 'g-private'
     assert 'g-private' not in sent['url'] and b'g-private' not in b''.join(chunks)
     assert sent['url'].startswith('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:')
 

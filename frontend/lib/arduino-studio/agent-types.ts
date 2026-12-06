@@ -38,6 +38,9 @@ export const PROVIDER_BASE_URLS: Record<AIProvider, string> = {
   custom: 'http://localhost:11434/v1',
 };
 
+/** Output limit for a new provider. Reasoning models spend part of it thinking before they answer. */
+export const DEFAULT_MAX_TOKENS = 16384;
+
 // ─── Model Section (a single AI agent config) ────────────────────────────────
 
 export interface ModelSection {
@@ -49,7 +52,7 @@ export interface ModelSection {
   baseUrl?: string;               // Custom provider URL override
   systemPromptOverride?: string;  // Optional custom system prompt
   temperature?: number;           // 0.0–1.0, default 0.2
-  maxTokens?: number;             // Max output tokens, default 8192
+  maxTokens?: number;             // Max output tokens, default DEFAULT_MAX_TOKENS
   supportsNativeTools?: boolean;  // When false, use text tool_call fallback (Ollama etc.)
   isActive: boolean;              // Whether this is the currently selected model
   addedAt: number;                // Timestamp for ordering
@@ -67,7 +70,7 @@ export function createModelSection(
     model: PROVIDER_DEFAULT_MODELS[provider],
     baseUrl: PROVIDER_BASE_URLS[provider],
     temperature: 0.2, // Exact edits and tool arguments favour low randomness.
-    maxTokens: 8192,
+    maxTokens: DEFAULT_MAX_TOKENS,
     supportsNativeTools: provider !== 'custom',
     isActive: false,
     addedAt: Date.now(),

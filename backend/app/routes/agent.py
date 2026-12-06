@@ -1,4 +1,4 @@
-"""Agent routes — /api/agent endpoint drives the full backend loop."""
+"""Agent routes: the assistant loop, provider checks and browser-side tool results."""
 
 from __future__ import annotations
 
@@ -42,64 +42,23 @@ def agent_info():
 
 
 class AgentRequest(BaseModel):
+    model_config = {"extra": "forbid"}
     workspaceId: str = "default"
-    message: str | None = Field(default=None, max_length=50_000)
+    message: str = Field(min_length=1, max_length=50_000)
     modelConfig: dict = Field(default_factory=dict)
     intent: Literal['explain', 'debug', 'modify'] = 'modify'
     mode: Literal["arduino", "raspberry-pi"] = "arduino"
-    messages: list[dict] = Field(default_factory=list, max_length=500)
-    systemPrompt: str = ""
-    tools: list[dict] | None = None
-    useNativeTools: bool = False
 
 
 @router.post("")
 async def agent_post(request: AgentRequest, db: Session = Depends(get_db)):
-    """Full backend agent loop — streams SSE events.
-
-    New body shape (backend-owned loop):
-      { workspaceId, message, modelConfig, mode }
-
-    Legacy shape (single turn, forwarded to old stream_agent) is still
-    accepted while the frontend migration completes:
-      { messages, modelConfig, systemPrompt, tools, useNativeTools }
-    """
-    body = request.model_dump()
-    _ws_id(request.workspaceId)
-
-    workspace_id: str = body.get("workspaceId") or "default"
-    user_message: str | None = body.get("message")
-    model_config: dict = body.get("modelConfig") or {}
-    mode: str = body.get("mode") or "arduino"
-    from app.db.models import ExperimentProject
-    if db.get(ExperimentProject, workspace_id):
-        from app.services.experiments import get_project
-        from app.domain.project import BOARDS
-        mode = BOARDS[get_project(db, workspace_id).boardId]['mode']
-
-    if user_message:
-        # New backend-owned loop path
-        from app.agent.loop import run_agent_loop
-        return StreamingResponse(
-            run_agent_loop(workspace_id, user_message, model_config, mode, db, intent=request.intent),  # type: ignore[arg-type]
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache, no-transform",
-                "X-Accel-Buffering": "no",
-                "Connection": "keep-alive",
-            },
-        )
-
-    # Legacy fallback — single turn (used by ModelManager test button and old frontend)
-    from app.agent.streaming import stream_agent
+    """One user message drives the assistant loop; progress streams back as server-sent events."""
+    from app.agent.loop import run_agent_loop, with_keepalive
+    workspace_id = _ws_id(request.workspaceId)
     return StreamingResponse(
-        stream_agent(body),
+        with_keepalive(run_agent_loop(workspace_id, request.message, request.modelConfig, request.mode, db, intent=request.intent)),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache, no-transform",
-            "X-Accel-Buffering": "no",
-            "Connection": "keep-alive",
-        },
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )
 
 
@@ -120,6 +79,22 @@ async def models(query: ModelQuery):
         raise HTTPException(400, str(error)) from error
     except ModelListError as error:
         raise HTTPException(502, str(error)) from error
+
+
+class ConnectionTest(ModelQuery):
+    model: str = Field(default="", max_length=200)
+    temperature: float = Field(default=0.2, ge=0, le=2, allow_inf_nan=False)
+    supportsNativeTools: bool = True
+
+
+@router.post("/test")
+async def test_connection(query: ConnectionTest):
+    """One short model turn with the assistant's tool definitions, so a bad key, model or schema shows up here."""
+    from app.agent.connection import check_connection
+    try:
+        return await check_connection(query.model_dump())
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
 
 
 class ClientResult(BaseModel):

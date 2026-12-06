@@ -22,6 +22,10 @@ def openai_messages(messages: list[dict]) -> list[dict]:
     return output
 
 
+# Gemini 3 insists on its own signature for replayed calls; this documented value covers calls another model made.
+FOREIGN_SIGNATURE = 'skip_thought_signature_validator'
+
+
 def gemini_messages(messages: list[dict]) -> list[dict]:
     output = []
     for message in messages:
@@ -34,8 +38,11 @@ def gemini_messages(messages: list[dict]) -> list[dict]:
         else:
             if text:
                 parts.append({'text': text})
-            for call in message.get('calls') or []:
-                parts.append({'functionCall': {'name': call['tool'], 'args': call['args']}, **({'thoughtSignature': call['signature']} if call.get('signature') else {})})
+            calls = message.get('calls') or []
+            foreign = not any(call.get('signature') for call in calls)
+            for index, call in enumerate(calls):
+                signature = call.get('signature') or (FOREIGN_SIGNATURE if foreign and index == 0 else None)
+                parts.append({'functionCall': {'name': call['tool'], 'args': call['args']}, **({'thoughtSignature': signature} if signature else {})})
         if parts:
             mapped = 'model' if role == 'assistant' else 'user'
             if output and output[-1]['role'] == mapped:
@@ -50,6 +57,9 @@ def anthropic_messages(messages: list[dict]) -> list[dict]:
     for message in messages:
         role, text = message.get('role', 'user'), message.get('content') or ''
         if role == 'system':
+            continue
+        if role == 'assistant' and message.get('blocks'):
+            output.append({'role': 'assistant', 'content': list(message['blocks'])})
             continue
         blocks = []
         if role in ('tool', 'tool_result') and message.get('call_id'):

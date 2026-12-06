@@ -2,7 +2,6 @@ import json
 
 import pytest
 from app.agent.providers import resolve_provider
-from app.agent.streaming import stream_agent
 from app.agent.tool_pairs import flatten_tool_results_for_api
 
 
@@ -34,11 +33,11 @@ def test_invalid_custom_url(url):
         resolve_provider({"provider": "custom", "model": "local", "baseUrl": url})
 
 
-@pytest.mark.asyncio
-async def test_no_keys_produces_actionable_stream_error():
-    events = [json.loads(chunk.decode()[6:]) async for chunk in stream_agent({"messages": [{"role": "user", "content": "hello"}]})]
-    assert events[0]["type"] == "error"
-    assert "AI provider settings" in events[0]["message"]
+def test_no_keys_message_names_every_way_to_configure(client):
+    with pytest.raises(ValueError, match="AI provider settings"):
+        resolve_provider({})
+    response = client.post('/api/agent/test', json={'provider': 'openai', 'model': 'x'})
+    assert response.status_code == 400 and 'OPENAI_API_KEY' in response.json()['detail']
 
 
 def test_saved_tool_turns_are_valid_provider_messages():

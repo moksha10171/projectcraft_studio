@@ -6,10 +6,12 @@ wiring-check it. When the run ends, a changed draft is verified (if the model di
 final state) and staged as a single proposal for the user to apply or reject.
 
 SSE events: message_start, text_delta, thinking, tool_call_start, tool_call_end, patch_ready, usage, error, done.
+Idle stretches carry comment lines so no proxy gives up on a model or simulation that is still working.
 """
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -22,7 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.agent.context_compressor import AgentMessage, compress_context
 from app.agent.prompt import system_prompt
-from app.agent.providers import resolve_provider
+from app.agent.provider_http import ProviderError
+from app.agent.providers import OPENAI_BASES, resolve_provider
 from app.agent.session import RESULT_LIMIT, TOOL_MAP, ProjectSession, available_tools
 from app.agent.settings import AGENT_DEFAULT_MAX_TOKENS, AGENT_DEFAULT_TEMPERATURE, AGENT_MAX_TURNS
 from app.agent.streaming import _stream_anthropic, _stream_gemini, _stream_openai_compatible
@@ -35,6 +38,49 @@ log = logging.getLogger(__name__)
 
 MAX_TURNS = AGENT_MAX_TURNS
 MAX_CALLS_PER_TURN = 8
+KEEPALIVE_S = 10.0
+ANTHROPIC_DEFAULT_MAX_TOKENS = 16000  # Claude's reasoning counts toward the limit.
+
+
+async def with_keepalive(source: AsyncIterator[bytes], interval: float | None = None) -> AsyncIterator[bytes]:
+    """Pass `source` through, adding an SSE comment whenever it has been quiet for a while."""
+    queue: asyncio.Queue = asyncio.Queue(maxsize=64)
+    end = object()
+
+    async def pump():  # One task drives the source, so its context managers open and close in the same place.
+        try:
+            async for chunk in source:
+                await queue.put(chunk)
+        except Exception as error:  # Re-raised by the consumer.
+            await queue.put(error)
+        else:
+            await queue.put(end)
+
+    task = asyncio.create_task(pump())
+    try:
+        while True:
+            try:
+                item = await asyncio.wait_for(queue.get(), interval or KEEPALIVE_S)
+            except asyncio.TimeoutError:
+                yield b": keepalive\n\n"
+                continue
+            if item is end:
+                return
+            if isinstance(item, Exception):
+                raise item
+            yield item
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+def _number(value, fallback: float, low: float, high: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    return min(high, max(low, number)) if number == number else fallback
 
 
 def _sse(event: dict) -> bytes:
@@ -50,7 +96,7 @@ async def _call_provider_turn(provider, api_key, model, messages, system, tools,
         return _stream_gemini(api_key, model, messages, system, temperature, max_tokens, base_url, tools)
     if provider == "anthropic":
         return _stream_anthropic(api_key, model, messages, system, temperature, max_tokens, tools)
-    default_base = "https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1"
+    default_base = OPENAI_BASES.get(provider, OPENAI_BASES["openai"])
     return _stream_openai_compatible(api_key, model, [{"role": "system", "content": system}, *messages], base_url or default_base,
                                      provider, temperature, max_tokens, tools)
 
@@ -92,8 +138,9 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
     # The snapshot lives only in this request's copy of the message; stored history keeps the user's words.
     history.append({"role": "user", "content": f"{session.snapshot()}\n\n{user_message}"})
 
-    temperature = float(model_config.get("temperature", AGENT_DEFAULT_TEMPERATURE))
-    max_tokens = int(model_config.get("maxTokens") or AGENT_DEFAULT_MAX_TOKENS)
+    temperature = _number(model_config.get("temperature"), AGENT_DEFAULT_TEMPERATURE, 0, 2)
+    default_tokens = max(AGENT_DEFAULT_MAX_TOKENS, ANTHROPIC_DEFAULT_MAX_TOKENS) if provider == "anthropic" else AGENT_DEFAULT_MAX_TOKENS
+    max_tokens = int(_number(model_config.get("maxTokens") or default_tokens, default_tokens, 1, 128_000))
     native = bool(model_config.get("supportsNativeTools", provider != "custom"))
     tool_names = available_tools(intent, session.project.boardId)
     specs = _tool_specs(tool_names)
@@ -104,7 +151,7 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
     for turn_num in range(MAX_TURNS):
         compressed = compress_context(sanitize_tool_pairs(history))
         api_messages = [dict(m) for m in compressed] if native else flatten_tool_results_for_api(compressed)
-        text, thinking, calls = "", "", []
+        text, thinking, calls, blocks, notices = "", "", [], None, ""
         try:
             stream = await _call_provider_turn(provider, api_key, model, api_messages, system, specs if native else None,
                                                temperature, max_tokens, base_url)
@@ -122,7 +169,14 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
                     yield _sse(chunk)
                 elif kind == "tool_call":
                     calls.append({"tool": chunk.get("tool"), "args": chunk.get("args") or {},
-                                  "call_id": chunk.get("call_id") or uuid.uuid4().hex, "signature": chunk.get("signature")})
+                                  "call_id": chunk.get("call_id") or uuid.uuid4().hex, "signature": chunk.get("signature"),
+                                  **({"invalid": chunk["invalid"]} if chunk.get("invalid") else {})})
+                elif kind == "assistant_blocks":
+                    blocks = chunk.get("blocks")
+                elif kind == "notice":
+                    note = f"\n\n{chunk.get('message', '')}"
+                    notices += note
+                    yield _sse({"type": "text_delta", "text": note})
                 elif kind == "usage":
                     repo.log_usage(db, workspace_id, provider=provider, model=model, task_type="agent_turn",
                                    prompt_tokens=chunk.get("prompt_tokens", 0), completion_tokens=chunk.get("completion_tokens", 0),
@@ -131,7 +185,14 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
                     yield _sse({**chunk, "turn": turn_num + 1})
                 elif kind == "error":
                     yield _sse(chunk)
+                    # Edits already drafted are still worth reviewing.
+                    if session.changed:
+                        async for part in _hand_over(session, final_text):
+                            yield part
                     return
+        except ProviderError as exc:
+            yield _sse({"type": "error", "message": str(exc)})
+            return
         except Exception:
             log.exception("Provider stream failed on turn %d", turn_num + 1)
             yield _sse({"type": "error", "message": "AI provider request failed. Check the provider URL, credentials and model."})
@@ -145,14 +206,14 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
                     continue
                 if isinstance(call, dict) and isinstance(call.get("tool"), str) and isinstance(call.get("args", {}), dict):
                     calls.append({"tool": call["tool"], "args": call.get("args", {}), "call_id": uuid.uuid4().hex})
-        calls = calls[:MAX_CALLS_PER_TURN]
 
-        if text or thinking:
-            repo.append_chat_message(db, workspace_id, role="assistant", content=text, thinking=thinking or None)
+        if text or thinking or notices:
+            repo.append_chat_message(db, workspace_id, role="assistant", content=text + notices, thinking=thinking or None)
         repo.append_agent_turn(db, workspace_id, role="assistant",
                                content=json.dumps({"text": text, "calls": calls}) if native else (text or "(tool calls only)"))
         db.commit()
-        history.append({"role": "assistant", "content": text, **({"calls": calls} if native else {})})
+        history.append({"role": "assistant", "content": text, **({"calls": calls} if native else {}),
+                        **({"blocks": blocks} if native and blocks else {})})
         if text.strip():
             final_text = re.sub(r"```tool_call.*?```", "", text, flags=re.DOTALL).strip() or final_text
         if not calls:
@@ -160,8 +221,10 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
             break
 
         results: list[str] = []
-        for call in calls:
-            async for chunk in _run_tool(session, call, tool_names, intent, db, workspace_id, provider, model):
+        for index, call in enumerate(calls):
+            # Every call gets an answer, including ones that are refused: providers require it.
+            refusal = call.get("invalid") or (f"Only {MAX_CALLS_PER_TURN} tool calls run per step; call it again." if index >= MAX_CALLS_PER_TURN else None)
+            async for chunk in _run_tool(session, call, tool_names, intent, db, workspace_id, provider, model, refusal):
                 if isinstance(chunk, str):
                     results.append(chunk)
                     if native:
@@ -189,7 +252,7 @@ async def run_agent_loop(workspace_id: str, user_message: str, model_config: dic
 
 
 async def _run_tool(session: ProjectSession, call: dict, allowed: list[str], intent: str, db: Session, workspace_id: str,
-                    provider: str, model: str):
+                    provider: str, model: str, refusal: str | None = None):
     """Yield SSE bytes for progress, then the result text (str) for the model."""
     name, args, record_id = call["tool"], call["args"], uuid.uuid4().hex
     spec = TOOL_MAP.get(name)
@@ -198,7 +261,9 @@ async def _run_tool(session: ProjectSession, call: dict, allowed: list[str], int
     db.commit()
     yield _sse({"type": "tool_call_start", "id": record_id, "tool": name, "label": label, "args": _preview_args(args)})
     started = time.time()
-    if not spec:
+    if refusal:
+        result_text, error, files = f"ERROR: {name} was not run. {refusal}", True, []
+    elif not spec:
         result_text, error = f"ERROR: There is no tool named {name}. Available tools: {', '.join(allowed)}.", True
         files: list[str] = []
     elif name not in allowed:
