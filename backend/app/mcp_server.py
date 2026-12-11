@@ -188,6 +188,8 @@ class Tools:
                                       "description": "Text the program must print; the run fails if any is missing."},
                     "expect_lcd": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 20,
                                    "description": "Text an LCD in the circuit must show at the end of the run (\\n spans both lines)."},
+                    "expect_display": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 20,
+                                       "description": "Ids of LCD or OLED parts that must be on and show something at the end of the run."},
                     "challenges": {"type": "array", "items": {"type": "string", "enum": CHALLENGES}, "maxItems": 4,
                                    "description": "Studio challenges the run must complete."},
                     "press": {"type": "array", "items": {"type": "string"}, "maxItems": 20,
@@ -266,7 +268,7 @@ class Tools:
         options: list[str] = []
         if arguments.get("seconds") is not None:
             options += ["--seconds", str(arguments["seconds"])]
-        for key, flag in (("expect_serial", "--expect-serial"), ("expect_lcd", "--expect-lcd"), ("challenges", "--challenge"), ("press", "--press")):
+        for key, flag in (("expect_serial", "--expect-serial"), ("expect_lcd", "--expect-lcd"), ("expect_display", "--expect-display"), ("challenges", "--challenge"), ("press", "--press")):
             values = arguments.get(key) or []
             if not isinstance(values, list):
                 raise ToolError(f"{key} must be a list")

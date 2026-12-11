@@ -13,6 +13,7 @@ import { runBatch } from '../features/execution/batch'
 import { analogInputs, buttonInputs, displaySpecs, displayWiring } from '../features/circuit/graph'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
+import { fromWokwiDiagram } from '../features/project/wokwi'
 import { channelsOf, comparePins, measure, type Measurement } from '../features/execution/signal-analysis'
 import type { PythonRequest, PythonResult } from './python-child'
 
@@ -39,6 +40,8 @@ export interface RunOptions {
   expectSerial: string[]
   /** Text an LCD in the circuit must show at the end of the run. */
   expectLcd?: string[]
+  /** Display parts (LCD or OLED) that must be on and show something at the end of the run. */
+  expectDisplay?: string[]
   /** Push-buttons, by part id, held down for the whole run. */
   press: string[]
   /** Potentiometer positions, by part id, from 0 to 1. */
@@ -56,6 +59,9 @@ export class UsageError extends Error {}
 export const SIMULATED_BOARDS = new Set<ProjectContent['boardId']>(['uno', 'pi4'])
 export const MAX_SECONDS: Record<string, number> = { uno: 60, pi4: 30 }
 const SOURCE_FILES = /\.(ino|h|hpp|c|cpp|S|py|md)$/
+// Terminals of each Arduino board, as backend/app/domain/project.py BOARDS lists them; used to import a Wokwi diagram.json.
+const range = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i}`)
+const ARDUINO_PINS = { uno: [...range('D', 14), ...range('A', 6), '5V', '3V3', 'GND'], nano: [...range('D', 14), ...range('A', 8), '5V', '3V3', 'GND'], mega: [...range('D', 54), ...range('A', 16), '5V', '3V3', 'GND'] }
 
 /** Reads a bundle exported by Studio, or makes one from a folder of source files (`examples/arduino-led-blink`). */
 export async function loadProject(target: string, board?: string): Promise<unknown> {
@@ -68,8 +74,20 @@ export async function loadProject(target: string, board?: string): Promise<unkno
   if (!names.length) throw new UsageError(`${target} has no .ino or .py files`)
   if (names.length > 50) throw new UsageError(`${target} has more than 50 source files`)
   const files = await Promise.all(names.map(async name => ({ name, content: await readFile(path.join(target, name), 'utf8') })))
+  const name = path.basename(path.resolve(target))
+  // A Wokwi diagram.json beside the sketch brings its board and circuit, as Studio's Import does.
+  const diagramPath = path.join(target, 'diagram.json')
+  if (await stat(diagramPath).then(info => info.isFile(), () => false)) {
+    let imported
+    try { imported = fromWokwiDiagram(JSON.parse(await readFile(diagramPath, 'utf8')), ARDUINO_PINS) } catch (error) {
+      throw new UsageError(`${diagramPath}: ${error instanceof SyntaxError ? 'not valid JSON' : error instanceof Error ? error.message : String(error)}`)
+    }
+    if (board && board !== imported.boardId) throw new UsageError(`--board ${board} does not match the ${imported.boardId} board in ${diagramPath}`)
+    const notes = imported.skipped.length ? `Not imported from diagram.json: ${imported.skipped.join(', ')}.` : ''
+    return { format: 'projectcraft-experiment', schemaVersion: 1, project: { name, boardId: imported.boardId, files, circuit: imported.circuit, notes } }
+  }
   const boardId = board ?? (names.some(n => n.endsWith('.ino')) ? 'uno' : names.some(n => n.endsWith('.py')) ? 'pi4' : 'uno')
-  return { format: 'projectcraft-experiment', schemaVersion: 1, project: { name: path.basename(path.resolve(target)), boardId, files } }
+  return { format: 'projectcraft-experiment', schemaVersion: 1, project: { name, boardId, files } }
 }
 
 function diagnosticLines(diagnostics: Diagnostic[]): string[] {
@@ -150,6 +168,13 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     if (!lcds.length) { checks.push({ name: 'LCD', status: 'failed', summary: `The circuit has no LCD to show "${text}"`, details: [] }); continue }
     const found = lcds.some(d => d.lines.join('\n').includes(text.replace(/\\n/g, '\n')))
     checks.push({ name: 'LCD', status: !ran ? 'skipped' : found ? 'passed' : 'failed', summary: `${found ? 'Showed' : 'Did not show'} "${text}"`, details: found || !ran ? [] : lcds.map(d => `${d.id}: ${d.lines.length ? d.lines.map(l => `"${l}"`).join(' / ') : d.problem || 'blank'}`) })
+  }
+  for (const id of options.expectDisplay ?? []) {
+    const kind = circuitKind(project, id)
+    if (kind !== 'lcd' && kind !== 'oled') { checks.push({ name: 'Display', status: 'failed', summary: `The circuit has no display called ${id}`, details: [] }); continue }
+    const display = run.displays.find(d => d.id === id)
+    const shown = !!display && !display.problem && display.lines.some(line => line.trim())
+    checks.push({ name: 'Display', status: !ran ? 'skipped' : shown ? 'passed' : 'failed', summary: `${id} ${shown ? 'showed something' : 'showed nothing'} at the end of the run`, details: shown || !ran || !display ? [] : [display.problem || display.summary] })
   }
   for (const id of options.challenges) {
     const challenge = CHALLENGES.find(c => c.id === id)!

@@ -143,6 +143,11 @@ test('the report shows what I2C displays in the circuit showed, and --expect-lcd
   assert.equal(oled.status, 'passed')
   assert.deepEqual(oled.displays.map(d => [d.id, d.summary, d.problem]), [['oled1', '128x64 OLED at 0x3c, display on', null]])
   assert.ok(oled.displays[0].lines.some(line => line.trim()), 'the lit column shows')
+  const shown = await runProject({}, { ...OPTIONS, expectDisplay: ['oled1', 'lcd9', 'led1'] }, { backendChecks: backend(content, { artifact: { content: twiProgram(0x3c, [0x80, 0xaf, 0x40, 0xff]) } }), runPython: python })
+  assert.deepEqual(shown.checks.filter(c => c.name === 'Display').map(c => [c.status, c.summary]), [
+    ['passed', 'oled1 showed something at the end of the run'], ['failed', 'The circuit has no display called lcd9'], ['failed', 'The circuit has no display called led1']])
+  const dark = await runProject({}, { ...OPTIONS, expectDisplay: ['oled1'] }, { backendChecks: backend(content, { artifact: { content: twiProgram(0x3c, [0x80, 0xaf]) } }), runPython: python })
+  assert.deepEqual(dark.checks.filter(c => c.name === 'Display').map(c => [c.status, c.details]), [['failed', ['128x64 OLED at 0x3c, display on']]])
 
   content.circuit = { parts: [{ id: 'lcd1', kind: 'lcd', label: 'LCD', value: '', x: 0, y: 0 }, { id: 'lcd2', kind: 'lcd', label: 'Spare LCD', value: '0x3F', x: 0, y: 0 }], nets: bus('lcd1') }
   const lcd = await runProject({}, { ...OPTIONS, expectLcd: ['Hello'] }, { backendChecks: backend(content, { artifact: { content: twiProgram(0x27, [0x08]) } }), runPython: python })
@@ -155,6 +160,25 @@ test('the report shows what I2C displays in the circuit showed, and --expect-lcd
   content.circuit = { parts: [], nets: [] }
   const none = await runProject({}, { ...OPTIONS, expectLcd: ['Hello'] }, { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python })
   assert.equal(none.checks.find(c => c.name === 'LCD')?.summary, 'The circuit has no LCD to show "Hello"')
+})
+
+test('a folder with a Wokwi diagram.json brings its board and circuit', async () => {
+  const bundle = await loadProject(path.resolve(import.meta.dirname, '..', '..', 'examples', 'arduino-lcd-hello')) as { project: ProjectContent }
+  assert.equal(bundle.project.boardId, 'uno')
+  assert.deepEqual(bundle.project.circuit.parts.map(p => [p.id, p.kind, p.value]), [['lcd1', 'lcd', '0x27']])
+  assert.deepEqual(bundle.project.circuit.nets.map(n => [...n.terminals].sort()), [['board:GND', 'lcd1:GND'], ['board:5V', 'lcd1:VCC'], ['board:A4', 'lcd1:SDA'], ['board:A5', 'lcd1:SCL']])
+  assert.equal(bundle.project.notes, '')
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'projectcraft-wokwi-'))
+  try {
+    await writeFile(path.join(dir, 'sketch.ino'), 'void setup(){}\nvoid loop(){}\n')
+    await writeFile(path.join(dir, 'diagram.json'), JSON.stringify({ parts: [{ type: 'wokwi-arduino-mega', id: 'mega' }, { type: 'wokwi-dht22', id: 'dht1' }], connections: [] }))
+    const mega = await loadProject(dir) as { project: ProjectContent }
+    assert.equal(mega.project.boardId, 'mega')
+    assert.equal(mega.project.notes, 'Not imported from diagram.json: dht1 (wokwi-dht22).')
+    await assert.rejects(loadProject(dir, 'uno'), /--board uno does not match the mega board/)
+    await writeFile(path.join(dir, 'diagram.json'), '{ broken')
+    await assert.rejects(loadProject(dir), /diagram\.json: not valid JSON/)
+  } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
 test('batch: a project list is split like a shell would, without running one', () => {
