@@ -24,7 +24,8 @@ function esbuild(): Bundler {
 
 export async function runPythonConfined(request: PythonRequest, timeoutMs = 120_000): Promise<PythonResult> {
   const pyodide = await realpath(path.dirname(require.resolve('pyodide/package.json')))
-  const folder = await mkdtemp(path.join(os.tmpdir(), 'projectcraft-run-'))
+  // The permission model compares real paths, and macOS's temporary folder sits behind a symlink (/var -> /private/var).
+  const folder = await realpath(await mkdtemp(path.join(os.tmpdir(), 'projectcraft-run-')))
   try {
     const script = path.join(folder, 'python-child.mjs')
     await esbuild().build({ entryPoints: [path.join(here, 'python-child.ts')], outfile: script, bundle: true, platform: 'node', format: 'esm', target: 'node22', logLevel: 'silent' })
@@ -46,7 +47,9 @@ export async function runPythonConfined(request: PythonRequest, timeoutMs = 120_
     const text = Buffer.concat(out).toString('utf8')
     try { return JSON.parse(text) as PythonResult } catch {
       const reason = signal === 'SIGKILL' ? `did not finish within ${Math.round(timeoutMs / 1000)} s` : `exited with ${signal || `code ${code}`}`
-      const detail = Buffer.concat(err).toString('utf8').trim().split('\n').slice(-3).join(' ')
+      // Node ends a crash with a stack and its version; the line naming the error is the useful one.
+      const lines = Buffer.concat(err).toString('utf8').split('\n').map(line => line.trim()).filter(Boolean)
+      const detail = lines.find(line => /^[A-Za-z]*Error\b|ERR_/.test(line)) ?? lines.at(-1) ?? ''
       return { failure: `The Python simulator ${reason}.${detail ? ` ${detail}` : ''}` }
     }
   } finally { await rm(folder, { recursive: true, force: true }) }
