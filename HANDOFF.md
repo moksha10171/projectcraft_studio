@@ -15,6 +15,7 @@ Delete or update this file when the work is picked up.
 | `aca1957` | Moved `ROADMAP.md` to the repo root (see the correction above). |
 | `c2e750d` | **Library hints.** `backend/app/services/libraries.py` maps about 20 common headers to their Library Manager names. A build that fails on a missing header gets a `fix` on its diagnostic: the install command for a known library, a `lib search` command for an unknown one, `core install` for a broken core, or "add the file" for a project header that was never added. Problems shows it with a Copy Command button (`DiagnosticFixHint.tsx`); MCP clients get it too. |
 | `c4dc8dc` | **Command-line runner.** `pnpm projectcraft run <bundle or folder>` (`frontend/cli/`, `scripts/projectcraft.mjs`, `backend/app/cli_checks.py`, `scripts/backend.mjs --checks`). Builds and wiring-checks through the backend code without a server or database, runs the Uno firmware in avr8js in-process and Python in a confined child Node process (`frontend/cli/sandbox.ts`), then checks `--expect-serial` and `--challenge`. Exit 0, 1 or 2; `--json`, `--vcd`, `--press`, `--pot`. |
+| after `ce1b985` | **MCP `run_project`.** Exports the saved project, runs it through the runner (`scripts/backend.mjs` passes its Node.js as `PROJECTCRAFT_NODE`) and returns checks, serial output and per-pin timing (frequency, period, duty), which the runner now also prints. Runs are not stored in Studio's run history. |
 
 Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/features/workspace/{settings.ts,SettingsDialog.tsx,ExportMenu.tsx}`, `backend/app/mcp_server.py`.
 
@@ -58,7 +59,7 @@ In order (details in `ROADMAP.md`):
 2. **First-load time:** load only the Monaco languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, cache the Python runtime. Re-measure with the same throttled profiles (9 Mbit / 80 ms and 1.6 Mbit / 300 ms).
 3. **First-run guide in Studio:** show what is ready or missing (compiler, core, libraries) with the exact fix. The library half exists now in Problems.
 4. **I2C devices:** character LCD and SSD1306 OLED models in the circuit view and wiring check.
-5. **More MCP tools:** run a simulation and return measurements (the runner's `runProject` in `frontend/cli/runner.ts` does the work; the MCP server is Python, so it would call `pnpm projectcraft run --json`), import and export bundles.
+5. **More MCP tools:** import and export bundles. (Running a simulation is done: `run_project`.)
 6. **GitHub Action** that runs `pnpm projectcraft run` on a bundle in a pull request.
 
 Labels `triage` and `hardware`, used by the issue forms, do not exist in the repository (checked through the API); create them or drop them from the forms.

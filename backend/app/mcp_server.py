@@ -8,13 +8,18 @@ Studio, and shows up there. Edits are saved as new revisions: Undo in Studio rev
     pnpm mcp                                    # from the repository root, with `pnpm dev` running
     PROJECTCRAFT_URL=http://127.0.0.1:8000      # backend address (default)
 
-The simulators run in the browser, so execution is not offered here; build, wiring check and the run history are.
+run_project runs the saved project in the simulator through the command-line runner (`pnpm projectcraft run`), which
+needs Node.js and the frontend dependencies (`pnpm install`). Those runs are not added to the Studio run history.
 """
 from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 from typing import Any, Callable
 
 import httpx
@@ -24,6 +29,8 @@ SERVER_INFO = {"name": "projectcraft", "title": "ProjectCraft Studio", "version"
 MAX_TEXT = 20_000
 TEMPLATES = ["blink", "button", "dimmer", "servo", "buzzer", "empty"]
 BOARDS = ["uno", "nano", "mega", "pi4"]
+CHALLENGES = ["uno-faster", "uno-flash", "uno-count", "pi-faster"]
+REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 class ToolError(Exception):
@@ -73,9 +80,36 @@ def _object(properties: dict, required: list[str] | None = None) -> dict:
 PROJECT_ID = {"type": "string", "description": "Project ID from list_projects."}
 
 
+class Runner:
+    """Runs a bundle through the command-line runner (frontend/cli) and returns its JSON report."""
+
+    def __init__(self, node: str | None = None, timeout: float = 300):
+        self.node, self.timeout = node, timeout
+
+    def run(self, bundle: dict, options: list[str]) -> dict:
+        # scripts/backend.mjs passes the Node.js that started it, so the MCP server works without node on PATH.
+        node = self.node or os.environ.get("PROJECTCRAFT_NODE") or shutil.which("node")
+        if not node:
+            raise ToolError("Running a simulation needs Node.js. Install Node.js 22 and run pnpm install in the repository.")
+        with tempfile.TemporaryDirectory(prefix="projectcraft-mcp-") as folder:
+            path = Path(folder) / "project.projectcraft.json"
+            path.write_text(json.dumps(bundle), encoding="utf-8")
+            try:
+                result = subprocess.run([node, str(REPOSITORY / "scripts" / "projectcraft.mjs"), "run", str(path), "--json", *options],
+                                        cwd=REPOSITORY, env={**os.environ, "INIT_CWD": folder}, stdin=subprocess.DEVNULL,
+                                        capture_output=True, text=True, encoding="utf-8", timeout=self.timeout)
+            except subprocess.TimeoutExpired as error:
+                raise ToolError(f"The simulation did not finish within {int(self.timeout)} s.") from error
+        try:
+            return json.loads(result.stdout)
+        except ValueError:
+            lines = [line for line in result.stderr.splitlines() if line.strip()]
+            raise ToolError(lines[0] if lines else f"The runner exited with code {result.returncode} without a report.") from None
+
+
 class Tools:
-    def __init__(self, backend: Backend):
-        self.backend = backend
+    def __init__(self, backend: Backend, runner: Runner | None = None):
+        self.backend, self.runner = backend, runner or Runner()
         self.specs: dict[str, tuple[dict, Callable[[dict], Any]]] = {
             "list_boards": ({
                 "description": "Boards ProjectCraft supports, with their pins and whether they are simulated.",
@@ -115,6 +149,25 @@ class Tools:
                 "description": "Recent builds and simulator recordings for a project, newest first, with status and revision.",
                 "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"]),
                 "annotations": {"readOnlyHint": True}}, self.list_runs),
+            "run_project": ({
+                "description": "Build the saved project and run it in the simulator (AVR8js for the Uno, the Python GPIO simulation for "
+                               "pi4) without a browser. Returns pass or fail for build, wiring, simulation and any expectations, the serial "
+                               "output, and the measured frequency, period and duty of every digital pin that changed. Nano and Mega are "
+                               "built but not simulated. Runs here are not added to the Studio run history.",
+                "inputSchema": _object({
+                    "project_id": PROJECT_ID,
+                    "seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 60, "default": 5,
+                                "description": "Simulated time to run (at most 60 on the Uno, 30 on the Raspberry Pi)."},
+                    "expect_serial": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 20,
+                                      "description": "Text the program must print; the run fails if any is missing."},
+                    "challenges": {"type": "array", "items": {"type": "string", "enum": CHALLENGES}, "maxItems": 4,
+                                   "description": "Studio challenges the run must complete."},
+                    "press": {"type": "array", "items": {"type": "string"}, "maxItems": 20,
+                              "description": "Ids of push-buttons in the circuit to hold down for the whole run."},
+                    "pots": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1},
+                             "description": "Potentiometer positions by part id, 0 to 1 (default 0.5)."},
+                }, ["project_id"]),
+                "annotations": {"readOnlyHint": True}}, self.run_project),
         }
 
     def list(self) -> list[dict]:
@@ -177,6 +230,29 @@ class Tools:
     def check_wiring(self, arguments: dict):
         report = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}/wiring-check")
         return {key: report.get(key) for key in ("revision", "supported", "summary", "findings", "unresolved")}
+
+    def run_project(self, arguments: dict):
+        project = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}")
+        bundle = self.backend.call("GET", f"/projects/{project['id']}/export")
+        bundle["runs"] = []  # Earlier recordings are not needed to run, and can be large.
+        options: list[str] = []
+        if arguments.get("seconds") is not None:
+            options += ["--seconds", str(arguments["seconds"])]
+        for key, flag in (("expect_serial", "--expect-serial"), ("challenges", "--challenge"), ("press", "--press")):
+            values = arguments.get(key) or []
+            if not isinstance(values, list):
+                raise ToolError(f"{key} must be a list")
+            for value in values:
+                options += [flag, str(value).replace("\n", "\\n")]  # The runner reads backslash-n as a line break.
+        pots = arguments.get("pots") or {}
+        if not isinstance(pots, dict):
+            raise ToolError("pots must be an object of part id to position")
+        for part, position in pots.items():
+            options += ["--pot", f"{part}={position}"]
+        report = self.runner.run(bundle, options)
+        if "serial" in report:
+            report["serial"] = _clip(report["serial"], 8000)
+        return {"revision": project["revision"], **report}
 
     def list_runs(self, arguments: dict):
         runs = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}/runs")

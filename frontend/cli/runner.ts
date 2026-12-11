@@ -12,6 +12,7 @@ import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
 import { analogInputs, buttonInputs } from '../features/circuit/graph'
 import { CHALLENGES } from '../features/lessons/challenges'
+import { channelsOf, comparePins, measure, type Measurement } from '../features/execution/signal-analysis'
 import type { PythonRequest, PythonResult } from './python-child'
 
 export type Status = 'passed' | 'failed' | 'skipped' | 'unavailable'
@@ -22,6 +23,8 @@ export interface Report {
   checks: Check[]
   serial: string
   simulatedUs: number
+  /** Timing of every digital pin that changed: frequency, period and duty, as Studio's Signals view measures them. */
+  pins: Measurement[]
   events: TraceEvent[]
 }
 export interface RunOptions {
@@ -137,7 +140,7 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     checks.push({ name: `Challenge ${id}`, status: outcome.done ? 'passed' : 'failed', summary: `${challenge.title}: ${outcome.detail}`, details: [] })
   }
   const status = checks.some(c => c.status === 'failed') ? 'failed' : checks.some(c => c.status === 'unavailable') ? 'unavailable' : 'passed'
-  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, events: run.events }
+  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, pins: pinTimings(run.events), events: run.events }
 }
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -157,4 +160,10 @@ export function backendChecks(bundle: unknown): Promise<BackendResult> {
     })
     child.stdin.end(JSON.stringify(bundle))
   })
+}
+
+/** Measured timing of each digital pin that changed during the run, in pin order. */
+export function pinTimings(events: TraceEvent[]): Measurement[] {
+  return Object.entries(channelsOf(events)).filter(([, edges]) => edges.length > 1)
+    .sort(([a], [b]) => comparePins(a, b)).map(([pin, edges]) => measure(pin, edges))
 }

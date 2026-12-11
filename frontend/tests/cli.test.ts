@@ -71,6 +71,9 @@ test('Pi: a challenge and expected output are checked against what the script di
   const passed = await runProject({}, { ...OPTIONS, challenges: ['pi-faster'], expectSerial: ['ready'] }, deps)
   assert.equal(passed.status, 'passed', JSON.stringify(passed.checks))
   assert.equal(passed.serial, 'ready\n')
+  const gpio = passed.pins.find(pin => pin.pin === 'GPIO17')!
+  assert.equal(Math.round(gpio.frequencyHz!), 5)
+  assert.equal(Math.round(gpio.dutyPercent!), 50)
   const failed = await runProject({}, { ...OPTIONS, expectSerial: ['done'], challenges: ['uno-faster'] }, deps)
   assert.equal(failed.status, 'failed')
   assert.deepEqual(failed.checks.filter(c => c.status === 'failed').map(c => c.name), ['Serial', 'Challenge uno-faster'])

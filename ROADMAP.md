@@ -81,7 +81,7 @@ Items move when a sprint closes, not when they are started.
 ### Sprint 4: Developers and automation
 - A command-line runner (done: `pnpm projectcraft run`) that builds, simulates and checks a bundle without a browser, with exit codes for CI.
 - GitHub Action that runs a bundle in the pull request.
-- More MCP tools: run a simulation and return measurements, import and export bundles.
+- More MCP tools: run a simulation and return measurements (done: `run_project`), import and export bundles.
 
 ### Later, in no fixed order
 - Pico and ESP32: compile first, then simulate.

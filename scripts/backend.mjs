@@ -108,6 +108,7 @@ const args = mode === '--mcp'
   : mode === '--checks'
     ? ['-m', 'app.cli_checks']
     : ['-m', 'uvicorn', 'app.main:app', '--reload', '--host', '127.0.0.1', '--port', '8000']
-const child = spawn(python, args, { cwd, stdio: 'inherit' })
+// The MCP server's run_project tool starts the command-line runner with this same Node.js.
+const child = spawn(python, args, { cwd, stdio: 'inherit', env: { ...process.env, PROJECTCRAFT_NODE: process.execPath } })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
 child.on('exit', code => process.exit(code ?? 0))

@@ -6,7 +6,7 @@
  */
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { toVcd } from '../features/execution/signal-analysis'
+import { formatFrequency, toVcd } from '../features/execution/signal-analysis'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { runPythonConfined } from './sandbox'
 import { backendChecks, loadProject, runProject, UsageError, type Report, type RunOptions } from './runner'
@@ -72,6 +72,11 @@ export function formatReport(report: Report): string {
   for (const check of report.checks) {
     lines.push(`${MARK[check.status]}  ${check.name}: ${check.summary}`)
     for (const detail of check.details.slice(0, 20)) lines.push(`        ${detail}`)
+  }
+  const timed = report.pins.filter(pin => pin.cycles > 0)
+  if (timed.length) {
+    lines.push('', 'Pins:')
+    for (const pin of timed.slice(0, 20)) lines.push(`  ${pin.pin.padEnd(7)} ${formatFrequency(pin.frequencyHz)}, high ${pin.dutyPercent?.toFixed(1)} % of the time, ${pin.cycles} cycle${pin.cycles === 1 ? '' : 's'}`)
   }
   if (report.serial) {
     const shown = report.serial.length > 2000 ? `${report.serial.slice(0, 2000)}\n… (${report.serial.length - 2000} more characters)` : report.serial

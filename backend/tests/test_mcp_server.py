@@ -1,11 +1,12 @@
 """The MCP server, driven over its JSON-RPC protocol against the real API in-process."""
 import io
 import json
+import shutil
 
 import httpx
 import pytest
 
-from app.mcp_server import Backend, Server, Tools, serve
+from app.mcp_server import REPOSITORY, Backend, Server, Tools, serve
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def test_handshake_and_tool_list(server):
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     assert rpc(server, "ping")["result"] == {}
     tools = {tool["name"]: tool for tool in rpc(server, "tools/list")["result"]["tools"]}
-    assert {"list_projects", "get_project", "create_project", "write_file", "build_project", "check_wiring", "list_runs", "list_boards"} <= set(tools)
+    assert {"list_projects", "get_project", "create_project", "write_file", "build_project", "check_wiring", "list_runs", "list_boards", "run_project"} <= set(tools)
     assert all(tool["inputSchema"]["type"] == "object" and tool["description"] for tool in tools.values())
     assert rpc(server, "resources/list")["error"]["code"] == -32601
 
@@ -99,3 +100,53 @@ def test_stdio_framing_skips_notifications_and_survives_bad_lines(server):
     responses = [json.loads(line) for line in out.getvalue().splitlines()]
     assert [r.get("id") for r in responses] == [1, None, 2]
     assert responses[1]["error"]["code"] == -32700
+
+
+class RecordingRunner:
+    def __init__(self):
+        self.calls = []
+
+    def run(self, bundle, options):
+        self.calls.append((bundle, options))
+        return {"status": "passed", "checks": [], "serial": "x" * 9000, "pins": [], "eventCount": 0}
+
+
+def test_run_project_passes_the_saved_project_and_options_to_the_runner(client):
+    runner = RecordingRunner()
+    server = Server(Tools(Backend("http://testserver", client=client), runner))
+    created, _ = call(server, "create_project", name="Dimmer", board_id="uno", template="dimmer")
+    report, failed = call(server, "run_project", project_id=created["id"], seconds=2, expect_serial=["raw=1023\nduty"],
+                          challenges=["uno-faster"], press=["btn1"], pots={"pot1": 1})
+    assert not failed and report["status"] == "passed" and report["revision"] == created["revision"]
+    assert len(report["serial"]) < 9000
+    bundle, options = runner.calls[0]
+    assert bundle["format"] == "projectcraft-experiment" and bundle["runs"] == []
+    assert bundle["project"]["files"][0]["name"] == "sketch.ino"
+    assert options == ["--seconds", "2", "--expect-serial", "raw=1023\\nduty", "--challenge", "uno-faster", "--press", "btn1", "--pot", "pot1=1"]
+    message, failed = call(server, "run_project", project_id=created["id"], pots=[1])
+    assert failed and "pots" in message
+
+
+@pytest.mark.skipif(not (shutil.which("node") and (REPOSITORY / "frontend/node_modules/tsx").exists()
+                         and (REPOSITORY / "backend/.venv").exists()),
+                    reason="needs Node.js, pnpm install and pnpm setup:backend")
+def test_run_project_runs_a_raspberry_pi_script_in_the_simulator(server):
+    created, _ = call(server, "create_project", name="Pi blink", board_id="pi4", template="blink")
+    script = ("import RPi.GPIO as GPIO\nimport time\nGPIO.setmode(GPIO.BCM)\nGPIO.setup(17, GPIO.OUT)\nprint('ready')\n"
+              "while True:\n    GPIO.output(17, 1); time.sleep(0.1)\n    GPIO.output(17, 0); time.sleep(0.1)\n")
+    call(server, "write_file", project_id=created["id"], name="main.py", content=script)
+    report, failed = call(server, "run_project", project_id=created["id"], seconds=1, expect_serial=["ready"], challenges=["pi-faster"])
+    assert not failed and report["status"] == "passed", report
+    pin = next(p for p in report["pins"] if p["pin"] == "GPIO17")
+    assert round(pin["frequencyHz"]) == 5 and round(pin["dutyPercent"]) == 50
+    report, _ = call(server, "run_project", project_id=created["id"], seconds=1, expect_serial=["done"])
+    assert report["status"] == "failed"
+
+
+def test_run_project_explains_a_missing_node(server, monkeypatch):
+    monkeypatch.delenv("PROJECTCRAFT_NODE", raising=False)
+    monkeypatch.setattr("app.mcp_server.shutil.which", lambda name: None)
+    created, _ = call(server, "create_project", name="Pi", board_id="pi4", template="blink")
+    message, failed = call(server, "run_project", project_id=created["id"])
+    assert failed and "Node.js" in message
+
