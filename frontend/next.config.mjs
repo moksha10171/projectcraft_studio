@@ -55,6 +55,12 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // The editor's files carry a content hash in their names (editor.api-CalNCsUg.js), so a changed file gets a
+        // new URL and the old one can be kept for good. Without this every visit revalidates dozens of files.
+        source: '/monaco/vs/:file(.*-[A-Za-z0-9_-]{8}\\.(?:js|css|wasm|ttf))',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         source: '/:path*',
         headers: [
           {
