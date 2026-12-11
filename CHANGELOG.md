@@ -28,10 +28,14 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - `pnpm test:backend` accepts test paths. `pnpm check` runs type-check, lint and both test suites.
 
 ### Performance
+- Uno simulation: a sketch that switches pins very often (a pin toggled in a tight loop) runs about three times faster, in Studio and in the runner. It fell to about a third of real time before.
 - The code editor's content-hashed files are cached for a year, so repeat visits no longer revalidate each of them. On a throttled 1.6 Mbit / 300 ms link a repeat visit measured about 2.2 s against 2.7 s before.
 
+### Security
+- Development tools no longer pull in `cross-spawn` versions with Windows command-injection advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) or `minimatch` versions with denial-of-service and escaping advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4): `pnpm.overrides` lifts them to `cross-spawn` 7.1.2 and `minimatch` 11.0.12. Both came in through ESLint only, not through Studio or the runner. `pnpm audit` reports no known vulnerabilities.
+- A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
+
 ### Fixed
-- Uno simulation: a sketch that switches pins very often (a pin toggled in a tight loop) runs about three times faster, in Studio and in the runner. It fell to about a third of real time before.
 - Uno simulation: a pin set to `INPUT_PULLUP` with nothing connected now reads HIGH, as on the chip. Before, it read LOW, so a button sketch with no button wired saw it as pressed.
 - A Uno sketch that uses `Wire` (I2C) no longer stops forever at its first transfer in the simulator: the TWI peripheral is now emulated, and an address with no device is not acknowledged, as on real hardware.
 - Setup finds a supported Python (3.12 to 3.14) instead of whichever `python3` is first, rebuilds a broken virtual environment and explains what to install. Python 3.11 is refused with a clear message because the backend cannot parse on it.
