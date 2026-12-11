@@ -116,13 +116,13 @@ def test_run_project_passes_the_saved_project_and_options_to_the_runner(client):
     server = Server(Tools(Backend("http://testserver", client=client), runner))
     created, _ = call(server, "create_project", name="Dimmer", board_id="uno", template="dimmer")
     report, failed = call(server, "run_project", project_id=created["id"], seconds=2, expect_serial=["raw=1023\nduty"],
-                          expect_lcd=["Hello\nWorld"], challenges=["uno-faster"], press=["btn1"], pots={"pot1": 1})
+                          expect_lcd=["Hello\nWorld"], expect_display=["lcd1"], challenges=["uno-faster"], press=["btn1"], pots={"pot1": 1})
     assert not failed and report["status"] == "passed" and report["revision"] == created["revision"]
     assert len(report["serial"]) < 9000
     bundle, options = runner.calls[0]
     assert bundle["format"] == "projectcraft-experiment" and bundle["runs"] == []
     assert bundle["project"]["files"][0]["name"] == "sketch.ino"
-    assert options == ["--seconds", "2", "--expect-serial", "raw=1023\\nduty", "--expect-lcd", "Hello\\nWorld", "--challenge", "uno-faster", "--press", "btn1", "--pot", "pot1=1"]
+    assert options == ["--seconds", "2", "--expect-serial", "raw=1023\\nduty", "--expect-lcd", "Hello\\nWorld", "--expect-display", "lcd1", "--challenge", "uno-faster", "--press", "btn1", "--pot", "pot1=1"]
     message, failed = call(server, "run_project", project_id=created["id"], pots=[1])
     assert failed and "pots" in message
 

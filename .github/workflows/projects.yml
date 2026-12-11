@@ -22,3 +22,9 @@ jobs:
             examples/arduino-button-input --seconds 1 --expect-serial Released
             examples/arduino-potentiometer-dimmer --seconds 1 --expect-serial duty=
             examples/raspberry-pi-led-blink --seconds 3
+            examples/arduino-lcd-hello --seconds 2 --expect-serial "LCD ready" --expect-lcd "Hello, world!"
+            examples/arduino-oled-hello --seconds 2 --expect-serial "OLED ready" --expect-display oled1
+          # The display examples are built against the real libraries, so the LCD and OLED models are checked against them.
+          libraries: |
+            LiquidCrystal I2C@1.1.2
+            Adafruit SSD1306@2.5.18

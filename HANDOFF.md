@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on branch `claude/pensive-noether-k3o31w` as of 2026-12-11. Pull request #1 passed all six CI jobs and was merged into `main` on 2026-12-11 (merge commit `081cedd`) at the owner's request. Work after that merge is on the same branch, restarted from `main`, with no pull request open yet.
+State of the work on branch `claude/pensive-noether-k3o31w` as of 2026-12-11. Pull request #1 passed all six CI jobs and was merged into `main` on 2026-12-11 (merge commit `081cedd`) at the owner's request. Pull request #10 (GitHub Action, button pull-up fix) passed all seven CI jobs and was merged on 2026-12-11 (`f22f960`). Work after that is on the same branch in pull request #15 (display examples), opened at the owner's request; all seven CI jobs passed on `732f91c`.
 Delete or update this file when the work is picked up.
 
 ## Done
@@ -22,6 +22,8 @@ Delete or update this file when the work is picked up.
 | `50f891a` | **I2C, step 2: display parts.** Part kinds `lcd` (ports GND, VCC, SDA, SCL) and `oled` (GND, VCC, SCL, SDA) in the backend and frontend; the address goes in the part's value (0x27 and 0x3C by default; `128x32` in an OLED's value makes it 32 rows). `graph.ts displayWiring` says whether each display is on the bus (Uno only; SDA on A4, SCL on A5, power, no address clash) and `displaySpecs` gives the worker the ones that are. `sim.worker.ts` puts them on the bus and sends a display snapshot only when one changes. `PartVisuals.tsx DisplayScreen` draws the LCD characters and the OLED pixels (`oledPath`, runs of lit pixels) inside the part; an unwired display shows how to wire it. Wiring check (`wiring.py display_findings`): `i2c-pins`, `i2c-unpowered`, `i2c-address-clash`, and `i2c-address` when `LiquidCrystal_I2C lcd(0x3F, …)` or `display.begin(SSD1306_SWITCHCAPVCC, ADDR)` (through a `#define` or const) names another address. Runner and MCP `run_project` report each display (`displays`) and `--expect-lcd` / `expect_lcd` checks LCD text; the assistant's RUN_SIMULATION gets the display text. Wokwi: `wokwi-lcd1602` with `pins: i2c` and `board-ssd1306`, with `i2cAddress`; a parallel LCD is listed as skipped. `ui-check` adds both parts and scans the circuit. |
 | `4848399` | **Ranked backlog** in `ROADMAP.md` from the owner's wish list. |
 | after the merge | **GitHub Action** (`action.yml`): installs ProjectCraft (pnpm 10.13.1 through `npm exec`), runs `scripts/backend.mjs --setup`, installs Arduino CLI 1.5.1 (checksum checked, Linux x64 only), the AVR core and any `libraries`, then runs `pnpm projectcraft batch` on the `projects` input and appends the report to `$GITHUB_STEP_SUMMARY`; output `result`. `frontend/cli/batch.ts` splits each line into arguments without a shell; `frontend/cli/markdown.ts` writes the summary and escapes project text (HTML, pipes, code fences). `.github/workflows/projects.yml` runs the action on the four examples. |
+| `8621c33` | **Pull-ups in the Uno simulation.** An input with its pull-up on (`INPUT_PULLUP`) reads HIGH until a part drives it, as on the chip; before, it read LOW, so the button example printed "Pressed" with nothing pressed. `avr-engine.ts` keeps a set of driven pins. |
+| after `f22f960` | **Display examples.** `examples/arduino-lcd-hello` and `examples/arduino-oled-hello`, each a Wokwi folder with `sketch.ino` and `diagram.json`. The runner reads a folder's `diagram.json` (board and circuit through `wokwi.ts`; `--board` must match; unsupported parts are listed in notes). `--expect-display <id>` (MCP `expect_display`) fails unless that LCD or OLED is on and shows something at the end. `projects.yml` installs `LiquidCrystal I2C@1.1.2` and `Adafruit SSD1306@2.5.18` and runs both examples, so the display models are checked against the real libraries. |
 
 Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/features/workspace/{settings.ts,SettingsDialog.tsx,ExportMenu.tsx}`, `backend/app/mcp_server.py`.
 
@@ -48,7 +50,7 @@ The first CI run found three problems, now fixed: the runner's confined Python c
 
 ## Not verified
 
-- **The GitHub Action on GitHub.** Its run step was run here by hand with GitHub's environment variables set (the Raspberry Pi example passed; the Arduino ones could not build without Arduino CLI), and the YAML parses, but the action has not run on GitHub yet. `projects.yml` runs it once a pull request or a push to `main` includes it.
+- **The display examples on a computer.** They were not compiled here (no Arduino CLI; downloads.arduino.cc is blocked in this environment), but CI's `examples` job on pull request #15 built both with `LiquidCrystal I2C@1.1.2` and `Adafruit SSD1306@2.5.18` and ran them: the LCD showed "Hello, world!" and "Uptime: 1 s", and the OLED drew its frame and text. Adafruit SSD1306 pulls in Adafruit GFX and BusIO, which install unpinned (CI got GFX 2.0.0 and BusIO 1.17.4).
 
 - **The Setup section in the browser.** Type-check, lint, unit tests and the build pass, and the browser checks now cover it, but it was not looked at here (no Chromium). CI's backend job runs those checks.
 - **The LCD and OLED with real libraries.** The models follow the byte sequences of `LiquidCrystal_I2C` and Adafruit SSD1306 (as read from their sources) and pass hand-made firmware through the TWI registers, but no sketch compiled against those libraries was run here (no toolchain). Worth a CI end-to-end test once the fixtures install the two libraries. The screens were not looked at in a browser either; `ui-check` covers that they draw.
@@ -70,7 +72,7 @@ In order (details in `ROADMAP.md`):
 3. ~~First-run guide in Studio~~: done (Setup in Studio Settings, see above).
 4. ~~I2C devices~~: LCD and OLED done (see above). Next on this line: I2C sensors (temperature, IMU) with values set from the circuit, and a starter template for the LCD once the CI fixtures install `LiquidCrystal_I2C`.
 5. ~~More MCP tools~~: done (`run_project`, `export_project`, `import_project`).
-6. ~~GitHub Action~~: done (see above). The rest of the work is the ranked backlog in `ROADMAP.md`; item 2 (display examples tested against the real libraries) is next.
+6. ~~GitHub Action~~: done (see above). The rest of the work is the ranked backlog in `ROADMAP.md`; item 2 (display examples tested against the real libraries) passed CI in pull request #15; item 3 (simulator speed and memory) is next.
 
 Labels `triage` and `hardware`, used by the issue forms, do not exist in the repository (checked through the API); create them or drop them from the forms.
 

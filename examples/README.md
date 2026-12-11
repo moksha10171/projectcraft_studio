@@ -18,5 +18,16 @@ project catalog. They have no invented ratings, views or download counts.
   (physical pin 6). Install `python3-gpiozero` on the Pi. Check Syntax in Studio;
   run `python3 main.py` on the physical Pi. Ctrl+C stops it and closes the GPIO.
 
+- **Arduino LCD hello (I2C):** Uno with a 16x2 LCD on an I2C backpack (address 0x27):
+  GND to GND, VCC to 5V, SDA to A4, SCL to A5. Prints a greeting and counts seconds.
+  Needs `arduino-cli lib install "LiquidCrystal I2C@1.1.2"`.
+- **Arduino OLED hello (I2C):** Uno with a 128x64 SSD1306 OLED (address 0x3C), wired the
+  same way. Draws a frame, a greeting and a bar that grows each second. Needs
+  `arduino-cli lib install "Adafruit SSD1306@2.5.18"`, which also installs Adafruit GFX and BusIO.
+
+The two display examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
+Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
+They are not in the Studio catalog yet.
+
 The Python example is not for Raspberry Pi Pico/MicroPython. Compilation or
 syntax checks do not verify physical wiring or GPIO library availability.
