@@ -1,0 +1,245 @@
+"""ProjectCraft as an MCP server, so AI coding agents (Claude Code, Cursor, VS Code, Zed and others) can work with
+Studio projects: read them, edit files, build with the real Arduino toolchain and run the wiring check.
+
+It speaks the Model Context Protocol over stdio (newline-delimited JSON-RPC 2.0) and drives a running ProjectCraft
+backend over HTTP, so every change goes through the same validation, revision history and compiler sandbox as the
+Studio, and shows up there. Edits are saved as new revisions: Undo in Studio reverts them.
+
+    pnpm mcp                                    # from the repository root, with `pnpm dev` running
+    PROJECTCRAFT_URL=http://127.0.0.1:8000      # backend address (default)
+
+The simulators run in the browser, so execution is not offered here; build, wiring check and the run history are.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from typing import Any, Callable
+
+import httpx
+
+PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+SERVER_INFO = {"name": "projectcraft", "title": "ProjectCraft Studio", "version": "0.1.0"}
+MAX_TEXT = 20_000
+TEMPLATES = ["blink", "button", "dimmer", "servo", "buzzer", "empty"]
+BOARDS = ["uno", "nano", "mega", "pi4"]
+
+
+class ToolError(Exception):
+    """A problem the agent can act on; returned as a tool result with isError, not as a protocol error."""
+
+
+class Backend:
+    def __init__(self, base_url: str, client: httpx.Client | None = None):
+        self.client = client or httpx.Client(base_url=base_url.rstrip("/"), timeout=httpx.Timeout(30, read=200))
+
+    def call(self, method: str, path: str, body: Any = None) -> Any:
+        try:
+            response = self.client.request(method, f"/api/workbench{path}", json=body)
+        except httpx.HTTPError as error:
+            raise ToolError(f"The ProjectCraft backend is not reachable ({error.__class__.__name__}). Start it with `pnpm dev` "
+                            f"or set PROJECTCRAFT_URL.") from error
+        try:
+            data = response.json()
+        except ValueError:
+            data = {"detail": response.text[:500]}
+        if response.status_code >= 400:
+            detail = data.get("detail") if isinstance(data, dict) else data
+            if isinstance(detail, list):
+                detail = "; ".join(str(item.get("msg", item)) for item in detail)
+            raise ToolError(f"{response.status_code}: {detail}")
+        return data
+
+
+def _clip(text: str, limit: int = MAX_TEXT) -> str:
+    return text if len(text) <= limit else text[:limit] + f"\n… ({len(text) - limit} more characters)"
+
+
+def _summary(project: dict) -> dict:
+    return {"id": project["id"], "name": project["name"], "boardId": project["boardId"], "revision": project["revision"],
+            "files": [f["name"] for f in project["files"]], "updatedAt": project.get("updatedAt")}
+
+
+def _content(project: dict) -> dict:
+    keys = ("name", "boardId", "coreVersion", "files", "circuit", "dependencies", "notes")
+    return {key: project[key] for key in keys if key in project}
+
+
+def _object(properties: dict, required: list[str] | None = None) -> dict:
+    return {"type": "object", "properties": properties, "required": required or [], "additionalProperties": False}
+
+
+PROJECT_ID = {"type": "string", "description": "Project ID from list_projects."}
+
+
+class Tools:
+    def __init__(self, backend: Backend):
+        self.backend = backend
+        self.specs: dict[str, tuple[dict, Callable[[dict], Any]]] = {
+            "list_boards": ({
+                "description": "Boards ProjectCraft supports, with their pins and whether they are simulated.",
+                "inputSchema": _object({}), "annotations": {"readOnlyHint": True}}, self.list_boards),
+            "list_projects": ({
+                "description": "Projects in the local ProjectCraft workspace: id, name, board, revision and file names.",
+                "inputSchema": _object({}), "annotations": {"readOnlyHint": True}}, self.list_projects),
+            "get_project": ({
+                "description": "A project's files with their full source, its circuit (parts and the nets joining terminals such as "
+                               "board:D13 or led1:A), dependencies and notes.",
+                "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"]),
+                "annotations": {"readOnlyHint": True}}, self.get_project),
+            "create_project": ({
+                "description": "Create a project from a starter template. Raspberry Pi (pi4) projects are Python; the others Arduino C++.",
+                "inputSchema": _object({"name": {"type": "string", "minLength": 1, "maxLength": 100},
+                                        "board_id": {"type": "string", "enum": BOARDS},
+                                        "template": {"type": "string", "enum": TEMPLATES, "default": "empty"}}, ["name", "board_id"])},
+                self.create_project),
+            "write_file": ({
+                "description": "Create or replace one source file. Saved as a new revision, which Undo in Studio reverts. "
+                               "Fails if someone saved the project since you read it; read it again and retry.",
+                "inputSchema": _object({"project_id": PROJECT_ID, "name": {"type": "string", "description": "File path, e.g. sketch.ino or main.py."},
+                                        "content": {"type": "string"},
+                                        "base_revision": {"type": "integer", "description": "Revision you read; omit to use the latest."}},
+                                       ["project_id", "name", "content"])}, self.write_file),
+            "build_project": ({
+                "description": "Compile the saved project with the real Arduino CLI (Python syntax check for pi4) and return the "
+                               "result, compiler diagnostics with file and line, and output.",
+                "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"])}, self.build_project),
+            "check_wiring": ({
+                "description": "Compare the pins the code uses with the circuit: unconnected pins, LEDs without resistors, floating "
+                               "inputs, analogWrite on non-PWM pins and more.",
+                "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"]),
+                "annotations": {"readOnlyHint": True}}, self.check_wiring),
+            "list_runs": ({
+                "description": "Recent builds and simulator recordings for a project, newest first, with status and revision.",
+                "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"]),
+                "annotations": {"readOnlyHint": True}}, self.list_runs),
+        }
+
+    def list(self) -> list[dict]:
+        return [{"name": name, **spec} for name, (spec, _) in self.specs.items()]
+
+    def call(self, name: str, arguments: dict) -> str:
+        if name not in self.specs:
+            raise ToolError(f"Unknown tool {name}. Available: {', '.join(self.specs)}")
+        result = self.specs[name][1](arguments or {})
+        return result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False)
+
+    @staticmethod
+    def _need(arguments: dict, key: str) -> Any:
+        value = arguments.get(key)
+        if value in (None, ""):
+            raise ToolError(f"{key} is required")
+        return value
+
+    def list_boards(self, _: dict):
+        return [{"id": b["id"], "name": b["name"], "simulated": bool(b.get("emulator")), "fqbn": b.get("fqbn"), "pins": b["pins"]}
+                for b in self.backend.call("GET", "/boards")["boards"]]
+
+    def list_projects(self, _: dict):
+        return [_summary(p) for p in self.backend.call("GET", "/projects")]
+
+    def get_project(self, arguments: dict):
+        project = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}")
+        return {**_summary(project), **_content(project)}
+
+    def create_project(self, arguments: dict):
+        board = self._need(arguments, "board_id")
+        template = arguments.get("template") or "empty"
+        if board not in BOARDS or template not in TEMPLATES:
+            raise ToolError(f"board_id must be one of {BOARDS} and template one of {TEMPLATES}")
+        project = self.backend.call("POST", "/projects", {"name": self._need(arguments, "name"), "boardId": board, "template": template})
+        return {**_summary(project), "files": project["files"]}
+
+    def write_file(self, arguments: dict):
+        project_id, name = self._need(arguments, "project_id"), self._need(arguments, "name")
+        content = arguments.get("content")
+        if not isinstance(content, str):
+            raise ToolError("content must be a string")
+        project = self.backend.call("GET", f"/projects/{project_id}")
+        base = arguments.get("base_revision") or project["revision"]
+        if base != project["revision"]:
+            raise ToolError(f"The project is at revision {project['revision']}, not {base}. Read it again with get_project.")
+        files = [f for f in project["files"] if f["name"] != name]
+        existing = next((f for f in project["files"] if f["name"] == name), None)
+        kind = existing["type"] if existing else ("doc" if name.endswith((".md", ".txt")) else "code")
+        files.insert(project["files"].index(existing) if existing else len(files), {"name": name, "content": content, "type": kind})
+        saved = self.backend.call("PUT", f"/projects/{project_id}", {"baseRevision": base, "content": {**_content(project), "files": files}})
+        return {"saved": name, "created": existing is None, "revision": saved["revision"]}
+
+    def build_project(self, arguments: dict):
+        project = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}")
+        run = self.backend.call("POST", f"/projects/{project['id']}/build", {"revision": project["revision"]})
+        return {"valid": run["valid"], "status": run["status"], "engine": run["engine"], "revision": run["sourceRevision"],
+                "durationMs": run.get("durationMs"), "diagnostics": run.get("diagnostics", []), "output": _clip(run.get("output", ""), 8000)}
+
+    def check_wiring(self, arguments: dict):
+        report = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}/wiring-check")
+        return {key: report.get(key) for key in ("revision", "supported", "summary", "findings", "unresolved")}
+
+    def list_runs(self, arguments: dict):
+        runs = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}/runs")
+        return [{"id": r["id"], "origin": r.get("origin"), "engine": r.get("engine"), "status": r.get("status"), "valid": r.get("valid"),
+                 "revision": r.get("sourceRevision"), "startedAt": r.get("startedAt"), "events": len(r.get("trace") or [])} for r in runs]
+
+
+class Server:
+    def __init__(self, tools: Tools):
+        self.tools = tools
+
+    def handle(self, message: dict) -> dict | None:
+        """The response to one JSON-RPC message, or None for a notification."""
+        method, request_id = message.get("method"), message.get("id")
+        if request_id is None:
+            return None  # Notifications such as notifications/initialized need no answer.
+
+        def ok(result: Any) -> dict:
+            return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+        if method == "initialize":
+            asked = (message.get("params") or {}).get("protocolVersion")
+            return ok({"protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
+                       "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO,
+                       "instructions": "Tools for a local ProjectCraft Studio workspace (Arduino and Raspberry Pi). Call list_projects, "
+                                       "read with get_project, change files with write_file, then build_project and check_wiring. "
+                                       "Changes appear in Studio as new revisions."})
+        if method == "ping":
+            return ok({})
+        if method == "tools/list":
+            return ok({"tools": self.tools.list()})
+        if method == "tools/call":
+            params = message.get("params") or {}
+            try:
+                text, failed = self.tools.call(params.get("name", ""), params.get("arguments") or {}), False
+            except ToolError as error:
+                text, failed = f"ERROR: {error}", True
+            return ok({"content": [{"type": "text", "text": _clip(text)}], "isError": failed})
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+
+def serve(server: Server, stdin=sys.stdin, stdout=sys.stdout) -> None:
+    for line in stdin:
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line)
+        except ValueError:
+            response = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+        else:
+            try:
+                response = server.handle(message) if isinstance(message, dict) else {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
+            except Exception as error:  # Never let one bad call end the session.
+                response = {"jsonrpc": "2.0", "id": message.get("id"), "error": {"code": -32603, "message": f"Internal error: {error}"}}
+        if response is not None:
+            stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+            stdout.flush()
+
+
+def main() -> None:
+    url = os.environ.get("PROJECTCRAFT_URL", "http://127.0.0.1:8000")
+    print(f"ProjectCraft MCP server: using the backend at {url}", file=sys.stderr)
+    serve(Server(Tools(Backend(url))))
+
+
+if __name__ == "__main__":
+    main()

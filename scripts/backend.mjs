@@ -95,7 +95,9 @@ if (mode === '--setup' || needsInstall) {
 
 if (mode === '--test') {
   // Run from the repository root so pytest.ini and the paths in it apply.
-  run(python, ['-m', 'pytest', 'backend/tests', '-q', ...process.argv.slice(process.argv.indexOf('--test') + 1)], { cwd: path.dirname(cwd) })
+  const extra = process.argv.slice(process.argv.indexOf('--test') + 1)
+  // Paths given (pnpm test:backend backend/tests/test_api.py) replace the whole suite.
+  run(python, ['-m', 'pytest', ...(extra.some(a => !a.startsWith('-')) ? [] : ['backend/tests']), '-q', ...extra], { cwd: path.dirname(cwd) })
   process.exit(0)
 }
 
