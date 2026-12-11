@@ -15,7 +15,8 @@ Delete or update this file when the work is picked up.
 | `aca1957` | Moved `ROADMAP.md` to the repo root (see the correction above). |
 | `c2e750d` | **Library hints.** `backend/app/services/libraries.py` maps about 20 common headers to their Library Manager names. A build that fails on a missing header gets a `fix` on its diagnostic: the install command for a known library, a `lib search` command for an unknown one, `core install` for a broken core, or "add the file" for a project header that was never added. Problems shows it with a Copy Command button (`DiagnosticFixHint.tsx`); MCP clients get it too. |
 | `c4dc8dc` | **Command-line runner.** `pnpm projectcraft run <bundle or folder>` (`frontend/cli/`, `scripts/projectcraft.mjs`, `backend/app/cli_checks.py`, `scripts/backend.mjs --checks`). Builds and wiring-checks through the backend code without a server or database, runs the Uno firmware in avr8js in-process and Python in a confined child Node process (`frontend/cli/sandbox.ts`), then checks `--expect-serial` and `--challenge`. Exit 0, 1 or 2; `--json`, `--vcd`, `--press`, `--pot`. |
-| after `ce1b985` | **MCP `run_project`.** Exports the saved project, runs it through the runner (`scripts/backend.mjs` passes its Node.js as `PROJECTCRAFT_NODE`) and returns checks, serial output and per-pin timing (frequency, period, duty), which the runner now also prints. Runs are not stored in Studio's run history. |
+| `9b0b18c` | **MCP `run_project`.** Exports the saved project, runs it through the runner (`scripts/backend.mjs` passes its Node.js as `PROJECTCRAFT_NODE`) and returns checks, serial output and per-pin timing (frequency, period, duty), which the runner now also prints. Runs are not stored in Studio's run history. |
+| after `9b0b18c` | **MCP bundles.** `export_project` writes a project's bundle to an absolute `.json` path (refuses to replace a file unless `overwrite` is set, writes through a temporary file); `import_project` creates a project from a bundle file or object, with the same 2 MB limit as Studio. Paths with leading or trailing spaces, relative paths and Wokwi files are refused with a clear message. |
 
 Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/features/workspace/{settings.ts,SettingsDialog.tsx,ExportMenu.tsx}`, `backend/app/mcp_server.py`.
 
@@ -38,7 +39,7 @@ First session:
 
 ## CI on the pull request
 
-The first CI run found three problems, now fixed: the runner's confined Python could not start on macOS (its temp folder is a symlink and Node's permission model compares real paths); a sandbox test did not allow a venv's base installation on Python 3.14; and the browser smoke test still pressed Export as a button after it became a menu. The browser test also timed out once waiting for the build that Ctrl/⌘ + Enter starts; it now waits until the edit shows as unbuilt before pressing the shortcut and reports focus and status if no build is asked for, and it passed on the next run. All six jobs (frontend, backend with real Arduino builds and browser checks, containers, and Linux Python 3.14, macOS and Windows) pass on `24882b8`.
+The first CI run found three problems, now fixed: the runner's confined Python could not start on macOS (its temp folder is a symlink and Node's permission model compares real paths); a sandbox test did not allow a venv's base installation on Python 3.14; and the browser smoke test still pressed Export as a button after it became a menu. The browser test also timed out once waiting for the build that Ctrl/⌘ + Enter starts; it now waits until the edit shows as unbuilt before pressing the shortcut and reports focus and status if no build is asked for, and it passed on the next run. All six jobs (frontend, backend with real Arduino builds and browser checks, containers, and Linux Python 3.14, macOS and Windows) pass on `24882b8` and again on `9b0b18c`.
 
 ## Not verified
 
@@ -56,10 +57,10 @@ The first CI run found three problems, now fixed: the runner's confined Python c
 In order (details in `ROADMAP.md`):
 
 1. ~~Command-line runner~~ and ~~library install hints~~: done (see above).
-2. **First-load time:** load only the Monaco languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, cache the Python runtime. Re-measure with the same throttled profiles (9 Mbit / 80 ms and 1.6 Mbit / 300 ms).
+2. **First-load time:** the planned fix does not pay. Of the editor's 1.06 MB (gzip), the core is 0.94 MB and the stylesheet 0.10 MB; languages already load only when used, so trimming them saves about 22 KB. Options with real gains: a smaller Monaco build bundled with Studio, Brotli from a proxy, or a lighter editor on phones. All need a browser to measure (Chromium could not be downloaded here), so this waits for a machine that has one.
 3. **First-run guide in Studio:** show what is ready or missing (compiler, core, libraries) with the exact fix. The library half exists now in Problems.
 4. **I2C devices:** character LCD and SSD1306 OLED models in the circuit view and wiring check.
-5. **More MCP tools:** import and export bundles. (Running a simulation is done: `run_project`.)
+5. ~~More MCP tools~~: done (`run_project`, `export_project`, `import_project`).
 6. **GitHub Action** that runs `pnpm projectcraft run` on a bundle in a pull request.
 
 Labels `triage` and `hardware`, used by the issue forms, do not exist in the repository (checked through the API); create them or drop them from the forms.

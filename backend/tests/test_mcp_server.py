@@ -32,7 +32,7 @@ def test_handshake_and_tool_list(server):
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     assert rpc(server, "ping")["result"] == {}
     tools = {tool["name"]: tool for tool in rpc(server, "tools/list")["result"]["tools"]}
-    assert {"list_projects", "get_project", "create_project", "write_file", "build_project", "check_wiring", "list_runs", "list_boards", "run_project"} <= set(tools)
+    assert {"list_projects", "get_project", "create_project", "write_file", "build_project", "check_wiring", "list_runs", "list_boards", "run_project", "export_project", "import_project"} <= set(tools)
     assert all(tool["inputSchema"]["type"] == "object" and tool["description"] for tool in tools.values())
     assert rpc(server, "resources/list")["error"]["code"] == -32601
 
@@ -150,3 +150,49 @@ def test_run_project_explains_a_missing_node(server, monkeypatch):
     message, failed = call(server, "run_project", project_id=created["id"])
     assert failed and "Node.js" in message
 
+
+
+def test_export_and_import_a_bundle_file(server, tmp_path):
+    created, _ = call(server, "create_project", name="Bundle me", board_id="uno", template="blink")
+    path = tmp_path / "blink.projectcraft.json"
+    saved, failed = call(server, "export_project", project_id=created["id"], path=str(path))
+    assert not failed and saved["saved"] == str(path) and saved["files"] == ["sketch.ino"]
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    assert bundle["format"] == "projectcraft-experiment" and bundle["project"]["name"] == "Bundle me"
+    assert not list(tmp_path.glob(".*.partial"))
+
+    message, failed = call(server, "export_project", project_id=created["id"], path=str(path))
+    assert failed and "overwrite" in message
+    _, failed = call(server, "export_project", project_id=created["id"], path=str(path), overwrite=True)
+    assert not failed
+
+    imported, failed = call(server, "import_project", path=str(path))
+    assert not failed and imported["id"] != created["id"] and imported["name"] == "Bundle me" and imported["files"] == ["sketch.ino"]
+    bundle["project"]["name"] = "From an object"
+    passed, failed = call(server, "import_project", bundle=bundle)
+    assert not failed and passed["name"] == "From an object"
+    listed, _ = call(server, "list_projects")
+    assert len(listed) == 3
+
+
+def test_bundle_paths_and_contents_are_checked(server, tmp_path):
+    created, _ = call(server, "create_project", name="Paths", board_id="pi4", template="blink")
+    for path, expected in (("relative.json", "absolute"), (str(tmp_path / "bundle.txt"), ".json"),
+                           (f" {tmp_path / 'a.json'}", "spaces"), (str(tmp_path / "missing" / "a.json"), "does not exist")):
+        message, failed = call(server, "export_project", project_id=created["id"], path=path)
+        assert failed and expected in message, message
+
+    message, failed = call(server, "import_project")
+    assert failed and "either path or bundle" in message
+    message, failed = call(server, "import_project", path=str(tmp_path / "nope.json"))
+    assert failed and "does not exist" in message
+    broken = tmp_path / "broken.json"
+    broken.write_text("{", encoding="utf-8")
+    message, failed = call(server, "import_project", path=str(broken))
+    assert failed and "not valid JSON" in message
+    wokwi = tmp_path / "diagram.json"
+    wokwi.write_text(json.dumps({"version": 1, "parts": []}), encoding="utf-8")
+    message, failed = call(server, "import_project", path=str(wokwi))
+    assert failed and "New Project" in message
+    message, failed = call(server, "import_project", bundle={"format": "projectcraft-experiment", "project": {"name": "x"}})
+    assert failed and message.startswith("ERROR: 422")

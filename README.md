@@ -283,11 +283,13 @@ of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`). Un
 `pnpm mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio
 that drives your running backend (`pnpm dev`; set `PROJECTCRAFT_URL` if it is not on
 `http://127.0.0.1:8000`). Tools: `list_boards`, `list_projects`, `get_project`,
-`create_project`, `write_file`, `build_project`, `check_wiring`, `list_runs` and `run_project`. Edits are saved as
+`create_project`, `write_file`, `build_project`, `check_wiring`, `list_runs`, `run_project`, `export_project` and
+`import_project`. Edits are saved as
 revisions you can Undo in Studio, and a write based on an out-of-date revision is refused.
 `run_project` runs the saved project in the simulator through the command-line runner and returns its checks,
 serial output and the measured frequency and duty of each pin; it needs `pnpm install`, and its runs are not added
-to the Studio run history.
+to the Studio run history. `export_project` and `import_project` write and read the same bundle files as Studio's
+Export and Import, at an absolute path on your machine; an existing file is only replaced when the agent asks to overwrite it.
 
 ```json
 { "mcpServers": { "projectcraft": { "command": "node", "args": ["/path/to/projectcraft_studio/scripts/backend.mjs", "--mcp"] } } }

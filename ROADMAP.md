@@ -64,7 +64,7 @@ Items move when a sprint closes, not when they are started.
 
 ### Sprint 1: Confidence in CI and first-run
 - CI runs install, backend tests and frontend tests on Linux, macOS and Windows.
-- Cut first-load time on slow networks: load only the editor languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, and cache the Python runtime. Re-measure with the same throttled profiles above.
+- Cut first-load time on slow networks. Measured on the files: almost all of the editor's 1.06 MB (gzip) is its core (0.94 MB) and stylesheet (0.10 MB); every language, Python and C++ included, already loads only when a file needs it, so dropping unused languages would save about 22 KB. The real options are a smaller editor build bundled with Studio (drop features Studio never shows), Brotli compression from a proxy (the Docker setup), or a lighter editor for phones. The page already shows before the editor arrives. Re-measure with the same throttled profiles above.
 - First-run guide inside Studio: what is ready, what is missing (compiler, core, libraries), one button for each fix that can be done safely.
 - Library prompts (done): when a build fails on a missing known library, Problems names it and offers the exact install command.
 
@@ -81,7 +81,7 @@ Items move when a sprint closes, not when they are started.
 ### Sprint 4: Developers and automation
 - A command-line runner (done: `pnpm projectcraft run`) that builds, simulates and checks a bundle without a browser, with exit codes for CI.
 - GitHub Action that runs a bundle in the pull request.
-- More MCP tools: run a simulation and return measurements (done: `run_project`), import and export bundles.
+- More MCP tools (done): run a simulation and return measurements (`run_project`), import and export bundles (`import_project`, `export_project`).
 
 ### Later, in no fixed order
 - Pico and ESP32: compile first, then simulate.

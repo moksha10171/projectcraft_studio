@@ -8,7 +8,8 @@ Studio, and shows up there. Edits are saved as new revisions: Undo in Studio rev
     pnpm mcp                                    # from the repository root, with `pnpm dev` running
     PROJECTCRAFT_URL=http://127.0.0.1:8000      # backend address (default)
 
-run_project runs the saved project in the simulator through the command-line runner (`pnpm projectcraft run`), which
+export_project and import_project read and write the same bundle files as Studio's Export and Import, at absolute paths
+on this machine. run_project runs the saved project in the simulator through the command-line runner (`pnpm projectcraft run`), which
 needs Node.js and the frontend dependencies (`pnpm install`). Those runs are not added to the Studio run history.
 """
 from __future__ import annotations
@@ -78,6 +79,20 @@ def _object(properties: dict, required: list[str] | None = None) -> dict:
 
 
 PROJECT_ID = {"type": "string", "description": "Project ID from list_projects."}
+BUNDLE_PATH = {"type": "string", "description": "Absolute path of a .json file, e.g. /home/me/blink.projectcraft.json."}
+MAX_BUNDLE_BYTES = 2_000_000  # The same limit as Import in Studio.
+
+
+def _bundle_path(arguments: dict) -> Path:
+    raw = arguments.get("path")
+    if not isinstance(raw, str) or raw.strip() != raw or not raw:
+        raise ToolError("path must be an absolute file path with no leading or trailing spaces")
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        raise ToolError(f"path must be absolute; {raw} would depend on where the MCP server was started")
+    if path.suffix.lower() != ".json":
+        raise ToolError("path must end in .json")
+    return path
 
 
 class Runner:
@@ -149,6 +164,16 @@ class Tools:
                 "description": "Recent builds and simulator recordings for a project, newest first, with status and revision.",
                 "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"]),
                 "annotations": {"readOnlyHint": True}}, self.list_runs),
+            "export_project": ({
+                "description": "Save a project as a ProjectCraft bundle (.projectcraft.json): its files, circuit, notes and up to 20 "
+                               "recent runs. Studio's Import and import_project read it back. Fails if the file exists, unless overwrite is set.",
+                "inputSchema": _object({"project_id": PROJECT_ID, "path": BUNDLE_PATH,
+                                        "overwrite": {"type": "boolean", "default": False}}, ["project_id", "path"])}, self.export_project),
+            "import_project": ({
+                "description": "Create a new project from a ProjectCraft bundle, read from a file or passed as an object. Runs in the "
+                               "bundle are kept as reference recordings, marked as imported, not as runs made here.",
+                "inputSchema": _object({"path": BUNDLE_PATH,
+                                        "bundle": {"type": "object", "description": "The bundle itself, instead of path."}})}, self.import_project),
             "run_project": ({
                 "description": "Build the saved project and run it in the simulator (AVR8js for the Uno, the Python GPIO simulation for "
                                "pi4) without a browser. Returns pass or fail for build, wiring, simulation and any expectations, the serial "
@@ -253,6 +278,49 @@ class Tools:
         if "serial" in report:
             report["serial"] = _clip(report["serial"], 8000)
         return {"revision": project["revision"], **report}
+
+    def export_project(self, arguments: dict):
+        path = _bundle_path(arguments)
+        project_id = self._need(arguments, "project_id")
+        if not path.parent.is_dir():
+            raise ToolError(f"The folder {path.parent} does not exist")
+        if path.exists() and not arguments.get("overwrite"):
+            raise ToolError(f"{path} already exists; set overwrite to replace it")
+        project = self.backend.call("GET", f"/projects/{project_id}")
+        bundle = self.backend.call("GET", f"/projects/{project_id}/export")
+        text = json.dumps(bundle, indent=2, ensure_ascii=False) + "\n"
+        partial = path.with_name(f".{path.name}.partial")
+        try:
+            partial.write_text(text, encoding="utf-8")
+            partial.replace(path)  # A reader never sees a half-written bundle.
+        except OSError as error:
+            partial.unlink(missing_ok=True)
+            raise ToolError(f"Could not write {path}: {error.strerror or error}") from error
+        return {"saved": str(path), "bytes": len(text.encode("utf-8")), "revision": project["revision"],
+                "files": [f["name"] for f in bundle["project"]["files"]], "runs": len(bundle.get("runs") or [])}
+
+    def import_project(self, arguments: dict):
+        if (arguments.get("path") is None) == (arguments.get("bundle") is None):
+            raise ToolError("Give either path or bundle, not both")
+        if arguments.get("bundle") is not None:
+            bundle = arguments["bundle"]
+        else:
+            path = _bundle_path(arguments)
+            try:
+                if path.stat().st_size > MAX_BUNDLE_BYTES:
+                    raise ToolError(f"{path} is larger than {MAX_BUNDLE_BYTES // 1_000_000} MB, too large for a bundle")
+                bundle = json.loads(path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                raise ToolError(f"{path} does not exist") from None
+            except (OSError, UnicodeDecodeError) as error:
+                raise ToolError(f"Could not read {path}: {getattr(error, 'strerror', None) or error}") from None
+            except ValueError as error:
+                raise ToolError(f"{path} is not valid JSON ({error})") from None
+        if not isinstance(bundle, dict) or bundle.get("format") != "projectcraft-experiment":
+            raise ToolError("This is not a ProjectCraft bundle (its format must be projectcraft-experiment). "
+                            "Wokwi diagram.json files are imported in Studio, from New Project.")
+        project = self.backend.call("POST", "/import", bundle)
+        return {**_summary(project), "importedRuns": len(bundle.get("runs") or [])}
 
     def list_runs(self, arguments: dict):
         runs = self.backend.call("GET", f"/projects/{self._need(arguments, 'project_id')}/runs")
