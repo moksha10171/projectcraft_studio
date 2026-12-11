@@ -15,7 +15,8 @@ BOARDS = {
     'pi4': {'name': 'Raspberry Pi • Linux Python', 'mode': 'raspberry-pi', 'fqbn': None, 'clockHz': None, 'emulator': 'pyodide-rpi-gpio-sim', 'pins': [*[f'GPIO{i}' for i in range(28)], '3V3', '5V', 'GND']},
 }
 PORTS = {'led': ['A', 'K'], 'resistor': ['1', '2'], 'button': ['1', '2'], 'potentiometer': ['1', 'W', '2'],
-         'servo': ['SIG', 'VCC', 'GND'], 'buzzer': ['+', '-']}
+         'servo': ['SIG', 'VCC', 'GND'], 'buzzer': ['+', '-'], 'lcd': ['GND', 'VCC', 'SDA', 'SCL'],
+         'oled': ['GND', 'VCC', 'SCL', 'SDA']}
 
 
 class Contract(BaseModel):
@@ -49,7 +50,7 @@ class Source(Contract):
 
 class Part(Contract):
     id: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,40}$')
-    kind: Literal['led', 'resistor', 'button', 'potentiometer', 'servo', 'buzzer']
+    kind: Literal['led', 'resistor', 'button', 'potentiometer', 'servo', 'buzzer', 'lcd', 'oled']
     label: Name
     x: float = Field(default=500, ge=0, le=4000)
     y: float = Field(default=180, ge=0, le=4000)

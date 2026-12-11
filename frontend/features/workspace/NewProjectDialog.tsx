@@ -25,9 +25,12 @@ export function suggestName(title: string, existing: string[]): string {
 
 export interface NewProjectInput { name: string; boardId: ProjectContent['boardId']; template: string }
 
-export function NewProjectDialog({ boards, existingNames, compilerMissing, canClose, onClose, onCreate, onImport }: { boards: Board[]; existingNames: string[]; compilerMissing: boolean; canClose: boolean; onClose: () => void; onCreate: (input: NewProjectInput) => Promise<void>; onImport: () => void }) {
+export function NewProjectDialog({ boards, existingNames, compilerMissing, defaultBoard, canClose, onClose, onCreate, onImport }: { boards: Board[]; existingNames: string[]; compilerMissing: boolean; defaultBoard?: ProjectContent['boardId'] | null; canClose: boolean; onClose: () => void; onCreate: (input: NewProjectInput) => Promise<void>; onImport: () => void }) {
   const [typed, setTyped] = useState<string | null>(null) // Null while the suggested name is in use.
-  const [boardId, setBoard] = useState<ProjectContent['boardId']>('uno')
+  // Until the person picks one: their preferred board, else one that can run here. Without a compiler only the
+  // Raspberry Pi runs, and the compiler check answers after the dialog opens, so this is derived, not stored.
+  const [picked, setBoard] = useState<ProjectContent['boardId'] | null>(null)
+  const boardId = picked ?? defaultBoard ?? (compilerMissing ? 'pi4' : 'uno')
   const [template, setTemplate] = useState<string>('blink')
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,11 +64,11 @@ export function NewProjectDialog({ boards, existingNames, compilerMissing, canCl
     <form onSubmit={submit} noValidate>
       <label className="field"><span>Project Name</span><input ref={field} aria-label="Project name" value={name} maxLength={100} required spellCheck={false} aria-invalid={touched && !!problem} aria-describedby={touched && problem ? 'new-name-error' : undefined} onChange={event => { setTyped(typingName(event.target.value)); setTouched(true) }} onBlur={() => { if (typed !== null) setTyped(cleanName(typed)) }} />{touched && problem && <span className="field-error" id="new-name-error" role="alert">{problem}</span>}</label>
       <label className="field"><span>Target Board</span><select aria-label="Target board" value={boardId} disabled={!boards.length} onChange={event => setBoard(event.target.value as ProjectContent['boardId'])}>{boards.length ? boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>) : <option value="uno">Loading boards…</option>}</select></label>
-      {compilerMissing && boardId !== 'pi4' && <p className="warning-note" role="note">{COMPILER_HELP}</p>}
+      {compilerMissing && boardId !== 'pi4' && <div className="warning-note" role="note"><p>{COMPILER_HELP}</p><button type="button" className="small-button" onClick={() => setBoard('pi4')}>Use Raspberry Pi Instead</button></div>}
       <fieldset className="template-cards"><legend>Starting Point</legend>{choices.map(({ id, title, text, icon: Icon }) => <label key={id} className="template-card"><input type="radio" name="template" value={id} checked={selected === id} onChange={() => setTemplate(id)} /><Icon size={18} aria-hidden="true" /><strong>{title}</strong><span>{text}</span></label>)}</fieldset>
       {failure && <p className="field-error" role="alert">{failure}</p>}
       <button type="submit" className="primary create-project" disabled={busy || !boards.length}>{busy ? <><Loader2 className="spin" size={16} />Creating…</> : <>Create Project<ArrowRight size={16} /></>}</button>
     </form>
-    <button type="button" className="import-link" disabled={busy} onClick={onImport}><FolderOpen size={15} />Import a .ino, .py or Project Bundle</button>
+    <button type="button" className="import-link" disabled={busy} onClick={onImport}><FolderOpen size={15} />Import a .ino, .py, Wokwi diagram.json or Project Bundle</button>
   </dialog>
 }

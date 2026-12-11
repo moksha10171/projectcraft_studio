@@ -1,6 +1,11 @@
 packages:
   - frontend
 
-# Allow native build scripts required by Next.js image optimization
+# Packages whose install scripts may run: sharp (Next.js image optimisation) and esbuild (used by tsx
+# for the unit tests). `onlyBuiltDependencies` is read by pnpm 10; `allowBuilds` by newer releases.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
 allowBuilds:
   sharp: true
+  esbuild: true

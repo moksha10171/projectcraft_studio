@@ -315,3 +315,19 @@ def test_client_results_endpoint_validates_and_rejects_unknown_requests(client):
     assert client.post('/api/agent/client-results/x', json={'trace': [{'timeUs': 5, 'pin': 'D13', 'value': 1}, {'timeUs': 1, 'pin': 'D13', 'value': 0}]}).status_code == 422
     assert client.post('/api/agent/client-results/x', json={'trace': [{'timeUs': 1, 'pin': '../etc', 'value': 1}]}).status_code == 422
     assert client.post('/api/agent/client-results/x', json={'surprise': True}).status_code == 422
+    assert client.post('/api/agent/client-results/x', json={'screens': [{'id': 'lcd1', 'summary': 'LCD', 'lines': ['x' * 201]}]}).status_code == 422
+    assert client.post('/api/agent/client-results/x', json={'screens': [{'id': 'Bad Id', 'summary': 'LCD', 'lines': []}]}).status_code == 422
+    assert client.post('/api/agent/client-results/unknown', json={'screens': [{'id': 'lcd1', 'summary': 'LCD', 'lines': ['Hi']}]}).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_reports_what_the_displays_show(client):
+    project = create(client)
+    script = Script({'calls': [('RUN_SIMULATION', {'seconds': 1})]}, {'text': 'ok'})
+    screens = [{'id': 'lcd1', 'summary': '16x2 LCD at 0x27, display on, backlight on', 'lines': ['Temp 21.5', 'Ready']},
+               {'id': 'oled1', 'summary': '128x64 OLED at 0x3c, display off', 'lines': []}]
+    await run_with_browser(project['id'], script, lambda payload: {'trace': [], 'durationUs': 1_000_000, 'screens': screens})
+    result = script.results(1)[0]
+    assert 'I2C displays at the end of the run (program output):' in result
+    assert '- lcd1: 16x2 LCD at 0x27, display on, backlight on\n  | Temp 21.5\n  | Ready' in result
+    assert '- oled1: 128x64 OLED at 0x3c, display off\n  (nothing shown)' in result

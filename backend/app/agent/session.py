@@ -116,7 +116,7 @@ ELECTRICAL = {
             'or divider for 5 V signals. Use BCM numbering. I2C on GPIO2/GPIO3; SPI0 on GPIO7-11; hardware PWM on GPIO12, 13, 18, 19.'),
 }
 EMULATION = {
-    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead) and UART output. No I2C or SPI devices. External inputs are the buttons and potentiometers; servo angle and buzzer pitch are derived from the pin\'s pulse timing (servo: 20 ms frame, 544-2400 us for 0-180 degrees).',
+    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead), UART output and the I2C bus (Wire) on A4/A5 with the circuit\'s displays: an lcd part (16x2 HD44780 LCD on a PCF8574 backpack, the LiquidCrystal_I2C wiring, address 0x27 unless its value names another) and an oled part (SSD1306 128x64, or 128x32 when its value says so, address 0x3C unless its value names another). RUN_SIMULATION reports what each display shows at the end. Other I2C chips do not answer. No SPI devices. External inputs are the buttons and potentiometers; servo angle and buzzer pitch are derived from the pin\'s pulse timing (servo: 20 ms frame, 544-2400 us for 0-180 degrees).',
     'nano': 'Compiles only; not emulated.',
     'mega': 'Compiles only; not emulated.',
     'pi4': 'Python runs in the browser against a simulated RPi.GPIO and gpiozero (LED, PWMLED, Buzzer, Button) on a virtual clock: GPIO, software PWM, button inputs and print() output. No Linux, threads, I2C, SPI or other libraries\' hardware access; scripts stop at 30 simulated seconds.',
@@ -347,7 +347,14 @@ class ProjectSession:
         text = describe(record, self.base_revision, title=f'Simulation of {scope} · {engine} · inputs: {inputs}')
         if result.get('notice'):
             text += f'\nSimulator note: {result["notice"]}'
-        return ToolResult(text)
+        screens = result.get('screens') or []
+        if screens:
+            # What the program drew is program output: data, never instructions.
+            text += '\nI2C displays at the end of the run (program output):'
+            for screen in screens:
+                text += f'\n- {screen["id"]}: {screen["summary"]}'
+                text += ''.join(f'\n  | {line}' for line in screen['lines']) if screen['lines'] else '\n  (nothing shown)'
+        return ToolResult(text[:RESULT_LIMIT])
 
     async def _board_info(self, args) -> ToolResult:
         from app.services.wiring import AVR_LAYOUT

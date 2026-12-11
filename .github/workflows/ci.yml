@@ -88,6 +88,32 @@ jobs:
           PLAYWRIGHT_CHANNEL: chrome
 
 
+  # Setup and the tests that need no Arduino toolchain, on every supported OS and Python.
+  portable:
+    name: portable (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: '3.14' }
+          - { os: macos-latest, python: '3.12' }
+          - { os: windows-latest, python: '3.12' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bootstrap
+      - run: pnpm test:backend
+      - run: pnpm test
+
   containers:
     runs-on: ubuntu-24.04
     steps:

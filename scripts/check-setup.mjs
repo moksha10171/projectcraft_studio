@@ -20,7 +20,10 @@ const report = (ok, label, fix, required = false) => {
 console.log('Needed to start the Studio')
 report(Number(process.versions.node.split('.')[0]) >= 22, `Node.js ${process.versions.node}`, 'Install Node.js 22 LTS.', true)
 const python = file(process.platform === 'win32' ? 'backend/.venv/Scripts/python.exe' : 'backend/.venv/bin/python')
-report(existsSync(python) && read(python, ['-c', 'import fastapi, uvicorn']) !== null, 'Python backend environment', 'Run: pnpm setup:backend', true)
+const venvVersion = existsSync(python) ? read(python, ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'])?.trim() : null
+const [, minor] = (venvVersion || '0.0').split('.').map(Number)
+report(minor >= 12 && minor <= 14, `Python ${venvVersion || '(none)'} in backend/.venv`, venvVersion ? 'Python 3.12 to 3.14 is needed. Delete backend/.venv, then run: pnpm setup:backend' : 'Run: pnpm setup:backend', true)
+report(existsSync(python) && read(python, ['-c', 'import fastapi, uvicorn, httpx']) !== null, 'Backend dependencies', 'Run: pnpm setup:backend', true)
 
 console.log('\nNeeded to build and run Arduino sketches (Raspberry Pi Python works without these)')
 const hasCli = read('arduino-cli', ['version']) !== null
@@ -37,8 +40,8 @@ console.log('\nOptional')
 let environment = ''
 try { environment = readFileSync(file('frontend/.env.local'), 'utf8') } catch { /* Reported below. */ }
 report(!!environment, 'frontend/.env.local', 'Run: pnpm env:init')
-const hasKey = ['GEMINI_API_KEY', 'GROQ_API_KEY'].some(name => process.env[name] || new RegExp(`^${name}=\\S+`, 'm').test(environment))
-report(hasKey, 'Server AI key', 'Not required. Add a provider in Studio > Assistant, or set GEMINI_API_KEY or GROQ_API_KEY.')
+const hasKey = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'].some(name => process.env[name] || new RegExp(`^${name}=\\S+`, 'm').test(environment))
+report(hasKey, 'Server AI key', 'Not required. Add a provider in Studio > Assistant, or set GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY in frontend/.env.local.')
 
 console.log(blocked ? '\nFix the MISSING items, then run: pnpm dev' : '\nReady. Start with: pnpm dev, then open http://localhost:3000/studio')
 process.exit(blocked ? 1 : 0)

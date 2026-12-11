@@ -28,4 +28,6 @@ export interface Engine {
   readonly waitingForInput?: boolean
   /** Set when the program stopped on its own (finished or crashed) with a message for the user. */
   readonly notice?: string
+  /** The error the program stopped with, once simulated time has reached it. Engines that cannot fail leave this undefined. */
+  readonly error?: string
 }

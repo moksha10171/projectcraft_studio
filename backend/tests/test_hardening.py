@@ -201,7 +201,9 @@ def test_sandboxed_programs_cannot_read_other_files(tmp_path):
     (allowed / 'ok.txt').write_text('fine')
     script = f"import sys\nprint(open({str(allowed / 'ok.txt')!r}).read())\ntry:\n    open({str(secret)!r}).read(); print('LEAK')\nexcept OSError:\n    print('blocked')\n"
     program = shutil.which('python3') or sys.executable
-    command = sandbox.command(program, ['-I', '-c', script], [str(allowed), os.path.dirname(os.path.realpath(program)), sys.prefix], [])
+    # The interpreter needs its whole installation (a shared libpython lives in <prefix>/lib), which is not sys.prefix in a venv.
+    installation = os.path.dirname(os.path.dirname(os.path.realpath(program)))
+    command = sandbox.command(program, ['-I', '-c', script], [str(allowed), installation, sys.prefix, sys.base_prefix], [])
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.stdout.split() == ['fine', 'blocked'], result.stderr
 

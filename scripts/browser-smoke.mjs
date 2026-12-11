@@ -4,7 +4,14 @@ import { chromium } from 'playwright'
 
 // Use a disposable instance. These checks create projects and run local tools.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+
+/** Export is a menu of formats; the bundle is the ProjectCraft one. */
+async function exportBundle(page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('menuitem', { name: /ProjectCraft Bundle/ }).click()
+}
+// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
@@ -74,7 +81,7 @@ try {
     assert.match(await page.locator('.build-output').innerText(), /Arduino CLI/)
   }
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await exportBundle(page)
   assert.match((await download).suggestedFilename(), /projectcraft\.json$/)
   const exported = await (await page.request.get(`${origin}/api/workbench/projects/${project.id}/export`)).json()
   const reopenedResponse = await page.request.post(origin + '/api/workbench/import', { data: exported })
@@ -90,7 +97,7 @@ try {
   await page.keyboard.insertText('\n// edit after build\n')
   await page.getByText('Edited since the last build', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isEnabled(), true, 'Run stays available and rebuilds')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await exportBundle(page)
 
   if (cli.arduinoCli) {
     // Rebuild an edited timing value, then compare the two actual captures.
@@ -103,7 +110,7 @@ try {
     // Export immediately after Stop must include the recording still being saved.
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     const savedDownload = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await exportBundle(page)
     await savedDownload
     const capturedBundle = await (await page.request.get(`${origin}/api/workbench/projects/${project.id}/export`)).json()
     assert.equal(capturedBundle.runs.filter(run => run.trace?.length).length, 2)
@@ -187,10 +194,18 @@ try {
     await page.locator('.monaco-editor .view-lines').click()
     await page.keyboard.press('ControlOrMeta+End')
     await page.keyboard.insertText('// changed')
+    // The edit must have reached the editor, or Run would reuse the last build and never ask for a new one.
+    await page.getByText('Edited since the last build', { exact: true }).waitFor({ timeout: 10_000 })
     const lineCount = () => page.locator('.editor-footer span').first().innerText()
     const linesBefore = await lineCount()
-    const shortcutBuild = page.waitForResponse(r => r.url().endsWith(`/projects/${dimmerProject.id}/build`), { timeout: 150_000 })
+    const isShortcutBuild = r => r.url().endsWith(`/projects/${dimmerProject.id}/build`) && r.request().method() === 'POST'
+    const shortcutRequest = page.waitForRequest(r => isShortcutBuild({ url: () => r.url(), request: () => r }), { timeout: 20_000 })
+    const shortcutBuild = page.waitForResponse(isShortcutBuild, { timeout: 150_000 })
     await page.keyboard.press('ControlOrMeta+Enter')
+    await shortcutRequest.catch(async () => {
+      const state = await page.evaluate(() => ({ focus: document.activeElement?.className || document.activeElement?.tagName, status: document.querySelector('.workbench-status')?.textContent, error: document.querySelector('.workbench-error')?.textContent }))
+      assert.fail(`Ctrl/⌘ + Enter did not ask for a build: ${JSON.stringify(state)}`)
+    })
     assert.equal((await (await shortcutBuild).json()).status, 'passed')
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
     assert.equal(await lineCount(), linesBefore, 'the shortcut must not edit the file')

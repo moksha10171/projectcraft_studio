@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.services import sandbox
+from app.services.libraries import add_fixes
 
 router = APIRouter(prefix="/compile", tags=["compiler"])
 log = logging.getLogger(__name__)
@@ -125,15 +126,21 @@ async def compile_code(body: CompileRequest):
         files = [f for f in body.files if f.name.endswith(".py")]
         if not files:
             raise HTTPException(400, "No Python files to check")
-        errors = []
+        errors, diagnostics = [], []
         for source in files:
             try:
                 ast.parse(source.content, filename=source.name)
             except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
-                errors.append(f"{source.name}:{getattr(exc, 'lineno', 1)}: {getattr(exc, 'msg', str(exc))}")
+                line, message = getattr(exc, 'lineno', None) or 1, getattr(exc, 'msg', None) or str(exc) or type(exc).__name__
+                errors.append(f"{source.name}:{line}: {message}")
+                # File and line, like compiler diagnostics, so Studio can mark the line and jump to it.
+                diagnostic = {"severity": "error", "message": message, "file": source.name, "line": line}
+                if getattr(exc, 'offset', None):
+                    diagnostic["column"] = exc.offset
+                diagnostics.append(diagnostic)
         return {"valid": not errors, "errors": errors, "engine": "python-ast",
                 "output": "Python syntax check only; imports and GPIO behavior are not executed.",
-                "diagnostics": [{"severity": "error", "message": e} for e in errors]}
+                "diagnostics": diagnostics}
 
     cli = shutil.which("arduino-cli")
     if not cli:
@@ -174,6 +181,8 @@ async def compile_code(body: CompileRequest):
         text = text.replace(temp, '<build>')
         if status and not diagnostics:
             diagnostics.append({"severity": "error", "message": text or 'Compiler exited without diagnostics'})
+        # A missing header is usually a library that is not installed: say which one and how to install it.
+        add_fixes(diagnostics, [(f.name, f.content) for f in body.files])
         result = {"valid": status == 0, "errors": [] if status == 0 else [text],
                   "engine": "arduino-cli", "board": body.board, "output": text, "diagnostics": diagnostics}
         artifact = Path(temp) / 'build' / 'sketch.ino.hex'

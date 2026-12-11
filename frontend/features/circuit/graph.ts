@@ -1,5 +1,5 @@
 import type { Circuit, Net } from '../project/types'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'] }
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -132,4 +132,58 @@ export function signalDrives(circuit: Circuit): Record<string, SignalDrive> {
     }
   }
   return drives
+}
+
+export interface DisplayWiring {
+  kind: 'lcd' | 'oled'
+  /** 7-bit I2C address from the part's value ("0x27"), or the module's usual default. */
+  address: number
+  /** OLED panel height: 32 when the value says 128x32, otherwise 64. */
+  height: 64 | 32
+  /** Why the display cannot work, or null when it is on the bus and powered. */
+  problem: string | null
+}
+
+/** I2C data and clock pins of each board that has a hardware I2C bus. */
+export const I2C_PINS: Record<string, { sda: string; scl: string }> = { uno: { sda: 'A4', scl: 'A5' }, nano: { sda: 'A4', scl: 'A5' }, mega: { sda: 'D20', scl: 'D21' }, pi4: { sda: 'GPIO2', scl: 'GPIO3' } }
+const DEFAULT_ADDRESS = { lcd: 0x27, oled: 0x3c }
+
+/** "0x3F", "0x3f (A0 bridged)" → 63; anything else gives the default for that kind of display. */
+export function displayAddress(kind: 'lcd' | 'oled', value: string): number {
+  const match = /0x([0-9a-f]{1,2})\b/i.exec(value)
+  const address = match ? parseInt(match[1], 16) : NaN
+  return address >= 0x08 && address <= 0x77 ? address : DEFAULT_ADDRESS[kind]
+}
+
+/**
+ * Each I2C display in the circuit and whether it can work: SDA and SCL wired straight to the board's I2C pins,
+ * VCC to 5V or 3V3 and GND to GND. Only the Uno simulation emulates the I2C bus, so other boards say so.
+ */
+export function displayWiring(circuit: Circuit, boardId: string): Record<string, DisplayWiring> {
+  const { reach } = connectivity(circuit)
+  const direct = (terminal: string, targets: string[]) => reach(terminal).some(r => !r.resistor && targets.includes(r.terminal))
+  const pins = I2C_PINS[boardId]
+  const result: Record<string, DisplayWiring> = {}
+  for (const part of circuit.parts) {
+    if (part.kind !== 'lcd' && part.kind !== 'oled') continue
+    const missing: string[] = []
+    if (pins && !direct(`${part.id}:SDA`, [`board:${pins.sda}`])) missing.push(`SDA to ${pins.sda}`)
+    if (pins && !direct(`${part.id}:SCL`, [`board:${pins.scl}`])) missing.push(`SCL to ${pins.scl}`)
+    if (!direct(`${part.id}:VCC`, ['board:5V', 'board:3V3'])) missing.push('VCC to 5V')
+    if (!direct(`${part.id}:GND`, ['board:GND'])) missing.push('GND to GND')
+    const address = displayAddress(part.kind, part.value)
+    const clash = Object.entries(result).find(([, other]) => other.address === address && !other.problem)
+    const problem = boardId !== 'uno' ? 'I2C displays run in the Uno simulation only'
+      : missing.length ? `Connect ${missing.join(', ')}`
+        : clash ? `${clash[0]} already uses address 0x${address.toString(16)}` : null
+    result[part.id] = { kind: part.kind, address, height: part.kind === 'oled' && /128\s*[x×]\s*32/i.test(part.value) ? 32 : 64, problem }
+  }
+  return result
+}
+
+export interface DisplaySpec { id: string; kind: 'lcd' | 'oled'; address: number; height: 64 | 32 }
+
+/** The displays the simulator should put on the I2C bus: the ones with no wiring problem. */
+export function displaySpecs(circuit: Circuit, boardId: string): DisplaySpec[] {
+  return Object.entries(displayWiring(circuit, boardId)).filter(([, d]) => !d.problem).map(([id, d]) => ({ id, kind: d.kind, address: d.address, height: d.height }))
 }

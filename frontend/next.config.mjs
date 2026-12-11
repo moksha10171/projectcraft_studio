@@ -4,12 +4,15 @@ import { fileURLToPath } from 'url'
 const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const monorepoRoot = path.join(projectRoot, '..')
 
-const backendUrl = process.env.BACKEND_URL || 'http://localhost:8000'
+// The backend listens on 127.0.0.1; `localhost` can resolve to ::1 first and be refused on some systems.
+const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000'
 // React's development build needs eval; production only needs WebAssembly, for the Python interpreter.
 const scriptEval = process.env.NODE_ENV === 'production' ? "'wasm-unsafe-eval'" : "'unsafe-eval'"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // `next dev` would otherwise write an AGENTS.md into the source tree on every start.
+  agentRules: false,
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   outputFileTracingRoot: monorepoRoot,
   turbopack: {
@@ -51,6 +54,12 @@ const nextConfig = {
   },
   async headers() {
     return [
+      {
+        // The editor's files carry a content hash in their names (editor.api-CalNCsUg.js), so a changed file gets a
+        // new URL and the old one can be kept for good. Without this every visit revalidates dozens of files.
+        source: '/monaco/vs/:file(.*-[A-Za-z0-9_-]{8}\\.(?:js|css|wasm|ttf))',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
       {
         source: '/:path*',
         headers: [

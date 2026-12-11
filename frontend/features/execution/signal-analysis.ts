@@ -144,7 +144,7 @@ export function toVcd(events: TraceEvent[], endUs: number, pins?: string[]): str
   const analogNames = (pins ? pins.filter(pin => analog[pin]?.length) : Object.keys(analog)).sort(comparePins)
   if (names.length + analogNames.length > 90) throw new Error('VCD export supports at most 90 channels')
   const ids = new Map([...names, ...analogNames].map((pin, index) => [pin, String.fromCharCode(33 + index)]))
-  const lines = ['$version ProjectCraft Studio $end', '$comment Digital pin changes and analog input stimulus (volts) recorded from the Uno emulator. UART text is not included. $end', '$timescale 1 ns $end', '$scope module board $end']
+  const lines = ['$version ProjectCraft Studio $end', '$comment Digital pin changes and analog input stimulus (volts) recorded by the ProjectCraft simulator (Uno emulator or Raspberry Pi Python simulation). UART text is not included. $end', '$timescale 1 ns $end', '$scope module board $end']
   for (const pin of names) lines.push(`$var wire 1 ${ids.get(pin)} ${pin} $end`)
   for (const pin of analogNames) lines.push(`$var real 64 ${ids.get(pin)} ${pin}_volts $end`)
   lines.push('$upscope $end', '$enddefinitions $end', '#0', '$dumpvars')

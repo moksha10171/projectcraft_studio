@@ -11,6 +11,7 @@ import type { Project, Patch, Verification } from '../project/types'
 import { Markdown } from './Markdown'
 import { diffLines, diffStats, hunks } from './diff'
 import { simulateHeadless, type SimulationRequest } from '../execution/headless'
+import { displayLines, displaySummary } from '../execution/i2c'
 
 const STARTERS = {
   explain: ['Check my wiring against the sketch', 'What does my latest recording show?', 'Which pins on this board support PWM?'],
@@ -113,7 +114,7 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
         let body: Record<string, unknown>
         try {
           const result = await simulateHeadless(request.payload as unknown as SimulationRequest)
-          body = { trace: result.events, durationUs: result.durationUs, dropped: result.dropped, notice: result.notice }
+          body = { trace: result.events, durationUs: result.durationUs, dropped: result.dropped, notice: result.notice, screens: Object.entries(result.displays).map(([id, state]) => ({ id, summary: displaySummary(state), lines: displayLines(state) })) }
         } catch (e) { body = { error: (e instanceof Error ? e.message : 'Simulation failed').slice(0, 500) } }
         await fetch(`/api/agent/client-results/${request.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {})
       })()

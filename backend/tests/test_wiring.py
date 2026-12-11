@@ -182,3 +182,52 @@ def test_new_templates_are_clean(client, name):
     assert created['dependencies'] == ([{'name': 'Servo', 'version': '1.3.0', 'source': 'arduino-library'}] if name == 'servo' else [])
     pi = client.post('/api/workbench/projects', json={'name': name, 'boardId': 'pi4', 'template': name}).json()
     assert [p['kind'] for p in pi['circuit']['parts']] == [name] and ('AngularServo' if name == 'servo' else 'TonalBuzzer') in pi['files'][0]['content']
+
+
+LCD = {'id': 'lcd1', 'kind': 'lcd', 'label': 'LCD 16x2', 'value': '0x27'}
+OLED = {'id': 'oled1', 'kind': 'oled', 'label': 'OLED', 'value': '0x3C'}
+LCD_CODE = '#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\nvoid setup(){ lcd.init(); lcd.backlight(); lcd.print("Hi"); }\nvoid loop(){}\n'
+
+
+def display_nets(part_id, sda='board:A4', scl='board:A5', power=True):
+    nets = [net(f'{part_id}-sda', sda, f'{part_id}:SDA'), net(f'{part_id}-scl', scl, f'{part_id}:SCL')]
+    return nets + ([net(f'{part_id}-v', 'board:5V', f'{part_id}:VCC'), net(f'{part_id}-g', 'board:GND', f'{part_id}:GND')] if power else [])
+
+
+def test_i2c_display_wired_to_a4_a5_is_clean_and_not_called_unused():
+    result = check_wiring(project(LCD_CODE, [LCD], display_nets('lcd1')))
+    assert result['findings'] == [], result['findings']
+
+
+def test_i2c_display_on_wrong_pins_or_unpowered_is_flagged():
+    swapped = check_wiring(project(LCD_CODE, [LCD], display_nets('lcd1', sda='board:A5', scl='board:A4')))
+    assert codes(swapped) == ['i2c-pins']
+    message = swapped['findings'][0]['message']
+    assert 'SDA to A4 (it goes to A5)' in message and 'SCL to A5 (it goes to A4)' in message
+    unpowered = check_wiring(project(LCD_CODE, [LCD], display_nets('lcd1', power=False)))
+    assert codes(unpowered) == ['i2c-unpowered'] and 'VCC to 5V and GND to GND' in unpowered['findings'][0]['message']
+    mega = check_wiring(project(LCD_CODE, [LCD], display_nets('lcd1', sda='board:D20', scl='board:D21'), board='mega'))
+    assert mega['findings'] == [], mega['findings']
+
+
+def test_sketch_address_must_match_the_display_part():
+    other = LCD_CODE.replace('0x27', '0x3F')
+    result = check_wiring(project(other, [LCD], display_nets('lcd1')))
+    assert codes(result) == ['i2c-address']
+    finding = result['findings'][0]
+    assert '0x3F' in finding['message'] and '0x27' in finding['message'] and finding['line'] == 2
+    assert check_wiring(project(other, [{**LCD, 'value': '0x3F'}], display_nets('lcd1')))['findings'] == []
+    # The Adafruit OLED examples name the address through a #define.
+    oled_code = '#include <Adafruit_SSD1306.h>\n#define SCREEN_ADDRESS 0x3D // 0x3D for 128x64\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nvoid setup(){ display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS); }\nvoid loop(){}\n'
+    oled = check_wiring(project(oled_code, [OLED], display_nets('oled1')))
+    assert codes(oled) == ['i2c-address'] and oled['findings'][0]['line'] == 4
+    assert check_wiring(project(oled_code.replace('0x3D', '0x3C'), [OLED], display_nets('oled1')))['findings'] == []
+    # No display part: the sketch is not compared with anything.
+    assert 'i2c-address' not in codes(check_wiring(project(other, [LED], [net('a', 'board:D8', 'led1:A')])))
+
+
+def test_two_displays_on_one_address_clash():
+    shared = [net('sda', 'board:A4', 'lcd1:SDA', 'lcd2:SDA'), net('scl', 'board:A5', 'lcd1:SCL', 'lcd2:SCL'),
+              net('v', 'board:5V', 'lcd1:VCC', 'lcd2:VCC'), net('g', 'board:GND', 'lcd1:GND', 'lcd2:GND')]
+    result = check_wiring(project(LCD_CODE, [LCD, {**LCD, 'id': 'lcd2'}], shared))
+    assert codes(result) == ['i2c-address-clash']

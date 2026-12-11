@@ -65,6 +65,9 @@ class _Ruleset(ctypes.Structure):
 
 
 class _PathRule(ctypes.Structure):
+    # Landlock's struct is packed. Python 3.14 warns unless a packed Structure names its layout; "ms" is the
+    # layout ctypes has always used for _pack_ (12 bytes here), and older versions ignore _layout_.
+    _layout_ = "ms"
     _pack_ = 1
     _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
 

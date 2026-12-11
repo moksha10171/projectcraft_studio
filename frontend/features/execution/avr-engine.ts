@@ -1,7 +1,8 @@
 /** ATmega328P execution adapter. CPU/peripheral emulation is provided by AVR8js (MIT). */
-import { avrInstruction, CPU, AVRADC, adcConfig, AVRIOPort, AVRTimer, AVRUSART, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config, usart0Config, PinState } from 'avr8js'
+import { avrInstruction, CPU, AVRADC, adcConfig, AVRIOPort, AVRTimer, AVRTWI, AVRUSART, portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config, twiConfig, usart0Config, PinState } from 'avr8js'
 import type { TraceEvent } from '../project/types'
 import type { Engine } from './engine'
+import { I2CBus, type Display, type DisplayState } from './i2c'
 
 export function decodeHex(hex: string): Uint16Array {
   const bytes = new Uint8Array(32768)
@@ -31,6 +32,8 @@ export class UnoEngine implements Engine {
   readonly ports: { B: AVRIOPort; C: AVRIOPort; D: AVRIOPort }
   readonly usart: AVRUSART
   readonly adc: AVRADC
+  /** The TWI bus on A4 (SDA) and A5 (SCL), with the displays in the circuit. */
+  readonly i2c: I2CBus
   readonly clockHz = 16_000_000
   readonly states: Record<string, number> = {}
   private pending: TraceEvent[] = []
@@ -42,7 +45,7 @@ export class UnoEngine implements Engine {
   private incoming: number[] = []
   private feeding = false
 
-  constructor(hex: string) {
+  constructor(hex: string, displays: Display[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
     new AVRTimer(this.cpu, timer0Config)
     new AVRTimer(this.cpu, timer1Config)
@@ -51,6 +54,10 @@ export class UnoEngine implements Engine {
     this.usart = new AVRUSART(this.cpu, usart0Config, this.clockHz)
     // Without an ADC peripheral, analogRead() would wait forever for the conversion-complete flag.
     this.adc = new AVRADC(this.cpu, adcConfig)
+    // Without a TWI peripheral, Wire.endTransmission() would wait forever for the transfer-complete flag.
+    const twi = new AVRTWI(this.cpu, twiConfig, this.clockHz)
+    this.i2c = new I2CBus(twi, displays)
+    twi.eventHandler = this.i2c
     this.usart.onByteTransmit = byte => this.push({ timeUs: this.timeUs, serial: String.fromCharCode(byte) })
     for (const [name, port] of Object.entries(this.ports)) {
       port.addListener(() => {
@@ -130,4 +137,6 @@ export class UnoEngine implements Engine {
     while (this.cpu.cycles < end) { avrInstruction(this.cpu); this.cpu.tick() }
   }
   drain() { const events = this.pending; this.pending = []; return events }
+  /** What each display in the circuit shows now. */
+  displays(): DisplayState[] { return (this.i2c.devices as Display[]).map(display => display.state()) }
 }

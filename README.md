@@ -18,8 +18,10 @@ before you review them. Designed for students, educators and makers.
   Python gets a syntax check.
 - **Uno execution:** [AVR8js](https://github.com/wokwi/avr8js) runs the compiled HEX
   in a browser worker: GPIO, timers (`millis`, `delay`, PWM), the ADC
-  (`analogRead`) and UART output. Press a wired push button or turn a
-  potentiometer while the firmware runs.
+  (`analogRead`), UART output and the I2C bus (`Wire`), with a 16x2 character LCD
+  (I2C backpack, as `LiquidCrystal_I2C` drives it) and an SSD1306 OLED that show
+  what the sketch draws. Press a wired push button or turn a potentiometer while
+  the firmware runs.
 - **Raspberry Pi Python simulation:** scripts run in the browser ([Pyodide](https://pyodide.org))
   against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button,
   Servo, AngularServo, TonalBuzzer) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
@@ -36,26 +38,36 @@ before you review them. Designed for students, educators and makers.
 - **Live circuit:** while a program runs, a connected LED lights by the measured
   share of time its pin is on, a servo's horn turns to the angle its pulse width
   commands (544-2400 µs for 0-180°, on a 20 ms frame), and a passive buzzer shows
-  its pitch and can play it. Wires are coloured by role and the view fits the
+  its pitch and can play it. An LCD or OLED on A4 and A5 shows its text or pixels. Wires are coloured by role and the view fits the
   circuit.
 - **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
-  passive buzzer) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
+  passive buzzer, I2C LCD and OLED) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
   without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
-  pins and more.
+  pins, displays off the I2C pins or at a different address from the sketch, and more.
 - **Optional assistant:** explains, debugs and drafts edits, compiles and
   wiring-checks its own draft, and hands over one proposal with a line diff and
   its verification results. Nothing changes until you apply it. Works with Gemini,
   Groq, OpenAI, Anthropic and OpenAI-compatible local servers.
 - **Portable experiments:** export and re-import source, board, core version,
   connections, notes and recordings as one JSON bundle; compare saved runs.
+- **Wokwi interchange:** Export → Wokwi diagram.json writes your circuit in
+  [Wokwi's open format](https://docs.wokwi.com/diagram-format); importing a
+  `diagram.json` (choose its `.ino` with it) brings in the parts and wires Studio
+  models and lists what it could not. Arduino Uno, Nano and Mega only.
+- **For AI coding agents:** an [MCP server](#use-it-from-an-ai-coding-agent-mcp)
+  lets Claude Code, Cursor, VS Code or Zed list, read, edit, build and
+  wiring-check your projects.
+- **Studio Settings:** theme, editor font size, tab size, word wrap, minimap and
+  the default board for new projects, saved in your browser.
 - **Starter experiments:** blink, button input, analog dimmer, servo control and
   buzzer melody templates, plus catalog [Arduino and Raspberry Pi examples](examples/README.md)
   that you can open directly as Studio projects or download.
 
 **Current limits:** the Uno (AVR8js) and Raspberry Pi Python (GPIO simulation) are
-the only executed targets, and neither models I2C/SPI peripherals or external
-devices beyond the parts above (buttons and potentiometers as inputs; LED, servo
+the only executed targets. The Uno models two I2C devices (the LCD and OLED
+above) and no SPI devices; the Raspberry Pi models neither. Other devices are
+limited to the parts above (buttons and potentiometers as inputs; LED, servo
 and buzzer behaviour read from pin timing, with no motor load, current or
 acoustic model). Nano and Mega compile only.
 ESP32/Pico execution, flashing and physical serial capture are not implemented. The circuit is a logical connection view, not
@@ -65,7 +77,8 @@ emulator run is not hardware validation. AI features need a configured provider.
 
 ## Quick start
 
-Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12. Native development works on Linux,
+Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12 to 3.14 (the setup script finds a
+suitable one, or use `PROJECTCRAFT_PYTHON`). Native development works on Linux,
 macOS and Windows with these installed. Docker is an alternative.
 
 ```bash
@@ -248,12 +261,64 @@ focus. Studio's design tokens are listed at the top of
 `frontend/features/workspace/workbench.css`; use them for new UI. Use `STUDIO_ORIGIN`
 for a different URL, or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google
 Chrome (also used by CI). On Windows, run backend tests with
-`backend\.venv\Scripts\python.exe -m pytest backend/tests -q`.
+`pnpm test:backend` (it finds the right Python on every system; pass test paths to run only those).
+`pnpm check` runs type-check, lint and both test suites in one go.
 
-If compilation returns 503, check the CLI is on the backend PATH. Missing board
-cores or libraries appear in compiler output. After changing AI credentials,
-restart the backend. Health reporting `needs_config` indicates absent server AI
-keys; browser-configured models and non-AI features can still work.
+## Run a project from the command line
+
+`pnpm projectcraft run` builds, wiring-checks and simulates a project without a browser, and
+exits with 0 when every check passed, 1 when one failed and 2 when the project could not be run.
+It takes a bundle exported from Studio or a folder of `.ino` or `.py` files.
+
+```sh
+pnpm projectcraft run examples/arduino-led-blink --seconds 3 --vcd blink.vcd
+pnpm projectcraft run my-pi-project --expect-serial "ready" --challenge pi-faster
+pnpm projectcraft run dimmer.json --press btn1 --pot pot1=0.8 --json
+```
+
+`--expect-serial` fails the run unless the program prints that text, and `--challenge` checks one
+of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`). Uno projects need
+`arduino-cli` and its AVR core, as in Studio; Nano and Mega projects are built but not simulated.
+`pnpm projectcraft --help` lists every option.
+
+## Use it from an AI coding agent (MCP)
+
+`pnpm mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio
+that drives your running backend (`pnpm dev`; set `PROJECTCRAFT_URL` if it is not on
+`http://127.0.0.1:8000`). Tools: `list_boards`, `list_projects`, `get_project`,
+`create_project`, `write_file`, `build_project`, `check_wiring`, `list_runs`, `run_project`, `export_project` and
+`import_project`. Edits are saved as
+revisions you can Undo in Studio, and a write based on an out-of-date revision is refused.
+`run_project` runs the saved project in the simulator through the command-line runner and returns its checks,
+serial output and the measured frequency and duty of each pin; it needs `pnpm install`, and its runs are not added
+to the Studio run history. `export_project` and `import_project` write and read the same bundle files as Studio's
+Export and Import, at an absolute path on your machine; an existing file is only replaced when the agent asks to overwrite it.
+
+```json
+{ "mcpServers": { "projectcraft": { "command": "node", "args": ["/path/to/projectcraft_studio/scripts/backend.mjs", "--mcp"] } } }
+```
+
+With Claude Code: `claude mcp add projectcraft -- node /path/to/projectcraft_studio/scripts/backend.mjs --mcp`.
+Like the Studio, it has no login: only connect agents you trust to a workspace you trust.
+
+## Troubleshooting
+
+Run `pnpm check:setup` first: it lists what is ready and the exact command for anything missing.
+
+| Symptom | Fix |
+| --- | --- |
+| `pnpm setup:backend` says no supported Python | Install Python 3.12 to 3.14, or set `PROJECTCRAFT_PYTHON` to its path. 3.11 and older cannot run the backend. |
+| `venv` fails on Debian or Ubuntu | `sudo apt install python3-venv` (or `python3.12-venv`). |
+| Build returns 503 or "Arduino compiler not found" | Open Studio Settings: Setup lists what is missing with the command for each. Install Arduino CLI and put it on the backend's `PATH`, then `arduino-cli core install arduino:avr@1.8.8`. Raspberry Pi projects run without it. |
+| A sketch fails on `#include <Servo.h>` or another library | Problems names the library and shows its install command, such as `arduino-cli lib install "Servo@1.3.0"` for the servo template. |
+| The first build takes minutes | The toolchain is warming up; later builds are quick. |
+| Studio says the backend is unavailable | Check `pnpm dev` is running the backend on port 8000 and `BACKEND_URL` matches. |
+| "Requests for … are not accepted" | You reached it by a name other than `localhost`. Add it to `PROJECTCRAFT_ALLOWED_HOSTS` and restart. |
+| The assistant says no provider | Studio → Assistant → Configure AI providers, or set a key in `frontend/.env.local` and restart the backend. |
+| Docker build fails on a Windows checkout | Update to a version with `.gitattributes` (LF line endings), then re-clone. |
+| Browser checks cannot find a browser | `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=chrome` or `PLAYWRIGHT_EXECUTABLE_PATH`. |
+
+Health reporting `needs_config` means no server AI key is set; browser-configured models and non-AI features still work.
 
 ```text
 frontend/      Next.js UI, workbench, circuit editor, signal analyzer and AVR worker
@@ -277,4 +342,4 @@ replace the licenses of those tools. Browser graphics are a custom logical view.
 
 Licensed under [MIT](LICENSE). Maintained by B Mokshagna Reddy and contributors.
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)

@@ -5,7 +5,8 @@ import { chromium } from 'playwright'
 // Covers input spacing and validation, Title Case labels, cursors, corner radius, minimum text size,
 // horizontal overflow at common widths, and keyboard behaviour.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 const WIDTHS = [1440, 1024, 768, 390, 320]
 const PAGES = ['/', '/about', '/faq', '/projects', '/projects/arduino-led-blink', '/categories', '/search', '/resources', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/esp32', '/resources/raspberry-pi', '/resources/components', '/privacy', '/terms', '/cookies']
 // Pages whose headings are the app's own wording (other pages show catalog and hardware names).
@@ -97,6 +98,10 @@ try {
     await page.getByRole('button', { name: 'Add Provider' }).click()
     await check(page, `${width} providers`, { checkTitles: false })
     await page.getByRole('button', { name: 'Close Assistant' }).click()
+    await page.getByRole('button', { name: 'Studio Settings' }).click()
+    await page.locator('.setup-list, .setup-error').first().waitFor()
+    await check(page, `${width} settings with setup`, { checkTitles: false })
+    await page.keyboard.press('Escape')
     if (narrow) await page.getByRole('button', { name: 'Open Workspace Navigation' }).click()
     await page.getByRole('button', { name: 'New Project', exact: true }).click()
     await page.getByRole('dialog').waitFor()
@@ -126,6 +131,8 @@ try {
   await dialog.getByRole('alert').filter({ hasText: 'Project name is required.' }).waitFor()
   await newName.pressSequentially('Spacing   test  ')
   assert.equal(await newName.inputValue(), 'Spacing test ')
+  // Explicit, because the default board depends on whether this machine has the Arduino compiler.
+  await dialog.getByLabel('Target board').selectOption('uno')
   const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
   const project = await (await created).json()
@@ -142,11 +149,55 @@ try {
   const starter = fresh.getByRole('dialog')
   await starter.locator('.template-card', { hasText: 'Servo Control' }).click()
   assert.match(await starter.getByLabel('Project name', { exact: true }).inputValue(), /^Servo Control( \d+)?$/, 'default name follows the template')
+  // Without a compiler, a board that can run here is chosen; picking an Arduino explains and offers a way back.
+  await fresh.waitForFunction(() => document.querySelector('dialog select[aria-label="Target board"]')?.value === 'pi4')
+  assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
+  await starter.getByLabel('Target board').selectOption('uno')
   await starter.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).waitFor()
   assert.equal(await starter.evaluate(el => el.scrollHeight - el.clientHeight), 0, 'the dialog fits a 1366 x 768 laptop without scrolling')
-  await starter.getByLabel('Target board').selectOption('pi4')
+  await starter.getByRole('button', { name: 'Use Raspberry Pi Instead' }).click()
+  assert.equal(await starter.getByLabel('Target board').inputValue(), 'pi4')
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
   await fresh.close()
+
+  // Without a compiler, an Arduino project offers Check Setup, which shows each gap with its command; after an
+  // install, Check Again clears the notice.
+  const setupPage = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  await setupPage.route('**/api/compile/info', route => route.fulfill({ json: { arduinoCli: false } }))
+  let installed = false
+  await setupPage.route('**/api/workbench/setup', route => route.fulfill({ json: installed
+    ? { arduinoReady: true, items: [{ id: 'arduino-cli', title: 'Arduino Compiler', status: 'ready', detail: 'Arduino CLI 1.5.1.' }, { id: 'avr-core', title: 'Arduino AVR Core', status: 'ready', detail: 'arduino:avr 1.8.8.' }] }
+    : { arduinoReady: false, items: [{ id: 'arduino-cli', title: 'Arduino Compiler', status: 'ready', detail: 'Arduino CLI 1.5.1.' }, { id: 'avr-core', title: 'Arduino AVR Core', status: 'mismatch', detail: 'arduino:avr 1.8.6 is installed, but projects pin 1.8.8, so builds are refused.', fix: { summary: 'Install version 1.8.8 alongside it.', command: 'arduino-cli core install arduino:avr@1.8.8' } }] } }))
+  await setupPage.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+  await setupPage.evaluate(id => localStorage.setItem('projectcraft:last-project', id), project.id)
+  await setupPage.reload({ waitUntil: 'networkidle' })
+  await setupPage.locator('.monaco-editor').first().waitFor()
+  await setupPage.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).getByRole('button', { name: 'Check Setup' }).click()
+  const settingsDialog = setupPage.getByRole('dialog', { name: 'Studio Settings' })
+  await settingsDialog.locator('.setup-item.is-mismatch').filter({ hasText: 'Wrong Version' }).waitFor()
+  await settingsDialog.getByRole('button', { name: 'Copy Command: arduino-cli core install arduino:avr@1.8.8' }).waitFor()
+  await check(setupPage, 'settings with a setup gap', { checkTitles: false })
+  installed = true
+  await settingsDialog.getByRole('button', { name: 'Check Again' }).click()
+  await settingsDialog.locator('.setup-item.is-mismatch').waitFor({ state: 'detached' })
+  await setupPage.keyboard.press('Escape')
+  assert.equal(await setupPage.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).count(), 0, 'a ready compiler clears the notice')
+  await setupPage.close()
+
+  // An I2C display added from the palette draws its screen and says how to wire it until it is on the bus.
+  const displayProject = await (await page.request.post(origin + '/api/workbench/projects', { data: { name: 'UI check display', template: 'empty' } })).json()
+  const displayPage = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  await displayPage.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+  await displayPage.evaluate(id => localStorage.setItem('projectcraft:last-project', id), displayProject.id)
+  await displayPage.reload({ waitUntil: 'networkidle' })
+  await displayPage.locator('.part-palette').getByRole('button', { name: 'LCD' }).click()
+  await displayPage.locator('.part-palette').getByRole('button', { name: 'OLED' }).click()
+  await displayPage.locator('.display-glass.lcd').waitFor()
+  await displayPage.locator('.display-glass.oled').waitFor()
+  assert.equal(await displayPage.locator('.part-note').filter({ hasText: 'Connect SDA to A4, SCL to A5, VCC to 5V, GND to GND' }).count(), 2, 'each unwired display says how to wire it')
+  await check(displayPage, 'circuit with displays', { checkTitles: false })
+  await displayPage.close()
+  await page.request.delete(`${origin}/api/workbench/projects/${displayProject.id}`)
 
   const title = page.getByRole('textbox', { name: 'Project name' })
   await title.fill('')

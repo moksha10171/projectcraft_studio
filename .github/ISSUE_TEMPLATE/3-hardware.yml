@@ -1,0 +1,31 @@
+name: Board or Part Request
+description: Ask for a board, sensor or component to be simulated or checked.
+labels: [hardware, enhancement, triage]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Board or Part
+      placeholder: SSD1306 OLED (I2C), ESP32 DevKit, DHT22, HC-SR04
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: What You Need
+      multiple: true
+      options:
+        - Compile for it
+        - Simulate it
+        - Show it in the circuit view
+        - Check its wiring
+        - A starter template or example
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How You Use It
+      description: The project or lesson, the library you use (with version) and a datasheet link.
+    validations:
+      required: true
