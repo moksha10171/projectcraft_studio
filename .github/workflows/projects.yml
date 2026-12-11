@@ -1,0 +1,24 @@
+name: Example projects
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # The ProjectCraft action from this repository (action.yml), run on the bundled examples.
+      - uses: ./
+        with:
+          projects: |
+            examples/arduino-led-blink --seconds 3
+            examples/arduino-button-input --seconds 1 --expect-serial Released
+            examples/arduino-potentiometer-dimmer --seconds 1 --expect-serial duty=
+            examples/raspberry-pi-led-blink --seconds 3

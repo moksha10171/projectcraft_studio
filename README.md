@@ -281,6 +281,33 @@ of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`). Un
 `arduino-cli` and its AVR core, as in Studio; Nano and Mega projects are built but not simulated.
 `pnpm projectcraft --help` lists every option.
 
+To run several projects, list them in a file, one per line, written as the arguments of `run`, and use
+`pnpm projectcraft batch projects.txt`. `--summary report.md` on `run` or `batch` appends the results as Markdown.
+
+### In GitHub Actions
+
+The repository is also a GitHub Action. It installs ProjectCraft, Arduino CLI and the AVR core on a Linux runner,
+runs each project, and shows every project's checks in the job summary; the step fails when a check fails.
+
+```yaml
+jobs:
+  projects:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: moksha10171/projectcraft_studio@main
+        with:
+          projects: |
+            firmware/blink --seconds 3 --challenge uno-faster
+            exports/thermostat.json --expect-serial "ready"
+            pi/traffic-light --seconds 5
+          libraries: |
+            LiquidCrystal I2C@1.1.2
+```
+
+Set `arduino: false` when every project is a Raspberry Pi project. The `result` output is `passed`, `failed` or
+`not-run`. [`.github/workflows/projects.yml`](.github/workflows/projects.yml) runs it on the bundled examples.
+
 ## Use it from an AI coding agent (MCP)
 
 `pnpm mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio
