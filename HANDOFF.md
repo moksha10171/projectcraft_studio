@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on branch `claude/pensive-noether-k3o31w` as of 2026-12-11. Pull request #1 passed all six CI jobs and was merged into `main` on 2026-12-11 (merge commit `081cedd`) at the owner's request. Pull request #10 (GitHub Action, button pull-up fix) passed all seven CI jobs and was merged on 2026-12-11 (`f22f960`). Work after that is on the same branch, restarted from `main`, with no pull request open yet.
+State of the work on branch `claude/pensive-noether-k3o31w` as of 2026-12-11. Pull request #1 passed all six CI jobs and was merged into `main` on 2026-12-11 (merge commit `081cedd`) at the owner's request. Pull request #10 (GitHub Action, button pull-up fix) passed all seven CI jobs and was merged on 2026-12-11 (`f22f960`). Work after that is on the same branch in pull request #15 (display examples), opened at the owner's request; all seven CI jobs passed on `732f91c`.
 Delete or update this file when the work is picked up.
 
 ## Done
@@ -50,7 +50,7 @@ The first CI run found three problems, now fixed: the runner's confined Python c
 
 ## Not verified
 
-- **The display examples.** Not compiled or run here (no Arduino CLI; downloads.arduino.cc is blocked in this environment). The first CI run of `projects.yml` that includes them is the real test. Adafruit SSD1306 pulls in Adafruit GFX and BusIO, which install unpinned. The versions were taken from the Arduino library index as reported by search, not read from the index itself.
+- **The display examples on a computer.** They were not compiled here (no Arduino CLI; downloads.arduino.cc is blocked in this environment), but CI's `examples` job on pull request #15 built both with `LiquidCrystal I2C@1.1.2` and `Adafruit SSD1306@2.5.18` and ran them: the LCD showed "Hello, world!" and "Uptime: 1 s", and the OLED drew its frame and text. Adafruit SSD1306 pulls in Adafruit GFX and BusIO, which install unpinned (CI got GFX 2.0.0 and BusIO 1.17.4).
 
 - **The Setup section in the browser.** Type-check, lint, unit tests and the build pass, and the browser checks now cover it, but it was not looked at here (no Chromium). CI's backend job runs those checks.
 - **The LCD and OLED with real libraries.** The models follow the byte sequences of `LiquidCrystal_I2C` and Adafruit SSD1306 (as read from their sources) and pass hand-made firmware through the TWI registers, but no sketch compiled against those libraries was run here (no toolchain). Worth a CI end-to-end test once the fixtures install the two libraries. The screens were not looked at in a browser either; `ui-check` covers that they draw.
@@ -72,7 +72,7 @@ In order (details in `ROADMAP.md`):
 3. ~~First-run guide in Studio~~: done (Setup in Studio Settings, see above).
 4. ~~I2C devices~~: LCD and OLED done (see above). Next on this line: I2C sensors (temperature, IMU) with values set from the circuit, and a starter template for the LCD once the CI fixtures install `LiquidCrystal_I2C`.
 5. ~~More MCP tools~~: done (`run_project`, `export_project`, `import_project`).
-6. ~~GitHub Action~~: done (see above). The rest of the work is the ranked backlog in `ROADMAP.md`; item 2 (display examples tested against the real libraries) is written and waits for a CI run; item 3 (simulator speed and memory) is next.
+6. ~~GitHub Action~~: done (see above). The rest of the work is the ranked backlog in `ROADMAP.md`; item 2 (display examples tested against the real libraries) passed CI in pull request #15; item 3 (simulator speed and memory) is next.
 
 Labels `triage` and `hardware`, used by the issue forms, do not exist in the repository (checked through the API); create them or drop them from the forms.
 
