@@ -18,8 +18,10 @@ before you review them. Designed for students, educators and makers.
   Python gets a syntax check.
 - **Uno execution:** [AVR8js](https://github.com/wokwi/avr8js) runs the compiled HEX
   in a browser worker: GPIO, timers (`millis`, `delay`, PWM), the ADC
-  (`analogRead`) and UART output. Press a wired push button or turn a
-  potentiometer while the firmware runs.
+  (`analogRead`), UART output and the I2C bus (`Wire`), with a 16x2 character LCD
+  (I2C backpack, as `LiquidCrystal_I2C` drives it) and an SSD1306 OLED that show
+  what the sketch draws. Press a wired push button or turn a potentiometer while
+  the firmware runs.
 - **Raspberry Pi Python simulation:** scripts run in the browser ([Pyodide](https://pyodide.org))
   against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button,
   Servo, AngularServo, TonalBuzzer) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
@@ -36,13 +38,13 @@ before you review them. Designed for students, educators and makers.
 - **Live circuit:** while a program runs, a connected LED lights by the measured
   share of time its pin is on, a servo's horn turns to the angle its pulse width
   commands (544-2400 µs for 0-180°, on a 20 ms frame), and a passive buzzer shows
-  its pitch and can play it. Wires are coloured by role and the view fits the
+  its pitch and can play it. An LCD or OLED on A4 and A5 shows its text or pixels. Wires are coloured by role and the view fits the
   circuit.
 - **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
-  passive buzzer) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
+  passive buzzer, I2C LCD and OLED) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
   without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
-  pins and more.
+  pins, displays off the I2C pins or at a different address from the sketch, and more.
 - **Optional assistant:** explains, debugs and drafts edits, compiles and
   wiring-checks its own draft, and hands over one proposal with a line diff and
   its verification results. Nothing changes until you apply it. Works with Gemini,
@@ -63,8 +65,9 @@ before you review them. Designed for students, educators and makers.
   that you can open directly as Studio projects or download.
 
 **Current limits:** the Uno (AVR8js) and Raspberry Pi Python (GPIO simulation) are
-the only executed targets, and neither models I2C/SPI peripherals or external
-devices beyond the parts above (buttons and potentiometers as inputs; LED, servo
+the only executed targets. The Uno models two I2C devices (the LCD and OLED
+above) and no SPI devices; the Raspberry Pi models neither. Other devices are
+limited to the parts above (buttons and potentiometers as inputs; LED, servo
 and buzzer behaviour read from pin timing, with no motor load, current or
 acoustic model). Nano and Mega compile only.
 ESP32/Pico execution, flashing and physical serial capture are not implemented. The circuit is a logical connection view, not

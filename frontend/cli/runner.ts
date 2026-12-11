@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, buttonInputs } from '../features/circuit/graph'
+import { analogInputs, buttonInputs, displaySpecs, displayWiring } from '../features/circuit/graph'
+import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { channelsOf, comparePins, measure, type Measurement } from '../features/execution/signal-analysis'
 import type { PythonRequest, PythonResult } from './python-child'
@@ -25,14 +26,19 @@ export interface Report {
   simulatedUs: number
   /** Timing of every digital pin that changed: frequency, period and duty, as Studio's Signals view measures them. */
   pins: Measurement[]
+  /** What each I2C display in the circuit showed at the end of the run (Uno only). */
+  displays: DisplayReport[]
   events: TraceEvent[]
 }
+export interface DisplayReport { id: string; label: string; summary: string; lines: string[]; problem: string | null }
 export interface RunOptions {
   seconds: number
   /** Challenge ids (see features/lessons/challenges.ts) the run must complete. */
   challenges: string[]
   /** Text the program must print on Serial (or stdout on the Pi). */
   expectSerial: string[]
+  /** Text an LCD in the circuit must show at the end of the run. */
+  expectLcd?: string[]
   /** Push-buttons, by part id, held down for the whole run. */
   press: string[]
   /** Potentiometer positions, by part id, from 0 to 1. */
@@ -86,27 +92,34 @@ function wiringCheck(wiring: BackendResult['wiring']): Check {
   return { name: 'Wiring', status: errors.length ? 'failed' : 'passed', summary: wiring.summary.split('. ')[0], details }
 }
 
-async function simulate(project: ProjectContent, build: BuildResult, options: RunOptions, deps: Dependencies): Promise<{ check: Check; events: TraceEvent[]; durationUs: number }> {
-  const none = { events: [], durationUs: 0 }
+async function simulate(project: ProjectContent, build: BuildResult, options: RunOptions, deps: Dependencies): Promise<{ check: Check; events: TraceEvent[]; durationUs: number; displays: DisplayReport[] }> {
+  const none = { events: [], durationUs: 0, displays: [] }
   if (!SIMULATED_BOARDS.has(project.boardId)) return { ...none, check: { name: 'Simulation', status: 'skipped', summary: `${project.boardId} projects are compiled only; Studio simulates the Uno and the Raspberry Pi`, details: [] } }
   if (build.status !== 'passed') return { ...none, check: { name: 'Simulation', status: 'skipped', summary: build.status === 'unavailable' ? 'Not run because the project could not be built here' : 'Not run because the build failed', details: [] } }
   const circuit: Circuit = project.circuit || { parts: [], nets: [] }
   const inputs = buttonInputs(circuit, new Set(options.press))
   if (project.boardId === 'uno') {
     if (!build.artifact?.content) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: 'The build produced no firmware to run', details: [] } }
-    const engine = new UnoEngine(build.artifact.content)
+    const specs = displaySpecs(circuit, 'uno'), screens = specs.map(createDisplay)
+    const engine = new UnoEngine(build.artifact.content, screens)
     for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
     for (const [channel, volts] of Object.entries(analogInputs(circuit, options.pots))) engine.analog(Number(channel), volts)
     const result = runBatch(engine, options.seconds)
     const details = [result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
-    return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
+    const wiring = displayWiring(circuit, 'uno'), labels = new Map(circuit.parts.map(p => [p.id, p.label]))
+    const displays = Object.entries(wiring).map(([id, w]) => {
+      const screen = screens[specs.findIndex(s => s.id === id)]
+      const state = screen?.state()
+      return { id, label: labels.get(id) || id, summary: state ? displaySummary(state) : w.problem!, lines: state ? displayLines(state) : [], problem: w.problem }
+    })
+    return { events: result.events, durationUs: result.durationUs, displays, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
   }
   const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs })
   if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
   const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
   // The traceback is in the serial output already; the summary carries its last line.
-  if (result.error) return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'failed', summary: `The script stopped with an error: ${result.error.split('\n').filter(Boolean).at(-1)}`, details: [] } }
-  return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time in the Raspberry Pi Python simulation`, details } }
+  if (result.error) return { events: result.events, durationUs: result.durationUs, displays: [], check: { name: 'Simulation', status: 'failed', summary: `The script stopped with an error: ${result.error.split('\n').filter(Boolean).at(-1)}`, details: [] } }
+  return { events: result.events, durationUs: result.durationUs, displays: [], check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time in the Raspberry Pi Python simulation`, details } }
 }
 
 export function validateOptions(options: RunOptions) {
@@ -132,6 +145,12 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     const found = serial.includes(text.replace(/\\n/g, '\n'))
     checks.push({ name: 'Serial', status: !ran ? 'skipped' : found ? 'passed' : 'failed', summary: `${found ? 'Printed' : 'Did not print'} "${text}"`, details: [] })
   }
+  const lcds = run.displays.filter(d => circuitKind(project, d.id) === 'lcd')
+  for (const text of options.expectLcd ?? []) {
+    if (!lcds.length) { checks.push({ name: 'LCD', status: 'failed', summary: `The circuit has no LCD to show "${text}"`, details: [] }); continue }
+    const found = lcds.some(d => d.lines.join('\n').includes(text.replace(/\\n/g, '\n')))
+    checks.push({ name: 'LCD', status: !ran ? 'skipped' : found ? 'passed' : 'failed', summary: `${found ? 'Showed' : 'Did not show'} "${text}"`, details: found || !ran ? [] : lcds.map(d => `${d.id}: ${d.lines.length ? d.lines.map(l => `"${l}"`).join(' / ') : d.problem || 'blank'}`) })
+  }
   for (const id of options.challenges) {
     const challenge = CHALLENGES.find(c => c.id === id)!
     if (challenge.board !== project.boardId) { checks.push({ name: `Challenge ${id}`, status: 'failed', summary: `This challenge is for ${challenge.board}; the project is ${project.boardId}`, details: [] }); continue }
@@ -140,8 +159,10 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     checks.push({ name: `Challenge ${id}`, status: outcome.done ? 'passed' : 'failed', summary: `${challenge.title}: ${outcome.detail}`, details: [] })
   }
   const status = checks.some(c => c.status === 'failed') ? 'failed' : checks.some(c => c.status === 'unavailable') ? 'unavailable' : 'passed'
-  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, pins: pinTimings(run.events), events: run.events }
+  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, pins: pinTimings(run.events), displays: run.displays, events: run.events }
 }
+
+const circuitKind = (project: ProjectContent, id: string) => project.circuit?.parts.find(p => p.id === id)?.kind
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 

@@ -94,7 +94,7 @@ test('import maps a diagram written in Wokwi, with any GND, the right-hand butto
   assert.deepEqual(netWith('btn-1:1'), ['board:D2', 'btn-1:1'])
   assert.deepEqual(netWith('board:GND'), ['board:GND', 'btn-1:2', 'pot1:1'])
   assert.deepEqual(netWith('pot1:W'), ['board:A7', 'pot1:W'])
-  assert.deepEqual(imported.skipped, ['lcd1 (wokwi-lcd1602)', '2 connections to pins or parts Studio does not model'])
+  assert.deepEqual(imported.skipped, ['lcd1 (wokwi-lcd1602 wired in parallel; only the I2C version is supported)', '2 connections to pins or parts Studio does not model'])
   assert.ok(imported.circuit.nets.every(n => /^net\d+$/.test(n.id)))
 })
 
@@ -102,4 +102,23 @@ test('import explains boards it cannot take', () => {
   assert.throws(() => fromWokwiDiagram({ parts: [{ type: 'board-esp32-devkit-c-v4', id: 'esp' }], connections: [] }, pins), /board-esp32-devkit-c-v4/)
   assert.throws(() => fromWokwiDiagram({ parts: [], connections: [] }, pins), /no Arduino/)
   assert.throws(() => fromWokwiDiagram({ hello: 1 }, pins), /not a Wokwi diagram/)
+})
+
+
+test('I2C displays convert with their address, and a parallel LCD is reported as skipped', () => {
+  const content: ProjectContent = { ...blink, dependencies: [], circuit: {
+    parts: [{ id: 'lcd1', kind: 'lcd', label: 'LCD 16x2', value: '0x3F', x: 460, y: 100 }, { id: 'oled1', kind: 'oled', label: 'OLED 128x64', value: '', x: 610, y: 100 }],
+    nets: [{ id: 'sda', label: 'SDA', terminals: ['board:A4', 'lcd1:SDA', 'oled1:SDA'] }, { id: 'gnd', label: 'GND', terminals: ['board:GND', 'lcd1:GND'] }],
+  } }
+  const diagram = toWokwiDiagram(content)
+  assert.deepEqual(diagram.parts.find(p => p.id === 'lcd1'), { type: 'wokwi-lcd1602', id: 'lcd1', top: 0, left: 360, attrs: { pins: 'i2c', i2cAddress: '0x3f' } })
+  assert.deepEqual(diagram.parts.find(p => p.id === 'oled1')?.attrs, { i2cAddress: '0x3c' })
+  assert.ok(diagram.connections.some(c => c[0] === 'board:A4' && c[1] === 'oled1:SDA'))
+  const back = fromWokwiDiagram(diagram, pins)
+  assert.deepEqual(back.circuit.parts.map(p => [p.kind, p.value]), [['lcd', '0x3F'], ['oled', '0x3C']])
+  assert.deepEqual(back.skipped, [])
+  assert.deepEqual(back.circuit.nets.find(n => n.terminals.includes('board:A4'))?.terminals.sort(), ['board:A4', 'lcd1:SDA', 'oled1:SDA'])
+  const parallel = fromWokwiDiagram({ ...diagram, parts: [diagram.parts[0], { type: 'wokwi-lcd1602', id: 'lcd1', attrs: {} }] }, pins)
+  assert.deepEqual(parallel.circuit.parts, [])
+  assert.match(parallel.skipped[0], /wired in parallel/)
 })

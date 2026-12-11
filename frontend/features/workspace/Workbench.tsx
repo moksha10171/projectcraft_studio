@@ -10,7 +10,8 @@ import type { editor } from 'monaco-editor'
 import { request, contentOf, type Board, type Circuit, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
 import { CircuitCanvas } from '../circuit/CircuitCanvas'
 import { WiringCheck } from '../circuit/WiringCheck'
-import { analogInputs, buttonInputs } from '../circuit/graph'
+import { analogInputs, buttonInputs, displaySpecs } from '../circuit/graph'
+import type { DisplayState } from '../execution/i2c'
 import { Plotter } from '../execution/Plotter'
 import { Signals } from '../execution/Signals'
 import { trackTiming, type Timing } from '../execution/pulses'
@@ -96,6 +97,7 @@ export default function Workbench() {
   const [settings, updateSettings] = useStudioSettings()
   const [nameEdit, setNameEdit] = useState<string | null>(null) // Text in the header field while it is being edited.
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
+  const [displays, setDisplays] = useState<Record<string, DisplayState>>({})
   const [waiting, setWaiting] = useState(false)
   const worker = useRef<Worker | null>(null), trace = useRef<TraceEvent[]>([]), clock = useRef(0), lost = useRef(0), executing = useRef<{ projectId: string; buildId: string } | null>(null)
   const pressed = useRef(new Set<string>())
@@ -120,7 +122,7 @@ export default function Workbench() {
 
   const stop = useCallback(async () => {
     if (stopTask.current) return stopTask.current
-    worker.current?.terminate(); worker.current = null; setRunning(false); setWaiting(false); setStates({}); setLevels({}); setNotice('')
+    worker.current?.terminate(); worker.current = null; setRunning(false); setWaiting(false); setStates({}); setLevels({}); setDisplays({}); setNotice('')
     const execution = executing.current; executing.current = null
     const recording = { events: [...trace.current], durationUs: clock.current, dropped: lost.current }
     const task = (async () => {
@@ -138,7 +140,7 @@ export default function Workbench() {
   const activate = useCallback(async (next: Project, keepDialog = false) => {
     await stop()
     projectRef.current = next; draftRef.current = contentOf(next)
-    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); setNameEdit(null); if (!keepDialog) setDialog(false); setAssistant(false); setRailOpen(false)
+    setProject(next); setDraft(contentOf(next)); setActiveFile(next.files[0].name); setRun(null); setEvents([]); setTimeUs(0); setStates({}); setLevels({}); setDisplays({}); potsRef.current = {}; setPots({}); setSaveState('Saved'); setError(''); setNameEdit(null); if (!keepDialog) setDialog(false); setAssistant(false); setRailOpen(false)
     const cached = cache.get(`projectcraft:draft:${next.id}`)
     if (cached) {
       try {
@@ -265,7 +267,7 @@ export default function Workbench() {
     if (!current || !content || current.id !== target.projectId || current.revision !== target.sourceRevision || JSON.stringify(contentOf(current)) !== JSON.stringify(content)) { setNotice('The project changed while it was building. Press Run again.'); return }
     if (content.boardId === 'uno' && !target.artifact) return
     setError(''); trace.current = []; clock.current = 0; lost.current = 0; pressed.current.clear()
-    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({})
+    setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); setDisplays({}); timingRef.current = {}; setTiming({})
     // Stay on a live view the user already chose; otherwise show text output if the program prints any.
     const prints = content.files.some(f => /\bSerial\.(?:print|read|available|parse)|\bprint\(|\binput\(/.test(f.content))
     setResults(tab => ['serial', 'plotter', 'signals', 'challenges'].includes(tab) ? tab : prints ? 'serial' : 'signals')
@@ -278,13 +280,14 @@ export default function Workbench() {
       if (data.type === 'started') setNotice('')
       if (data.type === 'frame') {
         if (data.notice) setNotice(data.notice)
+        if (data.displays) setDisplays(previous => ({ ...previous, ...data.displays }))
         const capacity = Math.max(0, 10_000 - trace.current.length)
         trace.current.push(...data.events.slice(0, capacity)); lost.current = Math.max(lost.current, data.dropped || 0) + Math.max(0, data.events.length - capacity)
         clock.current = data.timeUs; setTimeUs(data.timeUs); setStates(data.states); setLevels(previous => smoothLevels(previous, data.levels || {})); const nextTiming = trackTiming(timingRef.current, data.events); if (nextTiming !== timingRef.current) { timingRef.current = nextTiming; setTiming(nextTiming) } setDropped(lost.current); setEvents([...trace.current]); setWaiting(Boolean(data.waiting))
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
-    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: buttonInputs(content.circuit, pressed.current), analog: analogInputs(content.circuit, potsRef.current) })
+    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: buttonInputs(content.circuit, pressed.current), analog: analogInputs(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
   }
 
   const button = (id: string, down: boolean) => {
@@ -465,7 +468,7 @@ export default function Workbench() {
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={editCircuit} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} positions={pots} onPot={pot} onChange={editCircuit} />}</section>
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>

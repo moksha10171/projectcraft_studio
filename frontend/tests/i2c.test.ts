@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { UnoEngine } from '../features/execution/avr-engine'
-import { Lcd1602, Ssd1306, oledText, type I2CDevice } from '../features/execution/i2c'
+import { Lcd1602, Ssd1306, createDisplay, displayLines, displaySummary, litPixels, oledPath, oledText, type I2CDevice } from '../features/execution/i2c'
+import { twiProgram } from './twi-firmware'
 
 // The byte sequences LiquidCrystal_I2C sends through the PCF8574 (P2 = enable, P3 = backlight, P0 = register select).
 function lcdDriver(lcd: Lcd1602) {
@@ -117,32 +118,10 @@ test('the OLED handles 128x32 panels, page addressing and a mirrored setup', () 
  * A tiny ATmega328P program: START, address, one data byte, STOP, then D13 high. Each step waits for TWINT.
  * Without a data byte it stops after the address, as the Wire library does when the address is not acknowledged.
  */
-function twiProgram(address: number, data?: number) {
-  const words: number[] = []
-  const ldi = (d: number, k: number) => words.push(0xe000 | ((k & 0xf0) << 4) | ((d - 16) << 4) | (k & 0x0f))
-  const sts = (addr: number, r: number) => words.push(0x9200 | (r << 4), addr)
-  const lds = (r: number, addr: number) => words.push(0x9000 | (r << 4), addr)
-  const wait = () => { lds(17, 0xbc); words.push(0xfe00 | (17 << 4) | 7); words.push(0xcffc) } // LDS r17,TWCR; SBRS r17,7; RJMP back
-  ldi(16, 0xa4); sts(0xbc, 16); wait()                   // TWINT | TWSTA | TWEN
-  ldi(16, address << 1); sts(0xbb, 16); ldi(16, 0x84); sts(0xbc, 16); wait()
-  if (data !== undefined) { ldi(16, data); sts(0xbb, 16); ldi(16, 0x84); sts(0xbc, 16); wait() }
-  lds(18, 0xb9)                                          // TWSR before STOP, for the test to read
-  ldi(16, 0x94); sts(0xbc, 16)                           // TWINT | TWSTO | TWEN
-  words.push(0x9a25, 0x9a2d, 0xcfff)                     // SBI DDRB,5; SBI PORTB,5; RJMP .
-  const bytes = words.flatMap(w => [w & 0xff, w >> 8])
-  const lines: string[] = []
-  for (let i = 0; i < bytes.length; i += 16) {
-    const chunk = bytes.slice(i, i + 16), record = [chunk.length, (i >> 8) & 0xff, i & 0xff, 0, ...chunk]
-    record.push((-record.reduce((a, b) => a + b, 0)) & 0xff)
-    lines.push(':' + record.map(b => b.toString(16).padStart(2, '0')).join(''))
-  }
-  return [...lines, ':00000001FF'].join('\n')
-}
-
 test('firmware drives a device through the TWI registers, and an absent device does not hang it', () => {
   const received: number[] = []
   const recorder: I2CDevice = { address: 0x27, begin() {}, end() {}, read: () => 0, write(byte) { received.push(byte); return true } }
-  const engine = new UnoEngine(twiProgram(0x27, 0x08), [recorder as never])
+  const engine = new UnoEngine(twiProgram(0x27, [0x08]), [recorder as never])
   engine.advance(20_000)
   assert.deepEqual(received, [0x08])
   assert.ok(engine.drain().some(e => e.pin === 'D13' && e.value === 1), 'the program ran past the transfer')
@@ -157,8 +136,26 @@ test('firmware drives a device through the TWI registers, and an absent device d
 
 test('an LCD on the bus shows a byte sent by firmware', () => {
   const lcd = new Lcd1602()
-  const engine = new UnoEngine(twiProgram(0x27, 0x08), [lcd])
+  const engine = new UnoEngine(twiProgram(0x27, [0x08]), [lcd])
   engine.advance(20_000)
   assert.equal(engine.displays()[0].kind, 'lcd')
   assert.equal((engine.displays()[0] as ReturnType<Lcd1602['state']>).backlight, true)
+})
+
+
+test('an OLED is drawn as runs of lit pixels and summarised for reports', () => {
+  const oled = createDisplay({ kind: 'oled', address: 0x3d, height: 32 }) as Ssd1306
+  assert.equal(displaySummary(oled.state()), '128x32 OLED at 0x3d, display off')
+  assert.deepEqual(displayLines(oled.state()), [], 'an OLED that is off shows nothing')
+  // Display on, then, in page mode, three columns of page 0 fully lit: an 3x8 block.
+  oled.begin(); [0x80, 0xaf, 0x40, 0xff, 0xff, 0xff].forEach(b => oled.write(b)); oled.end()
+  const state = oled.state()
+  assert.equal(litPixels(state), 24)
+  const runs = oledPath(state).match(/M/g) ?? []
+  assert.equal(runs.length, 8, 'one run per lit row')
+  assert.match(oledPath(state), /h3v1h-3z/)
+  assert.equal(displayLines(state).length, 16)
+  const lcd = createDisplay({ kind: 'lcd', address: 0x3f, height: 64 })
+  assert.ok(lcd instanceof Lcd1602)
+  assert.equal(displaySummary(lcd.state()), '16x2 LCD at 0x3f, display off, backlight off')
 })

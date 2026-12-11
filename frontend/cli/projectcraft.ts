@@ -20,6 +20,7 @@ Options:
   --seconds <n>          Simulated time to run (default 5; at most 60 on the Uno, 30 on the Raspberry Pi)
   --board <id>           Board for a folder: uno, nano, mega or pi4 (default: uno for .ino, pi4 for .py)
   --expect-serial <text> Fail unless the program prints this text (repeatable; \\n for a line break)
+  --expect-lcd <text>    Fail unless an LCD in the circuit shows this text at the end (repeatable; \\n spans both lines)
   --challenge <id>       Fail unless the run completes this challenge (repeatable): ${CHALLENGES.map(c => c.id).join(', ')}
   --press <part>         Hold this push-button down for the whole run (repeatable)
   --pot <part>=<0..1>    Set a potentiometer's position (repeatable; default 0.5)
@@ -35,7 +36,7 @@ export function parseArguments(argv: string[]): Arguments | 'help' {
   if (!argv.length || argv.includes('-h') || argv.includes('--help')) return 'help'
   const [command, ...rest] = argv
   if (command !== 'run') throw new UsageError(`Unknown command "${command}". Try: pnpm projectcraft run <bundle.json | folder>`)
-  const parsed: Arguments = { target: '', seconds: 5, challenges: [], expectSerial: [], press: [], pots: {}, json: false }
+  const parsed: Arguments = { target: '', seconds: 5, challenges: [], expectSerial: [], expectLcd: [], press: [], pots: {}, json: false }
   for (let i = 0; i < rest.length; i++) {
     const option = rest[i]
     const value = () => {
@@ -49,6 +50,7 @@ export function parseArguments(argv: string[]): Arguments | 'help' {
       if (!['uno', 'nano', 'mega', 'pi4'].includes(board)) throw new UsageError(`--board must be uno, nano, mega or pi4, not "${board}"`)
       parsed.board = board
     } else if (option === '--expect-serial') parsed.expectSerial.push(value())
+    else if (option === '--expect-lcd') parsed.expectLcd!.push(value())
     else if (option === '--challenge') parsed.challenges.push(value())
     else if (option === '--press') parsed.press.push(value())
     else if (option === '--pot') {
@@ -77,6 +79,10 @@ export function formatReport(report: Report): string {
   if (timed.length) {
     lines.push('', 'Pins:')
     for (const pin of timed.slice(0, 20)) lines.push(`  ${pin.pin.padEnd(7)} ${formatFrequency(pin.frequencyHz)}, high ${pin.dutyPercent?.toFixed(1)} % of the time, ${pin.cycles} cycle${pin.cycles === 1 ? '' : 's'}`)
+  }
+  for (const display of report.displays) {
+    lines.push('', `${display.label} (${display.id}): ${display.summary}`)
+    if (display.lines.length) lines.push(...display.lines.map(line => `  |${line}`))
   }
   if (report.serial) {
     const shown = report.serial.length > 2000 ? `${report.serial.slice(0, 2000)}\n… (${report.serial.length - 2000} more characters)` : report.serial

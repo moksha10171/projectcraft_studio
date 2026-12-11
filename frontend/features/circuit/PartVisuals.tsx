@@ -2,6 +2,7 @@
 import type { Part } from '../project/types'
 import type { SignalDrive } from './graph'
 import { servoReading, toneFrequency, type Timing } from '../execution/pulses'
+import { lcdCharacter, litPixels, oledPath, type DisplayState } from '../execution/i2c'
 
 export interface PartStatus {
   /** Short line shown on the part. */
@@ -45,5 +46,38 @@ export function BuzzerBadge({ x, y, active }: { x: number; y: number; active: bo
   return <g aria-hidden="true">
     <circle cx={x} cy={y} r="10" className="buzzer-body" /><circle cx={x} cy={y} r="3" className="buzzer-hole" />
     {active && <path d={`M${x + 13} ${y - 7} q6 7 0 14 M${x + 18} ${y - 11} q9 11 0 22`} className="buzzer-waves" />}
+  </g>
+}
+
+/** What a display part says about itself: the text on the LCD, or how much of the OLED is lit. */
+export function displayStatus(state: DisplayState | undefined, problem: string | null, running: boolean): PartStatus | null {
+  if (!running) return null
+  if (problem) return { text: 'not on the bus', description: problem }
+  if (!state) return { text: 'waiting', description: 'No data from the program yet' }
+  if (!state.on) return { text: 'display off', description: 'The program has turned the display off' }
+  if (state.kind === 'lcd') {
+    const lines = state.lines.map(line => line.trimEnd()).filter(Boolean)
+    return { text: lines.join(' / ') || 'blank', description: lines.length ? `Shows ${lines.map(line => `"${line}"`).join(' then ')}${state.backlight ? '' : ', backlight off'}` : 'Blank' }
+  }
+  const lit = litPixels(state)
+  return { text: `${lit} px lit`, description: lit ? `${lit} of ${state.width * state.height} pixels lit` : 'Blank' }
+}
+
+/** The glass of a 16x2 LCD or a 128x64 (or 128x32) OLED, drawn inside the part at (x, y), 88 units wide. */
+export function DisplayScreen({ x, y, kind, state, height }: { x: number; y: number; kind: 'lcd' | 'oled'; state: DisplayState | undefined; height: 64 | 32 }) {
+  if (kind === 'lcd') {
+    const lcd = state?.kind === 'lcd' ? state : undefined, lit = !!lcd?.on && lcd.backlight
+    return <g aria-hidden="true">
+      <rect x={x} y={y} width="88" height="30" rx="3" className={lit ? 'display-glass lcd lit' : 'display-glass lcd'} />
+      {lcd?.on && lcd.codes.map((row, r) => row.map((code, c) => code === 0x20 ? null
+        : <text key={`${r}-${c}`} x={x + 4.3 + c * 5.0} y={y + 12.5 + r * 11} textAnchor="middle" className="lcd-character">{lcdCharacter(code)}</text>))}
+      {lcd?.on && lcd.cursor && <rect x={x + 2.1 + lcd.cursor.column * 5.0} y={y + 14.5 + lcd.cursor.row * 11} width="4.4" height="1" className="lcd-cursor" />}
+    </g>
+  }
+  const oled = state?.kind === 'oled' ? state : undefined, tall = (oled?.height ?? height) === 64
+  const scale = 88 / 128, top = tall ? y : y + 11
+  return <g aria-hidden="true">
+    <rect x={x - 1} y={top - 1} width="90" height={(tall ? 44 : 22) + 2} rx="2" className="display-glass oled" />
+    {oled?.on && <path d={oledPath(oled)} transform={`translate(${x} ${top}) scale(${scale})`} className="oled-pixels" shapeRendering="crispEdges" />}
   </g>
 }

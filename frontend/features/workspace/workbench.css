@@ -243,6 +243,16 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .buzzer-body{fill:var(--wb-raised);stroke:var(--wb-border);stroke-width:1.5}
 .buzzer-hole{fill:var(--wb-muted)}
 .buzzer-waves{fill:none;stroke:var(--wb-accent);stroke-width:2;stroke-linecap:round}
+.display-glass{stroke:var(--wb-border);stroke-width:1}
+.display-glass.lcd{fill:#2c3a2a}
+.display-glass.lcd.lit{fill:#9fc96a}
+.display-glass.oled{fill:#05080a}
+.lcd-character{font:600 7.5px var(--mono);fill:#d5e9c3}
+.display-glass.lit~.lcd-character{fill:#17240f}
+.lcd-cursor{fill:#d5e9c3}
+.display-glass.lit~.lcd-cursor{fill:#17240f}
+.oled-pixels{fill:#8fd9ff}
+.part-actions>.part-note{flex-basis:100%;margin-right:0;font-size:var(--t-xs);font-weight:400;color:var(--wb-warn)}
 .part-controls{flex-shrink:0;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--wb-border);background:var(--wb-panel)}
 .part-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
 .part-actions>span{margin-right:auto;font-size:var(--t-sm);font-weight:600}

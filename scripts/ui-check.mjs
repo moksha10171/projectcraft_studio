@@ -184,6 +184,21 @@ try {
   assert.equal(await setupPage.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).count(), 0, 'a ready compiler clears the notice')
   await setupPage.close()
 
+  // An I2C display added from the palette draws its screen and says how to wire it until it is on the bus.
+  const displayProject = await (await page.request.post(origin + '/api/workbench/projects', { data: { name: 'UI check display', template: 'empty' } })).json()
+  const displayPage = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  await displayPage.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+  await displayPage.evaluate(id => localStorage.setItem('projectcraft:last-project', id), displayProject.id)
+  await displayPage.reload({ waitUntil: 'networkidle' })
+  await displayPage.locator('.part-palette').getByRole('button', { name: 'LCD' }).click()
+  await displayPage.locator('.part-palette').getByRole('button', { name: 'OLED' }).click()
+  await displayPage.locator('.display-glass.lcd').waitFor()
+  await displayPage.locator('.display-glass.oled').waitFor()
+  assert.equal(await displayPage.locator('.part-note').filter({ hasText: 'Connect SDA to A4, SCL to A5, VCC to 5V, GND to GND' }).count(), 2, 'each unwired display says how to wire it')
+  await check(displayPage, 'circuit with displays', { checkTitles: false })
+  await displayPage.close()
+  await page.request.delete(`${origin}/api/workbench/projects/${displayProject.id}`)
+
   const title = page.getByRole('textbox', { name: 'Project name' })
   await title.fill('')
   await page.getByRole('alert').filter({ hasText: 'Project name is required.' }).waitFor()

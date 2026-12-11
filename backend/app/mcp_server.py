@@ -177,7 +177,8 @@ class Tools:
             "run_project": ({
                 "description": "Build the saved project and run it in the simulator (AVR8js for the Uno, the Python GPIO simulation for "
                                "pi4) without a browser. Returns pass or fail for build, wiring, simulation and any expectations, the serial "
-                               "output, and the measured frequency, period and duty of every digital pin that changed. Nano and Mega are "
+                               "output, the measured frequency, period and duty of every digital pin that changed, and what each I2C LCD or OLED in "
+                               "the circuit shows at the end. Nano and Mega are "
                                "built but not simulated. Runs here are not added to the Studio run history.",
                 "inputSchema": _object({
                     "project_id": PROJECT_ID,
@@ -185,6 +186,8 @@ class Tools:
                                 "description": "Simulated time to run (at most 60 on the Uno, 30 on the Raspberry Pi)."},
                     "expect_serial": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 20,
                                       "description": "Text the program must print; the run fails if any is missing."},
+                    "expect_lcd": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 20,
+                                   "description": "Text an LCD in the circuit must show at the end of the run (\\n spans both lines)."},
                     "challenges": {"type": "array", "items": {"type": "string", "enum": CHALLENGES}, "maxItems": 4,
                                    "description": "Studio challenges the run must complete."},
                     "press": {"type": "array", "items": {"type": "string"}, "maxItems": 20,
@@ -263,7 +266,7 @@ class Tools:
         options: list[str] = []
         if arguments.get("seconds") is not None:
             options += ["--seconds", str(arguments["seconds"])]
-        for key, flag in (("expect_serial", "--expect-serial"), ("challenges", "--challenge"), ("press", "--press")):
+        for key, flag in (("expect_serial", "--expect-serial"), ("expect_lcd", "--expect-lcd"), ("challenges", "--challenge"), ("press", "--press")):
             values = arguments.get(key) or []
             if not isinstance(values, list):
                 raise ToolError(f"{key} must be a list")

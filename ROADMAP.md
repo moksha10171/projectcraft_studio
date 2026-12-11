@@ -12,7 +12,7 @@ or react to an existing one.
 | --- | --- | --- |
 | **Learner** | Start in a minute, see results, understand mistakes. No account, no paid compiler. | Starter templates, one-step Run, plain-language problems, Challenges. Needs the Arduino compiler for Uno; the Raspberry Pi path works with none. |
 | **Teacher** | Hand the same starting point to a class, collect work, see who is stuck. | Export and import bundles. No classroom features yet. |
-| **Maker** | Try a circuit before wiring it; check pins and timing. | Six parts, a wiring check, signal analysis. No I2C or SPI devices, so many sensors and displays cannot be tried. |
+| **Maker** | Try a circuit before wiring it; check pins and timing. | Eight parts, including an I2C LCD and OLED on the Uno; a wiring check; signal analysis. No SPI devices and no I2C sensors yet, so many sensors cannot be tried. |
 | **Firmware developer or tester** | Repeatable builds, measurements and a scriptable interface. | Recorded runs, VCD export, comparison of runs, an MCP server and a command-line runner with exit codes for CI. |
 | **Self-hoster** | Install in one command, keep data, control access. | `pnpm bootstrap`, Docker Compose, local SQLite. No login, so it is single-user behind a VPN or proxy. |
 | **AI agent or tool** | A stable way to read and change a project and get verified results. | Built-in assistant with tools, plus an MCP server for external agents. |
@@ -39,12 +39,12 @@ Wokwi `diagram.json` import and export, Studio settings, and an MCP server. See 
 
 Found by using it, reading the code and comparing with the tools above. Roughly in order of how often a user will hit them.
 
-1. **Peripheral buses.** No I2C or SPI. Sketches using displays, IMUs or most sensors cannot run in the simulator.
+1. **Peripheral buses.** The Uno has I2C with an LCD and an OLED; no I2C sensors (IMU, temperature, RTC) and no SPI yet, so sketches using most sensors cannot run in the simulator.
 2. **Boards.** Nano and Mega only compile. ESP32 and Pico are not built or run, although the hardware reference pages cover them.
 3. **Libraries.** Libraries are installed by hand. A build that fails on a missing header now names the library and gives its install command, but Studio does not install it.
 4. **First build is slow.** A first compile can take minutes while the toolchain warms up; Studio shows elapsed time but cannot say what is happening.
 5. **Hardware loop.** No flashing, and no live serial from a real board.
-6. **Parts.** Six parts and a logical (not physical) circuit. No breadboard, no custom parts, no current model.
+6. **Parts.** Eight parts and a logical (not physical) circuit. No breadboard, no custom parts, no current model.
 7. **Sharing.** A bundle is a file; there is no link, no gallery and no classroom workspace.
 8. **Access control.** No login. Safe on a private machine or behind a VPN, not on the open internet.
 10. **Load time on slow networks.** Measured on a production build with Chromium throttled (single runs, so treat as indicative):
@@ -69,7 +69,8 @@ Items move when a sprint closes, not when they are started.
 - Library prompts (done): when a build fails on a missing known library, Problems names it and offers the exact install command.
 
 ### Sprint 2: More of the circuit
-- I2C: a model for the most common devices (character LCD and an SSD1306 OLED), shown in the circuit view.
+- I2C (done): a 16x2 character LCD and an SSD1306 OLED, shown in the circuit view, checked by the wiring check and reported by the runner.
+- I2C sensors next: a BME280-style temperature sensor and an MPU-6050 IMU with values set from the circuit, like the potentiometer.
 - More parts: RGB LED, 7-segment display, ultrasonic distance sensor, temperature sensor.
 - Wiring check understands the new parts.
 

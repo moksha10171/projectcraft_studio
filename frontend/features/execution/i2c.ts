@@ -246,3 +246,42 @@ export function oledText(state: OledState): string[] {
   }
   return lines
 }
+
+/** A fresh display for one part of the circuit. */
+export function createDisplay(spec: { kind: 'lcd' | 'oled'; address: number; height: 64 | 32 }): Display {
+  return spec.kind === 'lcd' ? new Lcd1602(spec.address) : new Ssd1306(spec.address, spec.height)
+}
+
+/** Lit pixels as an SVG path, one rectangle per run of lit pixels in a row, in panel pixels. */
+export function oledPath(state: OledState): string {
+  let path = ''
+  for (let y = 0; y < state.height; y++) {
+    let start = -1
+    for (let x = 0; x <= state.width; x++) {
+      const lit = x < state.width && (state.pixels[y * 16 + (x >> 3)] & (0x80 >> (x & 7))) !== 0
+      if (lit && start < 0) start = x
+      else if (!lit && start >= 0) { path += `M${start} ${y}h${x - start}v1h${start - x}z`; start = -1 }
+    }
+  }
+  return path
+}
+
+/** How many pixels are lit, for the accessible description of an OLED. */
+export function litPixels(state: OledState): number {
+  let count = 0
+  for (const byte of state.pixels) for (let bits = byte; bits; bits &= bits - 1) count++
+  return count
+}
+
+/** One line on what the display is and its state, for reports: "16x2 LCD at 0x27, backlight on". */
+export function displaySummary(state: DisplayState): string {
+  const address = `0x${state.address.toString(16).padStart(2, '0')}`
+  if (state.kind === 'lcd') return `16x2 LCD at ${address}, ${state.on ? 'display on' : 'display off'}, backlight ${state.backlight ? 'on' : 'off'}`
+  return `${state.width}x${state.height} OLED at ${address}, ${state.on ? 'display on' : 'display off'}${state.inverted ? ', inverted' : ''}`
+}
+
+/** What the display shows as text: the LCD's two lines, or the OLED drawn with half-block characters. Empty when it is off. */
+export function displayLines(state: DisplayState): string[] {
+  if (!state.on) return []
+  return state.kind === 'lcd' ? state.lines.map(line => line.trimEnd()) : oledText(state)
+}

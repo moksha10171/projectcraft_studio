@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analogInputs, connect, buttonInputs, ledDrives } from '../features/circuit/graph'
+import { analogInputs, connect, buttonInputs, displayAddress, displaySpecs, displayWiring, ledDrives } from '../features/circuit/graph'
 import type { Circuit } from '../features/project/types'
 
 test('joining existing nets merges terminal identities without duplicate membership', () => {
@@ -65,4 +65,29 @@ test('LED drive is resolved through one resistor to a pin and the matching rail'
     led1: { pin: 'D9', activeLow: false, resistor: true },
     led2: { pin: 'D4', activeLow: true, resistor: false },
   })
+})
+
+
+test('an I2C display needs SDA on A4, SCL on A5 and power, and takes its address from its value', () => {
+  const lcd = { id: 'lcd1', kind: 'lcd' as const, label: 'LCD 16x2', x: 0, y: 0, value: '0x3F' }
+  const wired = (sda: string, scl: string, power = true): Circuit => ({ parts: [lcd], nets: [
+    { id: 'a', label: '', terminals: [`board:${sda}`, 'lcd1:SDA'] }, { id: 'b', label: '', terminals: [`board:${scl}`, 'lcd1:SCL'] },
+    ...(power ? [{ id: 'v', label: '', terminals: ['board:5V', 'lcd1:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'lcd1:GND'] }] : []),
+  ] })
+  assert.deepEqual(displayWiring(wired('A4', 'A5'), 'uno').lcd1, { kind: 'lcd', address: 0x3f, height: 64, problem: null })
+  assert.deepEqual(displaySpecs(wired('A4', 'A5'), 'uno'), [{ id: 'lcd1', kind: 'lcd', address: 0x3f, height: 64 }])
+  assert.equal(displayWiring(wired('A5', 'A4'), 'uno').lcd1.problem, 'Connect SDA to A4, SCL to A5')
+  assert.equal(displayWiring(wired('A4', 'A5', false), 'uno').lcd1.problem, 'Connect VCC to 5V, GND to GND')
+  assert.equal(displayWiring(wired('A4', 'A5'), 'nano').lcd1.problem, 'I2C displays run in the Uno simulation only')
+  assert.deepEqual(displaySpecs(wired('A5', 'A4'), 'uno'), [], 'a miswired display is not put on the bus')
+  assert.equal(displayAddress('oled', ''), 0x3c)
+  assert.equal(displayAddress('lcd', '0x99'), 0x27, 'out of the 7-bit range')
+  const oled = { id: 'oled1', kind: 'oled' as const, label: 'OLED', x: 0, y: 0, value: '0x3F 128x32' }
+  const both: Circuit = { parts: [lcd, oled], nets: [
+    { id: 'a', label: '', terminals: ['board:A4', 'lcd1:SDA', 'oled1:SDA'] }, { id: 'b', label: '', terminals: ['board:A5', 'lcd1:SCL', 'oled1:SCL'] },
+    { id: 'v', label: '', terminals: ['board:5V', 'lcd1:VCC', 'oled1:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'lcd1:GND', 'oled1:GND'] },
+  ] }
+  const result = displayWiring(both, 'uno')
+  assert.equal(result.oled1.height, 32)
+  assert.equal(result.oled1.problem, 'lcd1 already uses address 0x3f')
 })

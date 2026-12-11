@@ -4,6 +4,8 @@ import { UnoEngine } from './avr-engine'
 import { PythonEngine, type PyodideLike } from './python-engine'
 import { runBatch } from './batch'
 import { BLOCKED_NAVIGATOR, lockdown } from './lockdown'
+import { createDisplay, type Display, type DisplayState } from './i2c'
+import type { DisplaySpec } from '../circuit/graph'
 
 let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -11,6 +13,14 @@ let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
 const waitingInputs = new Map<number, boolean>(), waitingAnalog = new Map<number, number>()
 const waitingText: string[] = []
+// I2C displays in the circuit, with the version each one last sent, so a frame carries only what changed.
+let screens: { id: string; display: Display; sent: number }[] = []
+function changedScreens(all = false): Record<string, DisplayState> | undefined {
+  const changed = screens.filter(s => all || s.display.version !== s.sent)
+  if (!changed.length) return undefined
+  for (const s of changed) s.sent = s.display.version
+  return Object.fromEntries(changed.map(s => [s.id, s.display.state()]))
+}
 let generation = 0 // Bumped on every load/stop so a slow interpreter start cannot resurrect a stopped run.
 function stop() { running = false; generation++; if (timer) clearTimeout(timer); timer = undefined }
 function tick() {
@@ -18,7 +28,7 @@ function tick() {
   try {
     const started = performance.now()
     engine.run(10_000) // Simulation advances by simulated time, never React frames.
-    postMessage({ type: 'frame', timeUs: engine.timeUs, states: engine.states, levels: engine.levels(), events: engine.drain(), dropped: engine.dropped, notice: engine.notice, waiting: Boolean(engine.waitingForInput) })
+    postMessage({ type: 'frame', timeUs: engine.timeUs, states: engine.states, levels: engine.levels(), events: engine.drain(), dropped: engine.dropped, notice: engine.notice, waiting: Boolean(engine.waitingForInput), displays: changedScreens() })
     timer = setTimeout(tick, Math.max(0, 10 - (performance.now() - started)))
   } catch (error) { stop(); postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Emulation failed' }) }
 }
@@ -32,13 +42,14 @@ async function loadInterpreter(): Promise<PyodideLike> {
   lockdown(self.navigator, BLOCKED_NAVIGATOR)
   return interpreter
 }
-async function create(data: { board?: string; hex?: string; files?: { name: string; content: string }[]; inputs?: Record<string, boolean> }): Promise<Engine> {
+async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean> }): Promise<Engine> {
   if (data.board === 'pi4') {
     postMessage({ type: 'status', message: 'Starting the Python interpreter…' })
     const inputs = Object.fromEntries(Object.entries(data.inputs || {}).map(([pin, high]) => [pin, Boolean(high)]))
     return PythonEngine.create(data.files || [], loadInterpreter, inputs)
   }
-  const uno = new UnoEngine(data.hex || '')
+  screens = (data.displays || []).map(spec => ({ id: spec.id, display: createDisplay(spec), sent: -1 }))
+  const uno = new UnoEngine(data.hex || '', screens.map(s => s.display))
   for (const [pin, high] of Object.entries(data.inputs || {})) uno.input(Number(pin), Boolean(high))
   return uno
 }
@@ -48,7 +59,7 @@ function type(text: string) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      stop(); engine = null; waitingInputs.clear(); waitingAnalog.clear(); waitingText.length = 0; const mine = generation
+      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingText.length = 0; const mine = generation
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
@@ -59,7 +70,7 @@ self.onmessage = async ({ data }) => {
       waitingAnalog.clear()
       waitingText.splice(0).forEach(type)
       if (typeof data.batchSeconds === 'number') { // Headless run for the assistant: no pacing, one result message.
-        postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds) }); engine = null; return
+        postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds), displays: changedScreens(true) ?? {} }); engine = null; return
       }
       running = true; postMessage({ type: 'started' }); tick()
     } else if (data.type === 'input') { if (engine) engine.input(data.pin, data.high); else waitingInputs.set(data.pin, data.high) }

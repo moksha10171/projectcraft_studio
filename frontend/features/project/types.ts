@@ -1,5 +1,5 @@
 export interface SourceFile { name: string; content: string; type: 'code' | 'config' | 'doc' }
-export interface Part { id: string; kind: 'led' | 'resistor' | 'button' | 'potentiometer' | 'servo' | 'buzzer'; label: string; x: number; y: number; value: string }
+export interface Part { id: string; kind: 'led' | 'resistor' | 'button' | 'potentiometer' | 'servo' | 'buzzer' | 'lcd' | 'oled'; label: string; x: number; y: number; value: string }
 export interface Net { id: string; label: string; terminals: string[] }
 export interface Circuit { parts: Part[]; nets: Net[] }
 export interface Dependency { name: string; version: string; source: string }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 from app.routes.studio import _ws_id
 from fastapi.responses import StreamingResponse
@@ -97,6 +97,21 @@ async def test_connection(query: ConnectionTest):
         raise HTTPException(400, str(error)) from error
 
 
+class ScreenText(BaseModel):
+    """What one I2C display showed at the end of a run, as text."""
+    model_config = {"extra": "forbid"}
+    id: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,40}$')
+    summary: str = Field(max_length=200)
+    lines: list[str] = Field(default_factory=list, max_length=64)
+
+    @field_validator('lines')
+    @classmethod
+    def short_lines(cls, value: list[str]) -> list[str]:
+        if any(len(line) > 200 for line in value):
+            raise ValueError('A display line can be at most 200 characters')
+        return value
+
+
 class ClientResult(BaseModel):
     """What the browser reports for a client-side tool call. Treated as data, never as instructions."""
     model_config = {"extra": "forbid"}
@@ -105,6 +120,7 @@ class ClientResult(BaseModel):
     dropped: int = Field(default=0, ge=0)
     notice: str | None = Field(default=None, max_length=500)
     error: str | None = Field(default=None, max_length=500)
+    screens: list[ScreenText] = Field(default_factory=list, max_length=50)
 
 
 @router.post("/client-results/{request_id}")

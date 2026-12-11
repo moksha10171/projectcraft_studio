@@ -4,7 +4,7 @@
  * between ProjectCraft and Wokwi in either direction. Only parts both tools model are converted; anything else
  * is reported, never silently dropped.
  */
-import { connect, partPorts } from '../circuit/graph'
+import { connect, displayAddress, partPorts } from '../circuit/graph'
 import type { Circuit, Part, ProjectContent } from './types'
 
 export interface WokwiPart { type: string; id: string; top?: number; left?: number; rotate?: number; hide?: boolean; attrs?: Record<string, string> }
@@ -13,7 +13,7 @@ export interface WokwiDiagram { version: 1; author: string; editor: string; part
 
 type ArduinoBoard = Exclude<ProjectContent['boardId'], 'pi4'>
 const BOARD_TYPES: Record<ArduinoBoard, string> = { uno: 'wokwi-arduino-uno', nano: 'wokwi-arduino-nano', mega: 'wokwi-arduino-mega' }
-const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer' }
+const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306' }
 /** ProjectCraft port → Wokwi pin. Each push-button contact has a left and right leg; either one works. */
 const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   led: { A: 'A', K: 'C' },
@@ -22,8 +22,10 @@ const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   potentiometer: { 1: 'GND', W: 'SIG', 2: 'VCC' },
   servo: { SIG: 'PWM', VCC: 'V+', GND: 'GND' },
   buzzer: { '+': '2', '-': '1' },
+  lcd: { GND: 'GND', VCC: 'VCC', SDA: 'SDA', SCL: 'SCL' },
+  oled: { GND: 'GND', VCC: 'VCC', SCL: 'SCL', SDA: 'SDA' },
 }
-const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer' }
+const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64' }
 
 export function wokwiSupported(boardId: ProjectContent['boardId']): boardId is ArduinoBoard { return boardId in BOARD_TYPES }
 
@@ -57,6 +59,9 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
     const attrs: Record<string, string> = {}
     if (part.kind === 'resistor') attrs.value = ohms(part.value) ?? '330'
     if (part.kind === 'led') attrs.color = /^(red|green|blue|yellow|white|orange|purple)$/i.test(part.value) ? part.value.toLowerCase() : 'red'
+    // Wokwi's LCD has 16 parallel pins unless it is told it sits on an I2C backpack.
+    if (part.kind === 'lcd') { attrs.pins = 'i2c'; attrs.i2cAddress = `0x${displayAddress('lcd', part.value).toString(16)}` }
+    if (part.kind === 'oled') attrs.i2cAddress = `0x${displayAddress('oled', part.value).toString(16)}`
     if (part.label && part.label !== LABELS[part.kind] && (part.kind === 'led' || part.kind === 'button')) attrs.label = part.label
     // Studio places parts to the right of the board; Wokwi's board graphic is about 300 px wide.
     parts.push({ type: PART_TYPES[part.kind], id: part.id, top: Math.round(part.y - 100), left: Math.round(part.x - 100), attrs })
@@ -88,7 +93,7 @@ export function isWokwiDiagram(value: unknown): value is WokwiDiagram {
 function boardPinIn(pin: string): string | null {
   if (/^\d+$/.test(pin)) return `D${pin}`
   if (/^D\d+$/.test(pin)) return pin
-  if (/^A\d+$/.test(pin)) return pin
+  if (/^A\d+(\.\d+)?$/.test(pin)) return pin.replace(/\.\d+$/, '')
   if (/^GND(\.\d+)?$/.test(pin)) return 'GND'
   if (/^(5V(\.\d+)?|VIN)$/.test(pin)) return '5V'
   if (pin === '3.3V' || pin === '3V3') return '3V3'
@@ -115,6 +120,8 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
   for (const source of diagram.parts) {
     if (source === boardPart) continue
     const kind = reverse[source.type]
+    // A parallel-wired LCD needs six data pins that Studio does not model; only the I2C backpack version comes across.
+    if (kind === 'lcd' && source.attrs?.pins !== 'i2c') { skipped.push(`${source.id} (wokwi-lcd1602 wired in parallel; only the I2C version is supported)`); continue }
     if (!kind) { if (source.type !== 'wokwi-breadboard' && !source.type.startsWith('wokwi-breadboard')) skipped.push(`${source.id} (${source.type})`); continue }
     if (parts.length >= 50) { skipped.push(`${source.id} (more than 50 parts)`); continue }
     let id = source.id.toLowerCase().replace(/[^a-z0-9_-]/g, '_').replace(/^[^a-z]+/, '').slice(0, 40) || kind
@@ -122,7 +129,7 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
     for (let n = 2; parts.some(p => p.id === id); n++) id = `${id.replace(/\d+$/, '')}${n}`
     ids.set(source.id, id)
     const attrs = source.attrs || {}
-    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : ''
+    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : ''
     const label = (attrs.label || LABELS[kind]).replace(/\s+/g, ' ').trim().slice(0, 100) || LABELS[kind]
     // Studio's own layout: two columns to the right of the board, like newly added parts.
     parts.push({ id, kind, label, value, x: 460 + (parts.length % 2) * 150, y: 100 + Math.floor(parts.length / 2) * 150 })

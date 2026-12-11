@@ -7,6 +7,7 @@ import { parseArguments } from '../cli/projectcraft'
 import { loadProject, runProject, UsageError, type BackendResult, type Dependencies, type RunOptions } from '../cli/runner'
 import { runPythonConfined } from '../cli/sandbox'
 import type { ProjectContent } from '../features/project/types'
+import { twiProgram } from './twi-firmware'
 
 const OPTIONS: RunOptions = { seconds: 2, challenges: [], expectSerial: [], press: [], pots: {} }
 
@@ -126,4 +127,30 @@ attempt('environment', lambda: [k for k in __import__('os').environ if 'TOKEN' i
   const lines = result.events.map(e => e.serial || '').join('').trim().split('\n')
   assert.equal(lines.length, 7, lines.join('\n'))
   for (const line of lines) assert.match(line, / blocked$/)
+})
+
+
+test('the report shows what I2C displays in the circuit showed, and --expect-lcd checks an LCD', async () => {
+  const content = project('uno', [{ name: 'sketch.ino', content: 'void setup(){}\nvoid loop(){}\n' }])
+  const bus = (id: string) => [
+    { id: `${id}-sda`, label: '', terminals: ['board:A4', `${id}:SDA`] }, { id: `${id}-scl`, label: '', terminals: ['board:A5', `${id}:SCL`] },
+    { id: `${id}-v`, label: '', terminals: ['board:5V', `${id}:VCC`] }, { id: `${id}-g`, label: '', terminals: ['board:GND', `${id}:GND`] },
+  ]
+  content.circuit = { parts: [{ id: 'oled1', kind: 'oled', label: 'OLED', value: '', x: 0, y: 0 }], nets: bus('oled1') }
+  const oled = await runProject({}, OPTIONS, { backendChecks: backend(content, { artifact: { content: twiProgram(0x3c, [0x80, 0xaf, 0x40, 0xff]) } }), runPython: python })
+  assert.equal(oled.status, 'passed')
+  assert.deepEqual(oled.displays.map(d => [d.id, d.summary, d.problem]), [['oled1', '128x64 OLED at 0x3c, display on', null]])
+  assert.ok(oled.displays[0].lines.some(line => line.trim()), 'the lit column shows')
+
+  content.circuit = { parts: [{ id: 'lcd1', kind: 'lcd', label: 'LCD', value: '', x: 0, y: 0 }, { id: 'lcd2', kind: 'lcd', label: 'Spare LCD', value: '0x3F', x: 0, y: 0 }], nets: bus('lcd1') }
+  const lcd = await runProject({}, { ...OPTIONS, expectLcd: ['Hello'] }, { backendChecks: backend(content, { artifact: { content: twiProgram(0x27, [0x08]) } }), runPython: python })
+  assert.equal(lcd.status, 'failed')
+  const check = lcd.checks.find(c => c.name === 'LCD')!
+  assert.equal(check.summary, 'Did not show "Hello"')
+  assert.deepEqual(check.details, ['lcd1: blank', 'lcd2: Connect SDA to A4, SCL to A5, VCC to 5V, GND to GND'])
+  assert.deepEqual(lcd.displays[0], { id: 'lcd1', label: 'LCD', summary: '16x2 LCD at 0x27, display off, backlight on', lines: [], problem: null })
+
+  content.circuit = { parts: [], nets: [] }
+  const none = await runProject({}, { ...OPTIONS, expectLcd: ['Hello'] }, { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python })
+  assert.equal(none.checks.find(c => c.name === 'LCD')?.summary, 'The circuit has no LCD to show "Hello"')
 })
