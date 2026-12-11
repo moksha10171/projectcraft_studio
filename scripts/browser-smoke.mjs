@@ -194,10 +194,18 @@ try {
     await page.locator('.monaco-editor .view-lines').click()
     await page.keyboard.press('ControlOrMeta+End')
     await page.keyboard.insertText('// changed')
+    // The edit must have reached the editor, or Run would reuse the last build and never ask for a new one.
+    await page.getByText('Edited since the last build', { exact: true }).waitFor({ timeout: 10_000 })
     const lineCount = () => page.locator('.editor-footer span').first().innerText()
     const linesBefore = await lineCount()
-    const shortcutBuild = page.waitForResponse(r => r.url().endsWith(`/projects/${dimmerProject.id}/build`), { timeout: 150_000 })
+    const isShortcutBuild = r => r.url().endsWith(`/projects/${dimmerProject.id}/build`) && r.request().method() === 'POST'
+    const shortcutRequest = page.waitForRequest(r => isShortcutBuild({ url: () => r.url(), request: () => r }), { timeout: 20_000 })
+    const shortcutBuild = page.waitForResponse(isShortcutBuild, { timeout: 150_000 })
     await page.keyboard.press('ControlOrMeta+Enter')
+    await shortcutRequest.catch(async () => {
+      const state = await page.evaluate(() => ({ focus: document.activeElement?.className || document.activeElement?.tagName, status: document.querySelector('.workbench-status')?.textContent, error: document.querySelector('.workbench-error')?.textContent }))
+      assert.fail(`Ctrl/⌘ + Enter did not ask for a build: ${JSON.stringify(state)}`)
+    })
     assert.equal((await (await shortcutBuild).json()).status, 'passed')
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
     assert.equal(await lineCount(), linesBefore, 'the shortcut must not edit the file')
