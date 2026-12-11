@@ -1,16 +1,16 @@
 "use client"
-import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { APP_CONFIG } from '@/lib/config'
 
-export function ReportIssueDialog({ trigger, projectId, projectTitle }: { trigger?: ReactNode; projectId?: number | string; projectTitle?: string }) {
+/** `triggerClassName` styles a plain text button. The button is built here: an element passed in from a server component does not survive hydration. */
+export function ReportIssueDialog({ triggerClassName, projectId, projectTitle }: { triggerClassName?: string; projectId?: number | string; projectTitle?: string }) {
   const [open, setOpen] = useState(false)
   const params = new URLSearchParams({ template: 'bug_report.md', title: projectTitle ? `Issue: ${projectTitle}` : '' })
   if (projectId) params.set('body', `Project: ${projectTitle || projectId}\n\nSteps to reproduce:\n\nExpected result:\n\nActual result:\n\nOS and browser:\n`)
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild>{trigger || <Button variant="outline">Report Issue</Button>}</DialogTrigger>
+    <DialogTrigger asChild>{triggerClassName ? <button type="button" className={triggerClassName}>Report Issue</button> : <Button variant="outline">Report Issue</Button>}</DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Report an Issue</DialogTitle>

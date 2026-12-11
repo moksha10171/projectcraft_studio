@@ -78,13 +78,7 @@ export function Footer() {
               <li><Link href="/terms" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Terms</Link></li>
               <li><Link href="/cookies" className="inline-flex min-h-8 items-center text-muted-foreground transition-colors hover:text-primary">Cookies</Link></li>
               <li>
-                <ReportIssueDialog
-                  trigger={
-                    <button type="button" className="inline-flex min-h-8 items-center text-left text-muted-foreground transition-colors hover:text-primary">
-                      Report Issue
-                    </button>
-                  }
-                />
+                <ReportIssueDialog triggerClassName="inline-flex min-h-8 items-center text-left text-muted-foreground transition-colors hover:text-primary" />
               </li>
             </ul>
           </div>
