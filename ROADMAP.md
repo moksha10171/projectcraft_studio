@@ -31,7 +31,7 @@ it checks code against wiring, and AI help is optional and always reviewed befor
 
 ## What works today
 
-Uno execution (AVR8js), Raspberry Pi Python simulation, Nano and Mega compile, six circuit parts, wiring check, signal analyzer with VCD export,
+Uno execution (AVR8js), Raspberry Pi Python simulation, Nano and Mega compile, eight circuit parts (including an I2C character LCD and an SSD1306 OLED on the Uno), wiring check, signal analyzer with VCD export,
 serial plotter, serial input, run history and comparison, challenges, an assistant with draft-verify-review, bundle export and import,
 Wokwi `diagram.json` import and export, Studio settings, and an MCP server. See the [README](README.md).
 
@@ -51,6 +51,28 @@ Found by using it, reading the code and comparing with the tools above. Roughly 
     Studio is about 1.4 MB over the wire (gzip), of which the code editor is about 0.9 MB. The editor is ready in about 0.9 s locally,
     2.4 s on a 9 Mbit / 80 ms link and 9 to 10 s on a 1.6 Mbit / 300 ms link (shared school wifi). A repeat visit on the slow link takes about 2.2 s.
     Simulator speed on a slow laptop has not been measured yet.
+
+## Ranked backlog
+
+The owner's wish list (December 2026), turned into work in the order that gives the most to the most people first.
+Each item lists who it helps. Sizes are rough: S is a day or less, M a few days, L a sprint or more.
+
+| # | Item | Helps | Size |
+| --- | --- | --- | --- |
+| 1 | **GitHub Action** that runs `pnpm projectcraft run` on bundles in a pull request and posts the checks as a job summary. | Developers, teachers grading by pull request | M |
+| 2 | **Display examples and an end-to-end test**: LCD and OLED starter examples with lesson notes, and a CI job that compiles them against the real `LiquidCrystal_I2C` and Adafruit SSD1306 libraries and checks the screen with `--expect-lcd`. | Learners, makers; proves the I2C models against real libraries | M |
+| 3 | **Simulator speed and memory**: a benchmark in CI (simulated seconds per real second for each template on the Uno and the Pi), a budget that fails CI on a large regression, then optimisation where it is slow. Trace memory is already capped at 10,000 events. | Everyone on a slow laptop; school machines | M |
+| 4 | **Cross-browser checks**: run the browser checks on Firefox and WebKit as well as Chromium. | Classrooms with Safari or Firefox | S |
+| 5 | **I2C sensors**: a temperature and humidity sensor (BME280) and an IMU (MPU-6050) whose readings are set from the circuit, like the potentiometer. | Learners, R&D prototyping | L |
+| 6 | **Teacher view**: a folder of student bundles graded by the runner into one table of which checks pass, exportable as CSV. | Teachers, professors | M |
+| 7 | **Part graphics**: drawings that look like the real modules (LCD backpack, OLED, servo, potentiometer), keeping the logical view. | Learners recognising what is on their desk | M |
+| 8 | **Assistant cost and quality**: measure tokens per task, cache stable context, and add a small set of recorded tasks that check the assistant's tool use does not get worse. | Anyone using the assistant; self-hosters paying for a model | M |
+| 9 | **Boards**: compile for Raspberry Pi Pico and ESP32, then simulate. | Makers, IoT projects | L |
+| 10 | **Hardware loop**: flash a real board and capture its serial output through Web Serial, where the browser supports it. | Everyone with a board | L |
+| 11 | **User research**: a short in-app feedback link and a survey of students, researchers and teachers, so this list is re-ordered from what users say rather than guesses. | Everyone | S |
+| 12 | **Hosting for groups**: optional accounts and per-user workspaces. | Schools and labs that host one copy | L |
+
+Merging to `main` and any automatic merging of pull requests are the owner's decision; nothing here merges on its own.
 
 ## Sprints
 
