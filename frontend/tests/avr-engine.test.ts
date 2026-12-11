@@ -35,6 +35,15 @@ function program(words: number[]): string {
   return ':' + record.map(b => b.toString(16).padStart(2, '0')).join('') + '\n:00000001FF'
 }
 
+test('a write to several bits of a port records each pin that changed, and only those', () => {
+  // LDI r16,0x21; OUT DDRB,r16; OUT PORTB,r16 (D8 and D13 high); LDI r16,0x20; OUT PORTB,r16 (D8 low); LDI r16,0x01; OUT DDRB,r16 (D13 to input); RJMP .
+  const engine = new UnoEngine(program([0xe201, 0xb904, 0xb905, 0xe200, 0xb905, 0xe001, 0xb904, 0xcfff]))
+  engine.advance(1000)
+  const changes = engine.drain().filter(e => e.pin).map(e => `${e.pin}=${e.value}`)
+  assert.deepEqual(changes.filter(c => !c.startsWith('D13')), ['D8=0', 'D8=1', 'D8=0'])
+  assert.deepEqual(changes.filter(c => c.startsWith('D13')), ['D13=0', 'D13=1'])
+})
+
 test('an input with its pull-up on reads HIGH until something drives it, as on the chip', () => {
   // SBI DDRB,5; [SBI PORTD,2: pull-up on D2]; loop: SBIC PIND,2; SBI PORTB,5; SBIS PIND,2; CBI PORTB,5; RJMP loop.
   // D13 follows what D2 reads.
