@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on branch `claude/pensive-noether-k3o31w` (8 commits ahead of `main`, no pull request opened) as of 2026-12-11.
+State of the work on branch `claude/pensive-noether-k3o31w` (draft pull request #1 against `main`, CI green on every job) as of 2026-12-11.
 Delete or update this file when the work is picked up.
 
 ## Done
@@ -35,15 +35,16 @@ First session:
 - Production build; load times measured with throttled Chromium (single runs).
 - YAML of CI, Dependabot and issue forms parses.
 
+## CI on the pull request
+
+The first CI run found three problems, now fixed: the runner's confined Python could not start on macOS (its temp folder is a symlink and Node's permission model compares real paths); a sandbox test did not allow a venv's base installation on Python 3.14; and the browser smoke test still pressed Export as a button after it became a menu. The browser test also timed out once waiting for the build that Ctrl/⌘ + Enter starts; it now waits until the edit shows as unbuilt before pressing the shortcut and reports focus and status if no build is asked for, and it passed on the next run. All six jobs (frontend, backend with real Arduino builds and browser checks, containers, and Linux Python 3.14, macOS and Windows) pass on `24882b8`.
+
 ## Not verified
 
 - **The library hint in the browser.** The Problems panel change passed type-check, lint and the build but was not looked at: Chromium could not be downloaded here, so `pnpm test:a11y` and `pnpm test:ui` were not run on it.
 - **The runner's Uno path with real firmware.** Only a hand-made hex was run; `arduino-cli` and the AVR core could not be downloaded here. The Arduino examples need CI or a machine with the toolchain.
-- **The runner on Windows and macOS.** `scripts/projectcraft.mjs` and the permission flags (`--permission`, or `--experimental-permission` before Node 22.13) were run only on Linux with Node 22.
+- **The runner's command on Windows and macOS.** CI runs its tests there (they pass), but `pnpm projectcraft run` itself was only run by hand on Linux.
 
-- **CI has not run** on any of these commits. The `portable` job (Windows, macOS, Python 3.14) is the first real test of those platforms; Windows handling comes from reading the code. `pnpm test` on Windows relies on Node expanding the `tests/*.test.ts` glob.
-- **Python 3.14** could not be downloaded here (the sandbox blocks `releases.astral.sh`).
-- **Real Arduino builds and Uno firmware tests** skip locally (`downloads.arduino.cc` is blocked). CI covers them.
 - **Issue forms and Dependabot** were validated only as YAML, not by GitHub. Labels `triage` and `hardware` may need creating.
 - Wokwi import was tested against pin names read from Wokwi's docs source, not against files exported by Wokwi itself. The Raspberry Pi 4 has no Wokwi board, so Pi projects cannot be exported.
 - Performance numbers are single runs; the cache change is a small gain (about 2.7 s to 2.2 s on a repeat visit, slow link).
@@ -64,4 +65,4 @@ Labels `triage` and `hardware`, used by the issue forms, do not exist in the rep
 
 Note: the feature form links to `blob/main/ROADMAP.md`, which only resolves once this branch is merged.
 
-First thing to do when picking up: open a pull request from this branch (none exists), let CI run, and fix whatever the Windows and macOS jobs find.
+First thing to do when picking up: check CI on pull request #1. It is a draft and stays unmerged until the owner decides.
