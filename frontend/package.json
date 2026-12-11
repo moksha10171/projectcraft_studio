@@ -22,7 +22,7 @@
     "avr8js": "0.21.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.89.0",
     "monaco-editor": "^0.55.1",
     "next": "16.4.6",
     "next-themes": "latest",
