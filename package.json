@@ -12,13 +12,15 @@
     "type-check": "pnpm --dir frontend exec tsc --noEmit",
     "env:init": "node scripts/init-env.mjs",
     "test": "pnpm --dir frontend test",
-    "test:backend": "backend/.venv/bin/python -m pytest backend/tests -q",
+    "test:backend": "node scripts/backend.mjs --test",
     "setup:backend": "node scripts/backend.mjs --setup",
     "check:setup": "node scripts/check-setup.mjs",
+    "mcp": "node scripts/backend.mjs --mcp",
     "bootstrap": "pnpm setup:backend && pnpm env:init && node scripts/check-setup.mjs",
     "test:e2e": "node scripts/browser-smoke.mjs",
     "test:a11y": "node scripts/a11y-check.mjs",
-    "test:ui": "node scripts/ui-check.mjs"
+    "test:ui": "node scripts/ui-check.mjs",
+    "check": "pnpm type-check && pnpm lint && pnpm test && pnpm test:backend"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

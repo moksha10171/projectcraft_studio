@@ -4,12 +4,15 @@ import { fileURLToPath } from 'url'
 const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const monorepoRoot = path.join(projectRoot, '..')
 
-const backendUrl = process.env.BACKEND_URL || 'http://localhost:8000'
+// The backend listens on 127.0.0.1; `localhost` can resolve to ::1 first and be refused on some systems.
+const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000'
 // React's development build needs eval; production only needs WebAssembly, for the Python interpreter.
 const scriptEval = process.env.NODE_ENV === 'production' ? "'wasm-unsafe-eval'" : "'unsafe-eval'"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // `next dev` would otherwise write an AGENTS.md into the source tree on every start.
+  agentRules: false,
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   outputFileTracingRoot: monorepoRoot,
   turbopack: {

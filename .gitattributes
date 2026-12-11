@@ -1,0 +1,14 @@
+# Normalise line endings so a Windows checkout builds the same Docker images and scripts as Linux and macOS.
+# backend/Dockerfile uses a heredoc, which fails if its terminator line ends in CR.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.webp binary
+*.avif binary
+*.wasm binary
+*.hex text eol=lf
+
+pnpm-lock.yaml linguist-generated=true -diff
