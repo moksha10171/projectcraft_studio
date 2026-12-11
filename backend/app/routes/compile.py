@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.services import sandbox
+from app.services.libraries import add_fixes
 
 router = APIRouter(prefix="/compile", tags=["compiler"])
 log = logging.getLogger(__name__)
@@ -180,6 +181,8 @@ async def compile_code(body: CompileRequest):
         text = text.replace(temp, '<build>')
         if status and not diagnostics:
             diagnostics.append({"severity": "error", "message": text or 'Compiler exited without diagnostics'})
+        # A missing header is usually a library that is not installed: say which one and how to install it.
+        add_fixes(diagnostics, [(f.name, f.content) for f in body.files])
         result = {"valid": status == 0, "errors": [] if status == 0 else [text],
                   "engine": "arduino-cli", "board": body.board, "output": text, "diagnostics": diagnostics}
         artifact = Path(temp) / 'build' / 'sketch.ino.hex'

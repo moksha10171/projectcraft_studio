@@ -24,6 +24,7 @@ import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
 import { FileSection } from './FileSection'
 import { ExportMenu, type ExportKind } from './ExportMenu'
 import { SettingsDialog } from './SettingsDialog'
+import { DiagnosticFixHint } from './DiagnosticFixHint'
 import { useStudioSettings } from './settings'
 import { fromWokwiDiagram, isWokwiDiagram, toWokwiDiagram, wokwiSupported } from '../project/wokwi'
 import { cleanName, nameError, typingName } from '@/lib/text'
@@ -465,7 +466,7 @@ export default function Workbench() {
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
               {results === 'problems' && stale && !!run?.diagnostics.length && <p className="result-caption">From the last build, before your latest edits. Build again to check them.</p>}
-              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
+              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <div className="diagnostic-item" key={i}><button className="diagnostic" onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>{d.fix && <DiagnosticFixHint fix={d.fix} />}</div>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
               {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
               {results === 'serial' && <SerialMonitor events={events} running={running} waiting={waiting} starting={running && !!notice && timeUs === 0} python={draft.boardId === 'pi4'} onSend={line => worker.current?.postMessage({ type: 'serial', text: `${line}\n` })} />}

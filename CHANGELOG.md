@@ -11,6 +11,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - Import of a Wokwi `diagram.json`, with its `.ino` chosen alongside. Parts and connections Studio cannot model are listed.
 - MCP server (`pnpm mcp`) so AI coding agents can list, read, edit, build and wiring-check projects.
 - Issue forms for bugs, features and board or part requests; Dependabot; a changelog and a roadmap.
+- A build that fails on a missing header now says which library provides it and shows the exact `arduino-cli lib install` command, with a Copy Command button in Problems. Unknown headers get a Library Manager search command; a project header that was never added and a broken core are told apart from a missing library. MCP clients receive the same fix with each diagnostic.
 
 ### Changed
 - New Project preselects the Raspberry Pi when no Arduino compiler is installed, and offers a one-click switch.

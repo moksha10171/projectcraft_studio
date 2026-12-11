@@ -267,6 +267,11 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .empty-result{padding:var(--s5);font-size:var(--t-sm);line-height:1.7;color:var(--wb-muted)}
 .workbench button.diagnostic{width:100%;justify-content:flex-start;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s4);border-radius:0;border-bottom:1px solid var(--wb-border);text-align:left;font-size:var(--t-sm)}
 .diagnostic code{margin-left:auto;white-space:nowrap;font-family:var(--mono);color:var(--wb-muted)}
+.diagnostic-item{border-bottom:1px solid var(--wb-border)}
+.workbench .diagnostic-item>button.diagnostic{border-bottom:0}
+.diagnostic-fix{display:grid;gap:var(--s2);margin:0 var(--s4) var(--s3);padding:var(--s3);border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-raised);font-size:var(--t-sm);line-height:1.6}
+.fix-command{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.fix-command code{flex:1 1 220px;min-width:0;overflow-x:auto;padding:var(--s1) var(--s2);border:1px solid var(--wb-border);border-radius:var(--r);background:var(--wb-bg);font:var(--t-sm) var(--mono);white-space:nowrap;user-select:all;scrollbar-width:thin}
 .severity{flex-shrink:0;padding:0 var(--s2);border-radius:var(--r-pill);background:var(--wb-raised);font-size:var(--t-xs);font-weight:600;text-transform:capitalize}
 .severity.error{color:var(--wb-error)}
 .severity.warning{color:var(--wb-warn)}

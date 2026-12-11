@@ -103,7 +103,8 @@ class Tools:
                                        ["project_id", "name", "content"])}, self.write_file),
             "build_project": ({
                 "description": "Compile the saved project with the real Arduino CLI (Python syntax check for pi4) and return the "
-                               "result, compiler diagnostics with file and line, and output.",
+                               "result, compiler diagnostics with file and line (and a fix, such as the command that installs a missing library, "
+                               "where one is known), and output.",
                 "inputSchema": _object({"project_id": PROJECT_ID}, ["project_id"])}, self.build_project),
             "check_wiring": ({
                 "description": "Compare the pins the code uses with the circuit: unconnected pins, LEDs without resistors, floating "

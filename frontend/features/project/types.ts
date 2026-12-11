@@ -6,7 +6,9 @@ export interface Dependency { name: string; version: string; source: string }
 export interface ProjectContent { name: string; boardId: 'uno' | 'nano' | 'mega' | 'pi4'; coreVersion: string | null; files: SourceFile[]; circuit: Circuit; dependencies: Dependency[]; notes: string }
 export interface Project extends ProjectContent { id: string; revision: number; schemaVersion: 1; updatedAt: string; sourceHash: string; restoredFrom?: number | null; redoTo?: number | null }
 export interface Board { id: ProjectContent['boardId']; name: string; mode: 'arduino' | 'raspberry-pi'; fqbn: string | null; clockHz: number | null; emulator: string | null; pins: string[] }
-export interface Diagnostic { severity: 'error' | 'warning' | 'info'; message: string; file?: string; line?: number; column?: number }
+/** A step that fixes the problem, such as installing the library that provides a missing header. */
+export interface DiagnosticFix { summary: string; command?: string; library?: string }
+export interface Diagnostic { severity: 'error' | 'warning' | 'info'; message: string; file?: string; line?: number; column?: number; fix?: DiagnosticFix }
 /** A digital level (`value`), an analog input stimulus in volts (`volts`, A0–A5), UART text the program sent (`serial`) or text typed to it (`rx`). */
 export interface TraceEvent { timeUs: number; pin?: string; value?: number; volts?: number; serial?: string; rx?: string }
 export interface Run { id: string; projectId: string; sourceRevision: number; sourceHash: string; boardId: string; origin: string; engine: string; status: string; startedAt?: string; valid: boolean; output: string; diagnostics: Diagnostic[]; durationMs: number; dropped?: number; artifact?: { format: string; content: string; sha256: string }; trace?: TraceEvent[] }
