@@ -26,6 +26,14 @@ export function decodeHex(hex: string): Uint16Array {
 }
 
 const RX_LIMIT = 1024 // Typed bytes waiting for the sketch to read them.
+const PENDING_LIMIT = 4000 // Events kept between two drain() calls; the rest are counted as dropped.
+const range = (prefix: string, from: number, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${from + i}`)
+/** Arduino pin names of each port's bits, and the address of its direction register. */
+const PORT_PINS = {
+  B: { pins: range('D', 8, 6), ddrAddress: portBConfig.DDR },
+  C: { pins: range('A', 0, 6), ddrAddress: portCConfig.DDR },
+  D: { pins: range('D', 0, 8), ddrAddress: portDConfig.DDR },
+}
 
 export class UnoEngine implements Engine {
   readonly cpu: CPU
@@ -62,15 +70,28 @@ export class UnoEngine implements Engine {
     twi.eventHandler = this.i2c
     this.usart.onByteTransmit = byte => this.push({ timeUs: this.timeUs, serial: String.fromCharCode(byte) })
     for (const [name, port] of Object.entries(this.ports)) {
-      port.addListener(() => {
-        for (let bit = 0; bit < (name === 'B' || name === 'C' ? 6 : 8); bit++) {
-          const pin = name === 'C' ? `A${bit}` : `D${name === 'B' ? bit + 8 : bit}`
+      const { pins, ddrAddress } = PORT_PINS[name as keyof typeof PORT_PINS], keys = pins.map((_, bit) => `${name}${bit}`)
+      // AVR8js calls this on every write that changes the port's output or direction. Only bits that changed can
+      // change a pin's state, so the rest are skipped: a sketch that toggles a pin millions of times a second
+      // spends most of its time here.
+      let lastValue = 0, lastDdr = 0
+      port.addListener(portValue => {
+        const ddr = this.cpu.data[ddrAddress]
+        let changed = ((portValue ^ lastValue) | (ddr ^ lastDdr)) & ((1 << pins.length) - 1)
+        lastValue = portValue; lastDdr = ddr
+        for (let bit = 0; changed; bit++, changed >>= 1) {
+          if (!(changed & 1)) continue
+          const pin = pins[bit]
           const state = port.pinState(bit)
           // AVR8js leaves an undriven input low. On the chip, INPUT_PULLUP makes an unconnected pin read HIGH.
-          if (state === PinState.InputPullUp && !this.driven.has(`${name}${bit}`)) port.setPin(bit, true)
+          if (state === PinState.InputPullUp && !this.driven.has(keys[bit])) port.setPin(bit, true)
           if (state !== PinState.High && state !== PinState.Low) continue
           const value = state === PinState.High ? 1 : 0
-          if (this.states[pin] !== value) { this.track(pin, value); this.states[pin] = value; this.push({ timeUs: this.timeUs, pin, value }) }
+          if (this.states[pin] === value) continue
+          this.track(pin, value); this.states[pin] = value
+          // Counted without building an event once the buffer is full, as push() would.
+          if (this.pending.length < PENDING_LIMIT) this.pending.push({ timeUs: this.timeUs, pin, value })
+          else this.dropped++
         }
       })
     }
@@ -96,7 +117,7 @@ export class UnoEngine implements Engine {
     return result
   }
   private push(event: TraceEvent) {
-    if (this.pending.length < 4000) this.pending.push(event)
+    if (this.pending.length < PENDING_LIMIT) this.pending.push(event)
     else this.dropped++
   }
   input(pin: number, high: boolean) {

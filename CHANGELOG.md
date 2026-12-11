@@ -17,6 +17,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 
 - I2C displays in the circuit: a 16x2 LCD (PCF8574 backpack, the `LiquidCrystal_I2C` wiring) and an SSD1306 OLED (128x64 or 128x32). On the Uno they show what the sketch sends over `Wire` while it runs; the module's address goes in the part's value (0x27 and 0x3C by default). The wiring check flags a display that is not on the I2C pins or not powered, two displays at one address, and a sketch that talks to a different address from the module. The command-line runner and MCP `run_project` report what each display showed at the end of the run, `--expect-lcd` (MCP `expect_lcd`) checks LCD text, and the assistant's simulation tool reports display contents. Wokwi import and export carry both modules (the LCD only in its I2C version).
 - GitHub Action (`action.yml` at the repository root): runs a list of projects with the command-line runner on a Linux runner, installs Arduino CLI, the AVR core and any libraries you name, and shows each project's checks, pin timing, display contents and serial output in the job summary. The step fails when a check fails. `.github/workflows/projects.yml` runs it on the bundled examples.
+- The command-line runner reports how fast each simulation ran, how much memory it used and, on the Raspberry Pi, how long Python took to start, in the text, JSON and Markdown reports (with Speed and Memory columns in a batch summary). `--min-speed` and `--max-memory` fail a run that is too slow or too large; CI runs every example with both.
 - LCD and OLED examples (`examples/arduino-lcd-hello`, `examples/arduino-oled-hello`), built in CI against the real `LiquidCrystal_I2C` and Adafruit SSD1306 libraries and checked in the simulator.
 - The command-line runner reads a Wokwi `diagram.json` in a project folder, so a Wokwi project folder runs with its circuit. `--expect-display <id>` (MCP `expect_display`) fails unless that LCD or OLED shows something at the end of the run.
 - `pnpm projectcraft batch <list>` runs every project in a list (one per line, written as the arguments of `run`) and gives one exit status; `--summary <file>` on `run` and `batch` appends the report as Markdown.
@@ -27,7 +28,12 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - `pnpm test:backend` accepts test paths. `pnpm check` runs type-check, lint and both test suites.
 
 ### Performance
+- Uno simulation: a sketch that switches pins very often (a pin toggled in a tight loop) runs about three times faster, in Studio and in the runner. It fell to about a third of real time before.
 - The code editor's content-hashed files are cached for a year, so repeat visits no longer revalidate each of them. On a throttled 1.6 Mbit / 300 ms link a repeat visit measured about 2.2 s against 2.7 s before.
+
+### Security
+- Development tools no longer pull in `cross-spawn` versions with Windows command-injection advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) or `minimatch` versions with denial-of-service and escaping advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4): `pnpm.overrides` lifts them to `cross-spawn` 7.1.2 and `minimatch` 11.0.12. Both came in through ESLint only, not through Studio or the runner. `pnpm audit` reports no known vulnerabilities.
+- A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
 - Uno simulation: a pin set to `INPUT_PULLUP` with nothing connected now reads HIGH, as on the chip. Before, it read LOW, so a button sketch with no button wired saw it as pressed.

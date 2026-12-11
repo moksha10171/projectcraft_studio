@@ -17,7 +17,7 @@ import { PythonEngine, type PyodideLike } from '../features/execution/python-eng
 import { runBatch } from '../features/execution/batch'
 
 export interface PythonRequest { files: { name: string; content: string }[]; seconds: number; inputs: Record<number, boolean> }
-export type PythonResult = { events: TraceEvent[]; durationUs: number; dropped: number; notice?: string; error?: string } | { failure: string }
+export type PythonResult = { events: TraceEvent[]; durationUs: number; dropped: number; notice?: string; error?: string; wallMs?: number; startMs?: number; memoryMb?: number } | { failure: string }
 
 interface Pyodide extends PyodideLike { unregisterJsModule(name: string): void }
 
@@ -50,15 +50,22 @@ function confine(pyodide: Pyodide) {
     try { process_[name] = undefined } catch { /* Not writable in this Node version: the permission model still refuses it. */ }
 }
 
+const megabytes = (bytes: number) => Math.round(bytes / 1048576)
+
 async function main() {
   const indexURL = process.env.PROJECTCRAFT_PYODIDE
   if (!indexURL) throw new Error('PROJECTCRAFT_PYODIDE is not set')
   const request = JSON.parse(await read()) as PythonRequest
+  const started = performance.now()
   const pyodide = await start(indexURL)
   confine(pyodide)
+  const ready = performance.now()
+  // The engine runs the whole script when it is created and replays the result as time advances, so the
+  // simulation's time is creation and replay together.
   const engine = await PythonEngine.create(request.files, async () => pyodide, request.inputs, request.seconds)
   const batch = runBatch(engine, request.seconds)
-  const result: PythonResult = { ...batch, error: engine.error }
+  // The child's own memory, with Pyodide loaded, is what a run costs on the Pi side.
+  const result: PythonResult = { ...batch, error: engine.error, wallMs: performance.now() - ready, startMs: ready - started, memoryMb: megabytes(process.memoryUsage().rss) }
   process.stdout.write(JSON.stringify(result))
 }
 

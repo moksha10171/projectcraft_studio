@@ -10,7 +10,7 @@ import path from 'node:path'
 import { formatFrequency, toVcd } from '../features/execution/signal-analysis'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { parseList } from './batch'
-import { formatBatchMarkdown, formatMarkdown, type BatchEntry } from './markdown'
+import { formatBatchMarkdown, formatMarkdown, formatPerformance, type BatchEntry } from './markdown'
 import { runPythonConfined } from './sandbox'
 import { backendChecks, loadProject, runProject, UsageError, type Report, type RunOptions } from './runner'
 
@@ -30,6 +30,8 @@ Options:
   --challenge <id>       Fail unless the run completes this challenge (repeatable): ${CHALLENGES.map(c => c.id).join(', ')}
   --press <part>         Hold this push-button down for the whole run (repeatable)
   --pot <part>=<0..1>    Set a potentiometer's position (repeatable; default 0.5)
+  --min-speed <x>        Fail unless the simulation runs at least x times real time (1 is real time)
+  --max-memory <MB>      Fail if the simulating process uses more than this much memory
   --vcd <file>           Write the recorded pin activity as a VCD file for GTKWave or PulseView
   --summary <file>       Append the report to this file as Markdown (in GitHub Actions: "$GITHUB_STEP_SUMMARY")
   --json                 Print the report as JSON
@@ -70,7 +72,9 @@ export function parseArguments(argv: string[]): Arguments | 'help' {
       const [id, position] = value().split('=')
       if (!id || position === undefined || position.trim() === '') throw new UsageError('--pot takes <part>=<position>, for example --pot pot1=0.25')
       parsed.pots[id] = Number(position)
-    } else if (option === '--vcd') parsed.vcd = value()
+    } else if (option === '--min-speed') parsed.minSpeed = Number(value())
+    else if (option === '--max-memory') parsed.maxMemoryMb = Number(value())
+    else if (option === '--vcd') parsed.vcd = value()
     else if (option === '--summary') parsed.summary = value()
     else if (option === '--json') parsed.json = true
     else if (option.startsWith('-')) throw new UsageError(`Unknown option ${option}`)
@@ -136,6 +140,7 @@ export function formatReport(report: Report): string {
     lines.push('', `${display.label} (${display.id}): ${display.summary}`)
     if (display.lines.length) lines.push(...display.lines.map(line => `  |${line}`))
   }
+  if (report.performance) lines.push('', `Performance: ${formatPerformance(report.performance)}`)
   if (report.serial) {
     const shown = report.serial.length > 2000 ? `${report.serial.slice(0, 2000)}\n… (${report.serial.length - 2000} more characters)` : report.serial
     lines.push('', 'Serial output:', ...shown.replace(/\r/g, '').replace(/\n$/, '').split('\n').map(line => `  ${line}`))
@@ -169,7 +174,7 @@ async function batch(args: BatchArguments, base: string): Promise<number> {
     else {
       try {
         const report = await runOne(run.args, base)
-        entry = { target: run.target, status: report.status, name: report.project.name }
+        entry = { target: run.target, status: report.status, name: report.project.name, performance: report.performance }
         reports.push(formatMarkdown(report, run.target))
         if (args.json) json.push({ target: run.target, report: forJson(report) })
         else console.log(formatReport(report))

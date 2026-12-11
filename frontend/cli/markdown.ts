@@ -4,7 +4,7 @@
  * escaped so it cannot add HTML or break out of a table or code block.
  */
 import { formatFrequency } from '../features/execution/signal-analysis'
-import type { Report, Status } from './runner'
+import type { RunPerformance, Report, Status } from './runner'
 
 const STATUS: Record<Status, string> = { passed: 'Passed', failed: 'Failed', skipped: 'Skipped', unavailable: 'Not run' }
 const RESULT: Record<Report['status'], string> = { passed: 'passed', failed: 'failed', unavailable: 'could not run every check' }
@@ -47,6 +47,7 @@ export function formatMarkdown(report: Report, target: string): string {
     out.push('', `**${inline(display.label, 60)} (${inline(display.id, 40)})**: ${inline(display.summary)}`)
     if (display.lines.length) out.push('', fenced(display.lines.join('\n')))
   }
+  if (report.performance) out.push('', `**Performance**: ${formatPerformance(report.performance)}`)
   if (report.serial) {
     const shown = report.serial.length > 4000 ? `${report.serial.slice(0, 4000)}\n… (${report.serial.length - 4000} more characters)` : report.serial
     out.push('', '<details><summary>Serial output</summary>', '', fenced(shown), '', '</details>')
@@ -54,17 +55,25 @@ export function formatMarkdown(report: Report, target: string): string {
   return `${out.join('\n')}\n`
 }
 
-export interface BatchEntry { target: string; status: Report['status'] | 'error'; name?: string; message?: string }
+export interface BatchEntry { target: string; status: Report['status'] | 'error'; name?: string; message?: string; performance?: RunPerformance | null }
+
+/** For example "simulated in 150 ms (13.3x real time), 120 MB". */
+export function formatPerformance(performance: RunPerformance): string {
+  const took = performance.wallMs < 1000 ? `${performance.wallMs} ms` : `${(performance.wallMs / 1000).toFixed(2)} s`
+  const start = performance.startMs === undefined ? '' : ` after ${(performance.startMs / 1000).toFixed(2)} s to start Python`
+  return `simulated in ${took} (${performance.speed}x real time)${start}, ${performance.memoryMb} MB`
+}
 
 /** The table at the top of a batch summary: one row per project and a count of each result. */
 export function formatBatchMarkdown(entries: BatchEntry[]): string {
   const count = (status: BatchEntry['status']) => entries.filter(entry => entry.status === status).length
   const notRun = count('unavailable') + count('error')
   const out = ['## ProjectCraft', '', `${entries.length} project${entries.length === 1 ? '' : 's'}: ${count('passed')} passed, ${count('failed')} failed, ${notRun} could not run.`, '']
-  out.push('| Project | Result |', '| --- | --- |')
+  out.push('| Project | Result | Speed | Memory |', '| --- | --- | --- | --- |')
   for (const entry of entries) {
     const result = entry.status === 'error' ? `Could not run: ${inline(entry.message ?? '')}` : RESULT[entry.status].replace(/^./, c => c.toUpperCase())
-    out.push(`| ${code(entry.target)}${entry.name ? ` ${inline(entry.name, 80)}` : ''} | ${result} |`)
+    const speed = entry.performance ? `${entry.performance.speed}x` : '-', memory = entry.performance ? `${entry.performance.memoryMb} MB` : '-'
+    out.push(`| ${code(entry.target)}${entry.name ? ` ${inline(entry.name, 80)}` : ''} | ${result} | ${speed} | ${memory} |`)
   }
   return `${out.join('\n')}\n`
 }

@@ -17,13 +17,15 @@ jobs:
       # The ProjectCraft action from this repository (action.yml), run on the bundled examples.
       - uses: ./
         with:
+          # Each run must keep up with real time (Studio animates runs live) and stay under 512 MB; the job summary
+          # lists every project's speed and memory, so a slowdown shows before it reaches the budget.
           projects: |
-            examples/arduino-led-blink --seconds 3
-            examples/arduino-button-input --seconds 1 --expect-serial Released
-            examples/arduino-potentiometer-dimmer --seconds 1 --expect-serial duty=
-            examples/raspberry-pi-led-blink --seconds 3
-            examples/arduino-lcd-hello --seconds 2 --expect-serial "LCD ready" --expect-lcd "Hello, world!"
-            examples/arduino-oled-hello --seconds 2 --expect-serial "OLED ready" --expect-display oled1
+            examples/arduino-led-blink --seconds 3 --min-speed 1 --max-memory 512
+            examples/arduino-button-input --seconds 1 --expect-serial Released --min-speed 1 --max-memory 512
+            examples/arduino-potentiometer-dimmer --seconds 1 --expect-serial duty= --min-speed 1 --max-memory 512
+            examples/raspberry-pi-led-blink --seconds 3 --min-speed 1 --max-memory 512
+            examples/arduino-lcd-hello --seconds 2 --expect-serial "LCD ready" --expect-lcd "Hello, world!" --min-speed 1 --max-memory 512
+            examples/arduino-oled-hello --seconds 2 --expect-serial "OLED ready" --expect-display oled1 --min-speed 1 --max-memory 512
           # The display examples are built against the real libraries, so the LCD and OLED models are checked against them.
           libraries: |
             LiquidCrystal I2C@1.1.2
