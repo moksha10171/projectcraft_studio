@@ -4,6 +4,12 @@ import { chromium } from 'playwright'
 
 // Use a disposable instance. These checks create projects and run local tools.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
+
+/** Export is a menu of formats; the bundle is the ProjectCraft one. */
+async function exportBundle(page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('menuitem', { name: /ProjectCraft Bundle/ }).click()
+}
 // PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
 const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 try {
@@ -75,7 +81,7 @@ try {
     assert.match(await page.locator('.build-output').innerText(), /Arduino CLI/)
   }
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await exportBundle(page)
   assert.match((await download).suggestedFilename(), /projectcraft\.json$/)
   const exported = await (await page.request.get(`${origin}/api/workbench/projects/${project.id}/export`)).json()
   const reopenedResponse = await page.request.post(origin + '/api/workbench/import', { data: exported })
@@ -91,7 +97,7 @@ try {
   await page.keyboard.insertText('\n// edit after build\n')
   await page.getByText('Edited since the last build', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isEnabled(), true, 'Run stays available and rebuilds')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await exportBundle(page)
 
   if (cli.arduinoCli) {
     // Rebuild an edited timing value, then compare the two actual captures.
@@ -104,7 +110,7 @@ try {
     // Export immediately after Stop must include the recording still being saved.
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     const savedDownload = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await exportBundle(page)
     await savedDownload
     const capturedBundle = await (await page.request.get(`${origin}/api/workbench/projects/${project.id}/export`)).json()
     assert.equal(capturedBundle.runs.filter(run => run.trace?.length).length, 2)
