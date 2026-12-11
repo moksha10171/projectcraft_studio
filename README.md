@@ -261,6 +261,23 @@ Chrome (also used by CI). On Windows, run backend tests with
 `pnpm test:backend` (it finds the right Python on every system; pass test paths to run only those).
 `pnpm check` runs type-check, lint and both test suites in one go.
 
+## Run a project from the command line
+
+`pnpm projectcraft run` builds, wiring-checks and simulates a project without a browser, and
+exits with 0 when every check passed, 1 when one failed and 2 when the project could not be run.
+It takes a bundle exported from Studio or a folder of `.ino` or `.py` files.
+
+```sh
+pnpm projectcraft run examples/arduino-led-blink --seconds 3 --vcd blink.vcd
+pnpm projectcraft run my-pi-project --expect-serial "ready" --challenge pi-faster
+pnpm projectcraft run dimmer.json --press btn1 --pot pot1=0.8 --json
+```
+
+`--expect-serial` fails the run unless the program prints that text, and `--challenge` checks one
+of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`). Uno projects need
+`arduino-cli` and its AVR core, as in Studio; Nano and Mega projects are built but not simulated.
+`pnpm projectcraft --help` lists every option.
+
 ## Use it from an AI coding agent (MCP)
 
 `pnpm mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio

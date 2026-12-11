@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on branch `claude/pensive-noether-k3o31w` (5 commits ahead of `main`, no pull request opened) as of 2026-12-11.
+State of the work on branch `claude/pensive-noether-k3o31w` (8 commits ahead of `main`, no pull request opened) as of 2026-12-11.
 Delete or update this file when the work is picked up.
 
 ## Done
@@ -12,10 +12,20 @@ Delete or update this file when the work is picked up.
 | `62f9012` | **MCP server** `backend/app/mcp_server.py` (`pnpm mcp`): list_boards, list_projects, get_project, create_project, write_file, build_project, check_wiring, list_runs. Python syntax errors now carry file, line and column. `pnpm test:backend` accepts test paths. |
 | `3df523a` | **Project files.** Issue forms (bug, feature, board or part request, config with blank issues off), PR template, Dependabot, `CHANGELOG.md`, `ROADMAP.md`, a `portable` CI job (Linux with Python 3.14, macOS and Windows with 3.12), README Troubleshooting, MCP and Wokwi sections. **Correction:** `ROADMAP.md` was written under `docs/`, which `.gitignore` excludes (`/docs/*.md`, "internal notes remain local"), so it was missing from `3df523a` and `0baab06` even though their messages mention it. It now lives at the repo root, where the README, CONTRIBUTING and the feature form link to it. |
 | `0baab06` | **Performance.** Content-hashed Monaco files get a one-year immutable cache. Measured load times recorded in the roadmap. |
+| `aca1957` | Moved `ROADMAP.md` to the repo root (see the correction above). |
+| `c2e750d` | **Library hints.** `backend/app/services/libraries.py` maps about 20 common headers to their Library Manager names. A build that fails on a missing header gets a `fix` on its diagnostic: the install command for a known library, a `lib search` command for an unknown one, `core install` for a broken core, or "add the file" for a project header that was never added. Problems shows it with a Copy Command button (`DiagnosticFixHint.tsx`); MCP clients get it too. |
+| next commit | **Command-line runner.** `pnpm projectcraft run <bundle or folder>` (`frontend/cli/`, `scripts/projectcraft.mjs`, `backend/app/cli_checks.py`, `scripts/backend.mjs --checks`). Builds and wiring-checks through the backend code without a server or database, runs the Uno firmware in avr8js in-process and Python in a confined child Node process (`frontend/cli/sandbox.ts`), then checks `--expect-serial` and `--challenge`. Exit 0, 1 or 2; `--json`, `--vcd`, `--press`, `--pot`. |
 
 Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/features/workspace/{settings.ts,SettingsDialog.tsx,ExportMenu.tsx}`, `backend/app/mcp_server.py`.
 
 ## What was checked
+
+Second session (2026-12-11):
+- `pnpm check` after each commit: 80 frontend tests (70 pass, 10 skipped), 148 backend tests (13 skipped). `pnpm build` passes.
+- New tests: `backend/tests/test_libraries.py` (7), `backend/tests/test_cli_checks.py` (4), `frontend/tests/cli.test.ts` (8). The runner tests drive the Uno emulator with a hand-assembled firmware, run real Python through the confined process, and try seven ways out of the Python sandbox (Function constructor, `pyodide_js`, `run_js`, HTTP, sockets, a host file, environment variables); all are blocked.
+- The runner by hand: passing and failing Pi scripts, a challenge, a VCD file, JSON output, a sketch with no compiler installed (exit 2), Mega (simulation skipped), and bad options (exit 2 with a message).
+
+First session:
 
 - `pnpm check` (type-check, lint, 62 frontend tests with 10 skipped, 137 backend tests with 13 skipped): passing. New tests: `frontend/tests/wokwi.test.ts` (6) and `backend/tests/test_mcp_server.py` (6).
 - Fresh setup and recovery from a broken `.venv` on Linux with Python 3.13; `python 3.11` confirmed unable to parse the backend.
@@ -26,6 +36,10 @@ Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/featur
 - YAML of CI, Dependabot and issue forms parses.
 
 ## Not verified
+
+- **The library hint in the browser.** The Problems panel change passed type-check, lint and the build but was not looked at: Chromium could not be downloaded here, so `pnpm test:a11y` and `pnpm test:ui` were not run on it.
+- **The runner's Uno path with real firmware.** Only a hand-made hex was run; `arduino-cli` and the AVR core could not be downloaded here. The Arduino examples need CI or a machine with the toolchain.
+- **The runner on Windows and macOS.** `scripts/projectcraft.mjs` and the permission flags (`--permission`, or `--experimental-permission` before Node 22.13) were run only on Linux with Node 22.
 
 - **CI has not run** on any of these commits. The `portable` job (Windows, macOS, Python 3.14) is the first real test of those platforms; Windows handling comes from reading the code. `pnpm test` on Windows relies on Node expanding the `tests/*.test.ts` glob.
 - **Python 3.14** could not be downloaded here (the sandbox blocks `releases.astral.sh`).
@@ -39,11 +53,14 @@ Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/featur
 
 In order (details in `ROADMAP.md`):
 
-1. **First-load time:** load only the Monaco languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, cache the Python runtime. Re-measure with the same throttled profiles (9 Mbit / 80 ms and 1.6 Mbit / 300 ms).
-2. **First-run guide in Studio:** show what is ready or missing (compiler, core, libraries) with the exact fix, and offer the install command when a build fails on a known library.
-3. **I2C devices:** character LCD and SSD1306 OLED models in the circuit view and wiring check.
-4. **Command-line runner** (`projectcraft run`) that builds, simulates and checks a bundle with exit codes for CI.
-5. More MCP tools (run a simulation, import and export bundles) once a runner exists.
+1. ~~Command-line runner~~ and ~~library install hints~~: done (see above).
+2. **First-load time:** load only the Monaco languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, cache the Python runtime. Re-measure with the same throttled profiles (9 Mbit / 80 ms and 1.6 Mbit / 300 ms).
+3. **First-run guide in Studio:** show what is ready or missing (compiler, core, libraries) with the exact fix. The library half exists now in Problems.
+4. **I2C devices:** character LCD and SSD1306 OLED models in the circuit view and wiring check.
+5. **More MCP tools:** run a simulation and return measurements (the runner's `runProject` in `frontend/cli/runner.ts` does the work; the MCP server is Python, so it would call `pnpm projectcraft run --json`), import and export bundles.
+6. **GitHub Action** that runs `pnpm projectcraft run` on a bundle in a pull request.
+
+Labels `triage` and `hardware`, used by the issue forms, do not exist in the repository (checked through the API); create them or drop them from the forms.
 
 Note: the feature form links to `blob/main/ROADMAP.md`, which only resolves once this branch is merged.
 

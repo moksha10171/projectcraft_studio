@@ -12,6 +12,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - MCP server (`pnpm mcp`) so AI coding agents can list, read, edit, build and wiring-check projects.
 - Issue forms for bugs, features and board or part requests; Dependabot; a changelog and a roadmap.
 - A build that fails on a missing header now says which library provides it and shows the exact `arduino-cli lib install` command, with a Copy Command button in Problems. Unknown headers get a Library Manager search command; a project header that was never added and a broken core are told apart from a missing library. MCP clients receive the same fix with each diagnostic.
+- Command-line runner: `pnpm projectcraft run <bundle | folder>` builds a project with the real toolchain, checks its wiring, runs it in the Uno emulator or the Raspberry Pi Python simulation, and checks expected serial output (`--expect-serial`) and challenges (`--challenge`). It can hold buttons, set potentiometers, write a VCD file and print JSON. Exit status 0 means every check passed, 1 that one failed, 2 that the project could not be run, so it fits in CI.
 
 ### Changed
 - New Project preselects the Raspberry Pi when no Arduino compiler is installed, and offers a one-click switch.
@@ -26,4 +27,5 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - Backend tests and scripts run on Windows. `.gitattributes` keeps LF line endings so the Docker build works from a Windows checkout.
 - The backend address defaults to `127.0.0.1`, where it listens.
 - `pnpm install` no longer warns about ignored build scripts; the unused `format` and `analyze` scripts are gone.
+- VCD files from a Raspberry Pi run no longer say they were recorded by the Uno emulator.
 - Next.js telemetry is off by default and `next dev` no longer writes `AGENTS.md` into the source tree.

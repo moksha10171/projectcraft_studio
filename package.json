@@ -16,6 +16,7 @@
     "setup:backend": "node scripts/backend.mjs --setup",
     "check:setup": "node scripts/check-setup.mjs",
     "mcp": "node scripts/backend.mjs --mcp",
+    "projectcraft": "node scripts/projectcraft.mjs",
     "bootstrap": "pnpm setup:backend && pnpm env:init && node scripts/check-setup.mjs",
     "test:e2e": "node scripts/browser-smoke.mjs",
     "test:a11y": "node scripts/a11y-check.mjs",

@@ -3,6 +3,7 @@
 //   node scripts/backend.mjs --setup    create backend/.venv and install dependencies (pnpm setup:backend)
 //   node scripts/backend.mjs --test     run the backend tests (pnpm test:backend)
 //   node scripts/backend.mjs --mcp      run the MCP server for AI coding agents (pnpm mcp)
+//   node scripts/backend.mjs --checks   build and wiring-check a bundle read on stdin (used by pnpm projectcraft)
 import { spawnSync, spawn } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -14,10 +15,11 @@ const python = path.join(cwd, '.venv', windows ? 'Scripts/python.exe' : 'bin/pyt
 // Kept in step with the README and the CI matrix. 3.11 cannot parse the backend (PEP 701 f-strings).
 const MIN = [3, 12], MAX = [3, 14]
 
-const mode = process.argv.find(argument => ['--setup', '--test', '--mcp'].includes(argument))
-// The MCP server speaks JSON-RPC on stdout, so in that mode everything else goes to stderr.
-const stdio = mode === '--mcp' ? ['ignore', 2, 2] : 'inherit'
-if (mode === '--mcp') console.log = console.error
+const mode = process.argv.find(argument => ['--setup', '--test', '--mcp', '--checks'].includes(argument))
+// The MCP server and the checks write JSON on stdout, so in those modes everything else goes to stderr.
+const machine = mode === '--mcp' || mode === '--checks'
+const stdio = machine ? ['ignore', 2, 2] : 'inherit'
+if (machine) console.log = console.error
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd, stdio, ...options })
@@ -103,7 +105,9 @@ if (mode === '--test') {
 
 const args = mode === '--mcp'
   ? ['-m', 'app.mcp_server', ...process.argv.slice(process.argv.indexOf('--mcp') + 1)]
-  : ['-m', 'uvicorn', 'app.main:app', '--reload', '--host', '127.0.0.1', '--port', '8000']
+  : mode === '--checks'
+    ? ['-m', 'app.cli_checks']
+    : ['-m', 'uvicorn', 'app.main:app', '--reload', '--host', '127.0.0.1', '--port', '8000']
 const child = spawn(python, args, { cwd, stdio: 'inherit' })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
 child.on('exit', code => process.exit(code ?? 0))

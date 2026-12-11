@@ -1,0 +1,160 @@
+/**
+ * The command-line runner: build, wiring-check, simulate and check a project without a browser, for CI and scripts.
+ * Results come from the same code Studio uses: the backend's build and wiring check, the AVR8js Uno emulator,
+ * the Pyodide Raspberry Pi simulation (confined, see sandbox.ts) and the Challenges checks.
+ */
+import { spawn } from 'node:child_process'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
+import { UnoEngine } from '../features/execution/avr-engine'
+import { runBatch } from '../features/execution/batch'
+import { analogInputs, buttonInputs } from '../features/circuit/graph'
+import { CHALLENGES } from '../features/lessons/challenges'
+import type { PythonRequest, PythonResult } from './python-child'
+
+export type Status = 'passed' | 'failed' | 'skipped' | 'unavailable'
+export interface Check { name: string; status: Status; summary: string; details: string[] }
+export interface Report {
+  project: { name: string; boardId: ProjectContent['boardId'] }
+  status: 'passed' | 'failed' | 'unavailable'
+  checks: Check[]
+  serial: string
+  simulatedUs: number
+  events: TraceEvent[]
+}
+export interface RunOptions {
+  seconds: number
+  /** Challenge ids (see features/lessons/challenges.ts) the run must complete. */
+  challenges: string[]
+  /** Text the program must print on Serial (or stdout on the Pi). */
+  expectSerial: string[]
+  /** Push-buttons, by part id, held down for the whole run. */
+  press: string[]
+  /** Potentiometer positions, by part id, from 0 to 1. */
+  pots: Record<string, number>
+}
+export interface BuildResult { status: string; valid: boolean; output: string; diagnostics: Diagnostic[]; engine?: string; artifact?: { content: string } }
+export interface BackendResult { project: ProjectContent; build: BuildResult; wiring: WiringReport & { supported?: boolean } }
+export interface Dependencies {
+  backendChecks(bundle: unknown): Promise<BackendResult>
+  runPython(request: PythonRequest): Promise<PythonResult>
+}
+
+export class UsageError extends Error {}
+
+export const SIMULATED_BOARDS = new Set<ProjectContent['boardId']>(['uno', 'pi4'])
+export const MAX_SECONDS: Record<string, number> = { uno: 60, pi4: 30 }
+const SOURCE_FILES = /\.(ino|h|hpp|c|cpp|S|py|md)$/
+
+/** Reads a bundle exported by Studio, or makes one from a folder of source files (`examples/arduino-led-blink`). */
+export async function loadProject(target: string, board?: string): Promise<unknown> {
+  const info = await stat(target).catch(() => { throw new UsageError(`${target} does not exist`) })
+  if (info.isFile()) {
+    if (board) throw new UsageError('--board applies to a folder; a bundle names its own board')
+    try { return JSON.parse(await readFile(target, 'utf8')) } catch { throw new UsageError(`${target} is not a JSON bundle exported by ProjectCraft Studio`) }
+  }
+  const names = (await readdir(target, { withFileTypes: true })).filter(e => e.isFile() && SOURCE_FILES.test(e.name)).map(e => e.name).sort()
+  if (!names.length) throw new UsageError(`${target} has no .ino or .py files`)
+  if (names.length > 50) throw new UsageError(`${target} has more than 50 source files`)
+  const files = await Promise.all(names.map(async name => ({ name, content: await readFile(path.join(target, name), 'utf8') })))
+  const boardId = board ?? (names.some(n => n.endsWith('.ino')) ? 'uno' : names.some(n => n.endsWith('.py')) ? 'pi4' : 'uno')
+  return { format: 'projectcraft-experiment', schemaVersion: 1, project: { name: path.basename(path.resolve(target)), boardId, files } }
+}
+
+function diagnosticLines(diagnostics: Diagnostic[]): string[] {
+  return diagnostics.flatMap(d => [
+    `${d.file ? `${d.file}${d.line ? `:${d.line}` : ''}${d.column ? `:${d.column}` : ''}: ` : ''}${d.severity}: ${d.message.split('\n')[0]}`,
+    ...(d.fix ? [`  ${d.fix.summary}`, ...(d.fix.command ? [`  Run: ${d.fix.command}`] : [])] : []),
+  ])
+}
+
+function buildCheck(build: BuildResult): Check {
+  if (build.status === 'passed') return { name: 'Build', status: 'passed', summary: build.engine === 'python-ast' ? 'Python syntax is valid (imports and GPIO calls are checked when it runs)' : `Compiled with ${build.engine || 'the toolchain'}`, details: diagnosticLines(build.diagnostics.filter(d => d.severity === 'warning')) }
+  if (build.status === 'unavailable') return { name: 'Build', status: 'unavailable', summary: build.output.split('\n')[0] || 'The toolchain is not installed', details: [] }
+  return { name: 'Build', status: 'failed', summary: `${build.diagnostics.filter(d => d.severity === 'error').length || 1} error(s)`, details: diagnosticLines(build.diagnostics) }
+}
+
+function wiringCheck(wiring: BackendResult['wiring']): Check {
+  if (wiring.supported === false) return { name: 'Wiring', status: 'skipped', summary: wiring.summary, details: [] }
+  const errors = wiring.findings.filter(f => f.severity === 'error'), warnings = wiring.findings.filter(f => f.severity === 'warning')
+  const details = [...errors, ...warnings].map(f => `${f.file ? `${f.file}:${f.line}: ` : ''}${f.severity}: ${f.message}`)
+  return { name: 'Wiring', status: errors.length ? 'failed' : 'passed', summary: wiring.summary.split('. ')[0], details }
+}
+
+async function simulate(project: ProjectContent, build: BuildResult, options: RunOptions, deps: Dependencies): Promise<{ check: Check; events: TraceEvent[]; durationUs: number }> {
+  const none = { events: [], durationUs: 0 }
+  if (!SIMULATED_BOARDS.has(project.boardId)) return { ...none, check: { name: 'Simulation', status: 'skipped', summary: `${project.boardId} projects are compiled only; Studio simulates the Uno and the Raspberry Pi`, details: [] } }
+  if (build.status !== 'passed') return { ...none, check: { name: 'Simulation', status: 'skipped', summary: build.status === 'unavailable' ? 'Not run because the project could not be built here' : 'Not run because the build failed', details: [] } }
+  const circuit: Circuit = project.circuit || { parts: [], nets: [] }
+  const inputs = buttonInputs(circuit, new Set(options.press))
+  if (project.boardId === 'uno') {
+    if (!build.artifact?.content) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: 'The build produced no firmware to run', details: [] } }
+    const engine = new UnoEngine(build.artifact.content)
+    for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
+    for (const [channel, volts] of Object.entries(analogInputs(circuit, options.pots))) engine.analog(Number(channel), volts)
+    const result = runBatch(engine, options.seconds)
+    const details = [result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
+    return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
+  }
+  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs })
+  if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
+  const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
+  // The traceback is in the serial output already; the summary carries its last line.
+  if (result.error) return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'failed', summary: `The script stopped with an error: ${result.error.split('\n').filter(Boolean).at(-1)}`, details: [] } }
+  return { events: result.events, durationUs: result.durationUs, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time in the Raspberry Pi Python simulation`, details } }
+}
+
+export function validateOptions(options: RunOptions) {
+  for (const id of options.challenges) if (!CHALLENGES.some(c => c.id === id)) throw new UsageError(`Unknown challenge "${id}". Known: ${CHALLENGES.map(c => c.id).join(', ')}`)
+  if (!Number.isFinite(options.seconds) || options.seconds <= 0) throw new UsageError('--seconds must be a positive number')
+  for (const [id, position] of Object.entries(options.pots)) if (!(position >= 0 && position <= 1)) throw new UsageError(`--pot ${id} must be between 0 and 1`)
+}
+
+export async function runProject(bundle: unknown, options: RunOptions, deps: Dependencies): Promise<Report> {
+  validateOptions(options)
+  const { project, build, wiring } = await deps.backendChecks(bundle)
+  const limit = MAX_SECONDS[project.boardId]
+  if (limit && options.seconds > limit) throw new UsageError(`--seconds can be at most ${limit} for ${project.boardId}`)
+  for (const id of options.press) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'button')) throw new UsageError(`--press ${id}: the circuit has no button with that id`)
+  for (const id of Object.keys(options.pots)) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'potentiometer')) throw new UsageError(`--pot ${id}: the circuit has no potentiometer with that id`)
+
+  const checks = [buildCheck(build), wiringCheck(wiring)]
+  const run = await simulate(project, build, options, deps)
+  checks.push(run.check)
+  const serial = run.events.map(e => e.serial || '').join('')
+  const ran = run.check.status === 'passed' || run.check.status === 'failed'
+  for (const text of options.expectSerial) {
+    const found = serial.includes(text.replace(/\\n/g, '\n'))
+    checks.push({ name: 'Serial', status: !ran ? 'skipped' : found ? 'passed' : 'failed', summary: `${found ? 'Printed' : 'Did not print'} "${text}"`, details: [] })
+  }
+  for (const id of options.challenges) {
+    const challenge = CHALLENGES.find(c => c.id === id)!
+    if (challenge.board !== project.boardId) { checks.push({ name: `Challenge ${id}`, status: 'failed', summary: `This challenge is for ${challenge.board}; the project is ${project.boardId}`, details: [] }); continue }
+    if (!ran) { checks.push({ name: `Challenge ${id}`, status: 'skipped', summary: 'Not checked because the simulation did not run', details: [] }); continue }
+    const outcome = challenge.check(run.events)
+    checks.push({ name: `Challenge ${id}`, status: outcome.done ? 'passed' : 'failed', summary: `${challenge.title}: ${outcome.detail}`, details: [] })
+  }
+  const status = checks.some(c => c.status === 'failed') ? 'failed' : checks.some(c => c.status === 'unavailable') ? 'unavailable' : 'passed'
+  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, events: run.events }
+}
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+/** Runs the backend's build and wiring check (app/cli_checks.py) through scripts/backend.mjs, which manages its Python. */
+export function backendChecks(bundle: unknown): Promise<BackendResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(repositoryRoot, 'scripts', 'backend.mjs'), '--checks'], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true })
+    const out: Buffer[] = []
+    child.stdout.on('data', chunk => out.push(chunk))
+    child.on('error', reject)
+    child.on('close', code => {
+      let parsed: { error?: string } & Partial<BackendResult>
+      try { parsed = JSON.parse(Buffer.concat(out).toString('utf8')) } catch { return reject(new Error(`The backend checks exited with code ${code} and no result`)) }
+      if (parsed.error) return reject(new UsageError(parsed.error))
+      resolve(parsed as BackendResult)
+    })
+    child.stdin.end(JSON.stringify(bundle))
+  })
+}

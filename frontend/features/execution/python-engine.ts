@@ -114,6 +114,10 @@ export class PythonEngine implements Engine {
     }
   }
 
+  get error(): string | undefined {
+    return this.outcome.error && this.timeUs >= this.outcome.endUs ? this.outcome.error : undefined
+  }
+
   drain() { const out = this.pending; this.pending = []; return out }
 
   levels(): Record<string, number> {

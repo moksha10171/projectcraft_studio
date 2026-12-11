@@ -13,7 +13,7 @@ or react to an existing one.
 | **Learner** | Start in a minute, see results, understand mistakes. No account, no paid compiler. | Starter templates, one-step Run, plain-language problems, Challenges. Needs the Arduino compiler for Uno; the Raspberry Pi path works with none. |
 | **Teacher** | Hand the same starting point to a class, collect work, see who is stuck. | Export and import bundles. No classroom features yet. |
 | **Maker** | Try a circuit before wiring it; check pins and timing. | Six parts, a wiring check, signal analysis. No I2C or SPI devices, so many sensors and displays cannot be tried. |
-| **Firmware developer or tester** | Repeatable builds, measurements and a scriptable interface. | Recorded runs, VCD export, comparison of runs, an MCP server. No command-line runner or CI mode yet. |
+| **Firmware developer or tester** | Repeatable builds, measurements and a scriptable interface. | Recorded runs, VCD export, comparison of runs, an MCP server and a command-line runner with exit codes for CI. |
 | **Self-hoster** | Install in one command, keep data, control access. | `pnpm bootstrap`, Docker Compose, local SQLite. No login, so it is single-user behind a VPN or proxy. |
 | **AI agent or tool** | A stable way to read and change a project and get verified results. | Built-in assistant with tools, plus an MCP server for external agents. |
 
@@ -41,13 +41,12 @@ Found by using it, reading the code and comparing with the tools above. Roughly 
 
 1. **Peripheral buses.** No I2C or SPI. Sketches using displays, IMUs or most sensors cannot run in the simulator.
 2. **Boards.** Nano and Mega only compile. ESP32 and Pico are not built or run, although the hardware reference pages cover them.
-3. **Libraries.** Libraries are installed by hand with `arduino-cli lib install`. A missing library is a build error, not a prompt.
+3. **Libraries.** Libraries are installed by hand. A build that fails on a missing header now names the library and gives its install command, but Studio does not install it.
 4. **First build is slow.** A first compile can take minutes while the toolchain warms up; Studio shows elapsed time but cannot say what is happening.
 5. **Hardware loop.** No flashing, and no live serial from a real board.
 6. **Parts.** Six parts and a logical (not physical) circuit. No breadboard, no custom parts, no current model.
 7. **Sharing.** A bundle is a file; there is no link, no gallery and no classroom workspace.
 8. **Access control.** No login. Safe on a private machine or behind a VPN, not on the open internet.
-9. **No command line or CI mode** for running a project's builds and checks outside the browser.
 10. **Load time on slow networks.** Measured on a production build with Chromium throttled (single runs, so treat as indicative):
     Studio is about 1.4 MB over the wire (gzip), of which the code editor is about 0.9 MB. The editor is ready in about 0.9 s locally,
     2.4 s on a 9 Mbit / 80 ms link and 9 to 10 s on a 1.6 Mbit / 300 ms link (shared school wifi). A repeat visit on the slow link takes about 2.2 s.
@@ -67,7 +66,7 @@ Items move when a sprint closes, not when they are started.
 - CI runs install, backend tests and frontend tests on Linux, macOS and Windows.
 - Cut first-load time on slow networks: load only the editor languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, and cache the Python runtime. Re-measure with the same throttled profiles above.
 - First-run guide inside Studio: what is ready, what is missing (compiler, core, libraries), one button for each fix that can be done safely.
-- Library prompts: when a build fails on a missing known library, offer the exact install command.
+- Library prompts (done): when a build fails on a missing known library, Problems names it and offers the exact install command.
 
 ### Sprint 2: More of the circuit
 - I2C: a model for the most common devices (character LCD and an SSD1306 OLED), shown in the circuit view.
@@ -80,7 +79,7 @@ Items move when a sprint closes, not when they are started.
 - Printable and shareable run reports.
 
 ### Sprint 4: Developers and automation
-- A command-line runner (`projectcraft run`) that builds, simulates and checks a bundle without a browser, with exit codes for CI.
+- A command-line runner (done: `pnpm projectcraft run`) that builds, simulates and checks a bundle without a browser, with exit codes for CI.
 - GitHub Action that runs a bundle in the pull request.
 - More MCP tools: run a simulation and return measurements, import and export bundles.
 

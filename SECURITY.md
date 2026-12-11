@@ -31,6 +31,13 @@ What the application defends against even on a private machine:
 - **Hostile Python.** Scripts run in a browser worker. After the interpreter has
   loaded, `fetch`, `XMLHttpRequest`, `WebSocket`, nested workers, `indexedDB`,
   caches and similar are removed, so a script cannot call this application's API.
+  The command-line runner runs Python in a separate Node process started with
+  Node's permission model (it may read only its own script and the Python runtime,
+  and may not start processes, load add-ons or use workers),
+  `--disallow-code-generation-from-strings`, and an empty environment. The
+  JavaScript bridge and network APIs are removed before the script starts.
+  Node 22's permission model does not restrict network access, so do not run
+  untrusted bundles on a machine whose local network you need to protect.
 - **Provider addresses.** Hosted providers always use their official address, so a
   request cannot redirect a server-held key. A custom provider may point at a local
   or LAN model server but not at cloud metadata or link-local addresses. Web
