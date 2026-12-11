@@ -3,7 +3,9 @@ import test from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { parseArguments } from '../cli/projectcraft'
+import { batchRuns, exitStatus, parseArguments, parseBatchArguments } from '../cli/projectcraft'
+import { parseList, splitLine } from '../cli/batch'
+import { fenced, formatBatchMarkdown, formatMarkdown, inline } from '../cli/markdown'
 import { loadProject, runProject, UsageError, type BackendResult, type Dependencies, type RunOptions } from '../cli/runner'
 import { runPythonConfined } from '../cli/sandbox'
 import type { ProjectContent } from '../features/project/types'
@@ -153,4 +155,35 @@ test('the report shows what I2C displays in the circuit showed, and --expect-lcd
   content.circuit = { parts: [], nets: [] }
   const none = await runProject({}, { ...OPTIONS, expectLcd: ['Hello'] }, { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python })
   assert.equal(none.checks.find(c => c.name === 'LCD')?.summary, 'The circuit has no LCD to show "Hello"')
+})
+
+test('batch: a project list is split like a shell would, without running one', () => {
+  assert.deepEqual(splitLine('examples/blink --expect-serial "hello world" --pot \'pot1=0.5\''), ['examples/blink', '--expect-serial', 'hello world', '--pot', 'pot1=0.5'])
+  assert.deepEqual(splitLine('a "say \\"hi\\"" $(rm -rf /) `x` ""'), ['a', 'say "hi"', '$(rm', '-rf', '/)', '`x`', ''])
+  assert.throws(() => splitLine('a "open'), UsageError)
+  assert.deepEqual(parseList('# Projects\n\nexamples/blink --seconds 2\n  examples/pi  \n'), [{ line: 3, args: ['examples/blink', '--seconds', '2'] }, { line: 4, args: ['examples/pi'] }])
+  const runs = batchRuns('examples/blink --seconds 2\nexamples/dimmer --pot pot1\nexamples/x --json\n')
+  assert.ok('args' in runs[0] && runs[0].args.seconds === 2)
+  assert.ok('error' in runs[1] && runs[1].error.startsWith('line 2: --pot takes'))
+  assert.ok('error' in runs[2] && runs[2].target === 'examples/x' && /go on the batch command/.test(runs[2].error))
+  assert.deepEqual(parseBatchArguments(['list.txt', '--summary', 'out.md']), { list: 'list.txt', summary: 'out.md', json: false })
+  assert.throws(() => parseBatchArguments(['list.txt', '--seconds', '3']), /put run options on each project's line/)
+  assert.throws(() => parseBatchArguments([]), UsageError)
+  assert.deepEqual([exitStatus(['passed', 'passed']), exitStatus(['passed', 'error']), exitStatus(['unavailable', 'failed'])], [0, 2, 1])
+})
+
+test('summary: the Markdown report escapes what the project wrote', async () => {
+  assert.equal(inline('<img src=x> | *bold* [link](y)\nnext'), '&lt;img src=x&gt; \\| \\*bold\\* \\[link\\](y) next')
+  assert.equal(fenced('a ``` b'), '````text\na ``` b\n````')
+  const content = project('uno', [{ name: 'sketch.ino', content: '' }])
+  content.name = 'Blink | <b>'
+  const report = await runProject({}, { ...OPTIONS, seconds: 0.01, expectSerial: ['never'] }, { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python })
+  const markdown = formatMarkdown(report, 'examples/blink')
+  assert.match(markdown, /^### Blink \\\| &lt;b&gt; \(uno\): failed\n/)
+  assert.match(markdown, /\| Build \| Passed \| Compiled with arduino-cli \|/)
+  assert.match(markdown, /\| D13 \| [\d.]+ MHz \| [\d.]+ % \| \d+ \|/)
+  assert.ok(!markdown.includes('<b>'))
+  const batch = formatBatchMarkdown([{ target: 'examples/blink', status: 'failed', name: report.project.name }, { target: 'a|b', status: 'error', message: 'a|b does not exist' }])
+  assert.match(batch, /2 projects: 0 passed, 1 failed, 1 could not run\./)
+  assert.match(batch, /\| `a\\\|b` \| Could not run: a\\\|b does not exist \|/)
 })

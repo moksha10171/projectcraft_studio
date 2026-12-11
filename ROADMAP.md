@@ -59,7 +59,7 @@ Each item lists who it helps. Sizes are rough: S is a day or less, M a few days,
 
 | # | Item | Helps | Size |
 | --- | --- | --- | --- |
-| 1 | **GitHub Action** that runs `pnpm projectcraft run` on bundles in a pull request and posts the checks as a job summary. | Developers, teachers grading by pull request | M |
+| 1 | ~~**GitHub Action** that runs `pnpm projectcraft run` on bundles in a pull request and posts the checks as a job summary.~~ Done: `action.yml`, `pnpm projectcraft batch` and `--summary`. | Developers, teachers grading by pull request | M |
 | 2 | **Display examples and an end-to-end test**: LCD and OLED starter examples with lesson notes, and a CI job that compiles them against the real `LiquidCrystal_I2C` and Adafruit SSD1306 libraries and checks the screen with `--expect-lcd`. | Learners, makers; proves the I2C models against real libraries | M |
 | 3 | **Simulator speed and memory**: a benchmark in CI (simulated seconds per real second for each template on the Uno and the Pi), a budget that fails CI on a large regression, then optimisation where it is slow. Trace memory is already capped at 10,000 events. | Everyone on a slow laptop; school machines | M |
 | 4 | **Cross-browser checks**: run the browser checks on Firefox and WebKit as well as Chromium. | Classrooms with Safari or Firefox | S |

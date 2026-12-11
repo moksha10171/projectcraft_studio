@@ -16,6 +16,8 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - Command-line runner: `pnpm projectcraft run <bundle | folder>` builds a project with the real toolchain, checks its wiring, runs it in the Uno emulator or the Raspberry Pi Python simulation, and checks expected serial output (`--expect-serial`) and challenges (`--challenge`). It can hold buttons, set potentiometers, write a VCD file and print JSON, and it reports the measured frequency and duty of every pin that changed. Exit status 0 means every check passed, 1 that one failed, 2 that the project could not be run, so it fits in CI.
 
 - I2C displays in the circuit: a 16x2 LCD (PCF8574 backpack, the `LiquidCrystal_I2C` wiring) and an SSD1306 OLED (128x64 or 128x32). On the Uno they show what the sketch sends over `Wire` while it runs; the module's address goes in the part's value (0x27 and 0x3C by default). The wiring check flags a display that is not on the I2C pins or not powered, two displays at one address, and a sketch that talks to a different address from the module. The command-line runner and MCP `run_project` report what each display showed at the end of the run, `--expect-lcd` (MCP `expect_lcd`) checks LCD text, and the assistant's simulation tool reports display contents. Wokwi import and export carry both modules (the LCD only in its I2C version).
+- GitHub Action (`action.yml` at the repository root): runs a list of projects with the command-line runner on a Linux runner, installs Arduino CLI, the AVR core and any libraries you name, and shows each project's checks, pin timing, display contents and serial output in the job summary. The step fails when a check fails. `.github/workflows/projects.yml` runs it on the bundled examples.
+- `pnpm projectcraft batch <list>` runs every project in a list (one per line, written as the arguments of `run`) and gives one exit status; `--summary <file>` on `run` and `batch` appends the report as Markdown.
 
 ### Changed
 - New Project preselects the Raspberry Pi when no Arduino compiler is installed, and offers a one-click switch.
@@ -26,6 +28,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - The code editor's content-hashed files are cached for a year, so repeat visits no longer revalidate each of them. On a throttled 1.6 Mbit / 300 ms link a repeat visit measured about 2.2 s against 2.7 s before.
 
 ### Fixed
+- Uno simulation: a pin set to `INPUT_PULLUP` with nothing connected now reads HIGH, as on the chip. Before, it read LOW, so a button sketch with no button wired saw it as pressed.
 - A Uno sketch that uses `Wire` (I2C) no longer stops forever at its first transfer in the simulator: the TWI peripheral is now emulated, and an address with no device is not acknowledged, as on real hardware.
 - Setup finds a supported Python (3.12 to 3.14) instead of whichever `python3` is first, rebuilds a broken virtual environment and explains what to install. Python 3.11 is refused with a clear message because the backend cannot parse on it.
 - Backend tests and scripts run on Windows. `.gitattributes` keeps LF line endings so the Docker build works from a Windows checkout.

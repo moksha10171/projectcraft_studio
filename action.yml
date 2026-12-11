@@ -1,0 +1,83 @@
+name: ProjectCraft
+description: Build, wiring-check and simulate Arduino Uno and Raspberry Pi projects, and show the results in the job summary.
+author: ProjectCraft
+branding:
+  icon: cpu
+  color: green
+
+inputs:
+  projects:
+    description: >-
+      One project per line, written as the arguments of `pnpm projectcraft run`: a bundle exported from Studio or a
+      folder of .ino or .py files, then its options (for example `examples/arduino-led-blink --seconds 2`).
+      Paths are relative to working-directory. Blank lines and lines starting with # are skipped.
+    required: true
+  working-directory:
+    description: Folder the project paths are relative to.
+    default: '.'
+  arduino:
+    description: Install Arduino CLI and the arduino:avr core (Linux runners). Set to false when every project is a Raspberry Pi project.
+    default: 'true'
+  libraries:
+    description: Arduino libraries to install before building, one per line, as Arduino CLI names them (for example `LiquidCrystal I2C@1.1.2`).
+    default: ''
+
+outputs:
+  result:
+    description: passed, failed (a check failed) or not-run (a project could not be run or a check could not run here).
+    value: ${{ steps.run.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Install ProjectCraft
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm exec --yes --package=pnpm@10.13.1 -- pnpm install --frozen-lockfile
+        node scripts/backend.mjs --setup
+    - name: Install Arduino CLI 1.5.1 and the AVR core
+      if: inputs.arduino == 'true'
+      shell: bash
+      env:
+        LIBRARIES: ${{ inputs.libraries }}
+      run: |
+        if [ "$RUNNER_OS" != "Linux" ] || [ "$RUNNER_ARCH" != "X64" ]; then
+          echo "::error::The ProjectCraft action installs Arduino CLI on Linux x64 runners only (this is $RUNNER_OS $RUNNER_ARCH). Use ubuntu-latest, or set arduino: false for Raspberry Pi projects."
+          exit 2
+        fi
+        curl --fail --location --retry 3 https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_Linux_64bit.tar.gz -o "$RUNNER_TEMP/arduino-cli.tar.gz"
+        echo "28a8e119c498a25607821c36cb2dc49e8463941b261a0d99091baa7bc692dd2b  $RUNNER_TEMP/arduino-cli.tar.gz" | sha256sum --check
+        mkdir -p "$RUNNER_TEMP/arduino-bin"
+        tar -xzf "$RUNNER_TEMP/arduino-cli.tar.gz" -C "$RUNNER_TEMP/arduino-bin" arduino-cli
+        echo "$RUNNER_TEMP/arduino-bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/arduino-bin/arduino-cli" core update-index
+        "$RUNNER_TEMP/arduino-bin/arduino-cli" core install arduino:avr@1.8.8
+        while IFS= read -r library; do
+          library="${library#"${library%%[![:space:]]*}"}"
+          library="${library%"${library##*[![:space:]]}"}"
+          if [ -n "$library" ]; then "$RUNNER_TEMP/arduino-bin/arduino-cli" lib install "$library"; fi
+        done <<< "$LIBRARIES"
+    - name: Run the projects
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PROJECTS: ${{ inputs.projects }}
+      run: |
+        list="$RUNNER_TEMP/projectcraft-projects.txt"
+        printf '%s\n' "$PROJECTS" > "$list"
+        status=0
+        INIT_CWD="$PWD" node "$GITHUB_ACTION_PATH/scripts/projectcraft.mjs" batch "$list" --summary "$GITHUB_STEP_SUMMARY" || status=$?
+        case "$status" in
+          0) echo "result=passed" >> "$GITHUB_OUTPUT" ;;
+          1) echo "result=failed" >> "$GITHUB_OUTPUT" ;;
+          *) echo "result=not-run" >> "$GITHUB_OUTPUT" ;;
+        esac
+        exit "$status"

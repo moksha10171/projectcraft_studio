@@ -44,6 +44,8 @@ export class UnoEngine implements Engine {
   private highSince: Record<string, number> = {}
   private incoming: number[] = []
   private feeding = false
+  /** Input pins something in the circuit drives (a button), as `${port}${bit}`. The rest follow their pull-up. */
+  private driven = new Set<string>()
 
   constructor(hex: string, displays: Display[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
@@ -64,6 +66,8 @@ export class UnoEngine implements Engine {
         for (let bit = 0; bit < (name === 'B' || name === 'C' ? 6 : 8); bit++) {
           const pin = name === 'C' ? `A${bit}` : `D${name === 'B' ? bit + 8 : bit}`
           const state = port.pinState(bit)
+          // AVR8js leaves an undriven input low. On the chip, INPUT_PULLUP makes an unconnected pin read HIGH.
+          if (state === PinState.InputPullUp && !this.driven.has(`${name}${bit}`)) port.setPin(bit, true)
           if (state !== PinState.High && state !== PinState.Low) continue
           const value = state === PinState.High ? 1 : 0
           if (this.states[pin] !== value) { this.track(pin, value); this.states[pin] = value; this.push({ timeUs: this.timeUs, pin, value }) }
@@ -98,6 +102,7 @@ export class UnoEngine implements Engine {
   input(pin: number, high: boolean) {
     if (pin < 0 || pin > 13) throw new Error('Unsupported digital input')
     const port = pin >= 8 ? this.ports.B : this.ports.D
+    this.driven.add(`${pin >= 8 ? 'B' : 'D'}${pin >= 8 ? pin - 8 : pin}`)
     port.setPin(pin >= 8 ? pin - 8 : pin, high)
     if (this.states[`D${pin}`] !== (high ? 1 : 0)) this.track(`D${pin}`, high ? 1 : 0)
     this.states[`D${pin}`] = high ? 1 : 0
