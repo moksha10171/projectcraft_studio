@@ -7,7 +7,7 @@ import { transcript } from '../execution/serial-plot'
 export const SERIAL_MAX = 200
 
 /** What the program printed, and a line to type back to it while it runs. */
-export function SerialMonitor({ events, running, waiting, python, onSend }: { events: TraceEvent[]; running: boolean; waiting: boolean; python: boolean; onSend: (line: string) => void }) {
+export function SerialMonitor({ events, running, waiting, starting, python, onSend }: { events: TraceEvent[]; running: boolean; waiting: boolean; starting: boolean; python: boolean; onSend: (line: string) => void }) {
   const [text, setText] = useState('')
   const root = useRef<HTMLDivElement>(null), follow = useRef(true)
   const parts = transcript(events)
@@ -34,6 +34,8 @@ export function SerialMonitor({ events, running, waiting, python, onSend }: { ev
   }
   const caption = waiting && running ? 'The script is waiting for input. Type a line below and press Enter.'
     : printed ? 'Serial output · simulated time'
+    : starting ? 'Starting the simulation…'
+    : running ? 'Running. Nothing has been printed yet.'
     : python ? 'No output yet. Run a script that calls print().' : 'No serial output yet. Run a sketch that calls Serial.print().'
 
   return <div className="serial-monitor" ref={root}>

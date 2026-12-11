@@ -3,13 +3,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 export const RESULT_TABS = [
   ['problems', 'Problems'], ['output', 'Build Output'], ['serial', 'Serial'], ['plotter', 'Plotter'], ['signals', 'Signals'],
-  ['runs', 'Run History'], ['compare', 'Compare'], ['wiring', 'Wiring Check'], ['notes', 'Notes'],
+  ['runs', 'Run History'], ['compare', 'Compare'], ['wiring', 'Wiring Check'], ['challenges', 'Challenges'], ['notes', 'Notes'],
 ] as const
 
 const MIN = 120, DEFAULT = 260, STEP = 24, KEY = 'projectcraft:results-height'
 const largest = () => Math.max(MIN, Math.round(window.innerHeight * 0.7))
 /** Leave the editor most of a short laptop screen. */
-const initial = () => Math.max(MIN, Math.min(DEFAULT, Math.round(window.innerHeight * 0.28)))
+const initial = () => Math.max(MIN, Math.min(300, Math.round(window.innerHeight * 0.34)))
 
 /** The results area: a keyboard-operable tab list, and a separator that resizes it by dragging or arrow keys. */
 export function ResultsPanel({ tab, onTab, counts, status, statusTone, children }: { tab: string; onTab: (tab: string) => void; counts: Partial<Record<string, number>>; status: string; statusTone: string; children: ReactNode }) {

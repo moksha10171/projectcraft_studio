@@ -17,6 +17,7 @@ import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
 import { SerialMonitor } from './SerialMonitor'
+import { Challenges } from '../lessons/Challenges'
 import { ConfirmButton } from './ConfirmButton'
 import { ResultsPanel } from './ResultsPanel'
 import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
@@ -54,6 +55,14 @@ function smoothLevels(previous: Record<string, number>, next: Record<string, num
   const result: Record<string, number> = {}
   for (const [pin, level] of Object.entries(next)) result[pin] = pin in previous ? previous[pin] + (level - previous[pin]) * alpha : level
   return result
+}
+
+/** Today's runs show the time; older ones the date as well. */
+function formatWhen(iso: string) {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return ''
+  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`
 }
 
 export default function Workbench() {
@@ -242,7 +251,7 @@ export default function Workbench() {
     setEvents([]); setDropped(0); setTimeUs(0); setStates({}); setLevels({}); timingRef.current = {}; setTiming({})
     // Stay on a live view the user already chose; otherwise show text output if the program prints any.
     const prints = content.files.some(f => /\bSerial\.(?:print|read|available|parse)|\bprint\(|\binput\(/.test(f.content))
-    setResults(tab => ['serial', 'plotter', 'signals'].includes(tab) ? tab : prints ? 'serial' : 'signals')
+    setResults(tab => ['serial', 'plotter', 'signals', 'challenges'].includes(tab) ? tab : prints ? 'serial' : 'signals')
     setSurface(view => view === 'code' ? 'circuit' : view) // On a phone, show the parts that are about to change.
     const instance = new Worker(new URL('../execution/sim.worker.ts', import.meta.url), { type: 'module' })
     worker.current = instance; executing.current = { projectId: current.id, buildId: target.id }; setRunning(true)
@@ -394,7 +403,7 @@ export default function Workbench() {
     <div className="workbench-body">
       <aside id="project-navigation" aria-label="Workspace" className={`project-rail ${railOpen ? 'is-open' : ''}`}><button type="button" className="mobile-close-rail icon-button" aria-label="Close Workspace Navigation" onClick={() => setRailOpen(false)}><X size={17} /></button>
         <div className="rail-section"><div className="rail-heading"><span>Project</span></div>
-          <label className="sr-only" htmlFor="project-switcher">Open Project</label><select id="project-switcher" value={project?.id || ''} onChange={async e => { try { await persist(); const selected = await request<Project>(`/projects/${e.target.value}`); await activate(selected) } catch (err) { setError(err instanceof Error ? err.message : 'Could not open project') } }}>{!project && <option value="">Open a Project</option>}{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <label className="sr-only" htmlFor="project-switcher">Open Project</label><select id="project-switcher" value={project?.id || ''} onChange={async e => { const id = e.target.value /* Read now: the controlled select snaps back before the save finishes. */; try { await persist(); const selected = await request<Project>(`/projects/${id}`); await activate(selected) } catch (err) { setError(err instanceof Error ? err.message : 'Could not open project') } }}>{!project && <option value="">Open a Project</option>}{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button type="button" className="rail-action" onClick={() => { setRailOpen(false); setDialog(true) }}><Plus size={15} />New Project</button>
           <button type="button" className="rail-action" onClick={() => importInput.current?.click()}><Upload size={15} />Import Project</button>
           <button type="button" className="rail-action" disabled={!project} onClick={() => { setRailOpen(false); setResults('runs'); setSurface('results') }}><History size={15} />Run History<span className="count">{runs.length}</span></button>
@@ -422,14 +431,16 @@ export default function Workbench() {
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
+              {results === 'problems' && stale && !!run?.diagnostics.length && <p className="result-caption">From the last build, before your latest edits. Build again to check them.</p>}
               {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <button className="diagnostic" key={i} onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
               {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
-              {results === 'serial' && <SerialMonitor events={events} running={running} waiting={waiting} python={draft.boardId === 'pi4'} onSend={line => worker.current?.postMessage({ type: 'serial', text: `${line}\n` })} />}
+              {results === 'serial' && <SerialMonitor events={events} running={running} waiting={waiting} starting={running && !!notice && timeUs === 0} python={draft.boardId === 'pi4'} onSend={line => worker.current?.postMessage({ type: 'serial', text: `${line}\n` })} />}
               {results === 'signals' && <Signals events={events} timeUs={timeUs} dropped={dropped} />}
-              {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved recording appears here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span><code>{item.id.slice(0, 8)}</code></button>)}</div>}
+              {results === 'runs' && <div className="run-list">{!runs.length && <p className="empty-result">Every build and saved recording appears here with its source revision.</p>}{runs.map(item => <button key={item.id} onClick={() => { setRun(item); if (item.trace) { setEvents(item.trace); setTimeUs(item.durationMs * 1000); setDropped(item.dropped || 0); setResults('signals') } else setResults('output') }}><span className={`run-dot ${item.valid ? 'passed' : ''}`} /><strong>{item.engine}</strong><span>{item.origin}</span><span>rev {item.sourceRevision}</span><span>{item.status}</span>{item.startedAt && <time dateTime={item.startedAt}>{formatWhen(item.startedAt)}</time>}<code>{item.id.slice(0, 8)}</code></button>)}</div>}
               {results === 'compare' && <CompareRuns runs={runs} />}
               {results === 'wiring' && <WiringCheck report={wiring} error={wiringError} savedRevision={project?.revision} dirty={dirty} onJump={(file, line) => jump(file, line)} />}
+              {results === 'challenges' && <Challenges boardId={draft.boardId} events={events} />}
               {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Project notes" maxLength={20_000} value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
           </ResultsPanel>
         </>}

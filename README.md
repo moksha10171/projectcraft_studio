@@ -125,6 +125,8 @@ Undo and Redo step through saved revisions, and removing a part offers to
    to it (it arrives on `Serial` in a sketch, or from `input()` in a script). Plotter graphs the numbers in it. Signals measures each pin; click the
    waveform to place A/B cursors, and export VCD. Stop saves a recording (at
    most 10,000 events; dropped events are reported). Compare saved runs.
+   The Challenges tab sets small tasks (blink at a given rate, print a sequence) that are judged
+   by what your program did in the simulator.
 5. Open Wiring check to compare the sketch's pin usage with the circuit.
 6. Export preserves the experiment and run metadata. Re-importing creates a new
    project; imported recordings stay labelled as imported, not freshly executed.

@@ -274,7 +274,12 @@ try {
     await page.locator('.serial-output', { hasText: 'hello Ada' }).waitFor({ timeout: 30_000 })
     assert.equal(await typed.inputValue(), '')
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    // Switching projects opens the one chosen, not the one that was already open.
     const doomed = await page.locator('#project-switcher').inputValue()
+    await page.locator('#project-switcher').selectOption({ label: 'Browser Pi blink' })
+    await page.locator('.code-surface .surface-title', { hasText: 'main.py' }).waitFor()
+    await page.locator('#project-switcher').selectOption(doomed)
+    await page.locator('.code-surface .surface-title', { hasText: 'greeter.py' }).waitFor()
     await page.getByRole('button', { name: 'Delete Project' }).click()
     await page.getByRole('button', { name: 'Confirm Delete' }).click()
     await page.waitForFunction(id => ![...document.querySelectorAll('#project-switcher option')].some(o => o.value === id), doomed, { timeout: 15_000 })

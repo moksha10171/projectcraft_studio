@@ -9,7 +9,7 @@ export interface Board { id: ProjectContent['boardId']; name: string; mode: 'ard
 export interface Diagnostic { severity: 'error' | 'warning' | 'info'; message: string; file?: string; line?: number; column?: number }
 /** A digital level (`value`), an analog input stimulus in volts (`volts`, A0–A5), UART text the program sent (`serial`) or text typed to it (`rx`). */
 export interface TraceEvent { timeUs: number; pin?: string; value?: number; volts?: number; serial?: string; rx?: string }
-export interface Run { id: string; projectId: string; sourceRevision: number; sourceHash: string; boardId: string; origin: string; engine: string; status: string; valid: boolean; output: string; diagnostics: Diagnostic[]; durationMs: number; dropped?: number; artifact?: { format: string; content: string; sha256: string }; trace?: TraceEvent[] }
+export interface Run { id: string; projectId: string; sourceRevision: number; sourceHash: string; boardId: string; origin: string; engine: string; status: string; startedAt?: string; valid: boolean; output: string; diagnostics: Diagnostic[]; durationMs: number; dropped?: number; artifact?: { format: string; content: string; sha256: string }; trace?: TraceEvent[] }
 /** Checks the assistant ran on the exact proposed content before handing it over. */
 export interface Verification {
   build: { status: 'passed' | 'failed' | 'unavailable'; engine?: string; boardId: string; summary: string }
