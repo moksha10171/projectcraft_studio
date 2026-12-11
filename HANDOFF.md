@@ -16,7 +16,8 @@ Delete or update this file when the work is picked up.
 | `c2e750d` | **Library hints.** `backend/app/services/libraries.py` maps about 20 common headers to their Library Manager names. A build that fails on a missing header gets a `fix` on its diagnostic: the install command for a known library, a `lib search` command for an unknown one, `core install` for a broken core, or "add the file" for a project header that was never added. Problems shows it with a Copy Command button (`DiagnosticFixHint.tsx`); MCP clients get it too. |
 | `c4dc8dc` | **Command-line runner.** `pnpm projectcraft run <bundle or folder>` (`frontend/cli/`, `scripts/projectcraft.mjs`, `backend/app/cli_checks.py`, `scripts/backend.mjs --checks`). Builds and wiring-checks through the backend code without a server or database, runs the Uno firmware in avr8js in-process and Python in a confined child Node process (`frontend/cli/sandbox.ts`), then checks `--expect-serial` and `--challenge`. Exit 0, 1 or 2; `--json`, `--vcd`, `--press`, `--pot`. |
 | `9b0b18c` | **MCP `run_project`.** Exports the saved project, runs it through the runner (`scripts/backend.mjs` passes its Node.js as `PROJECTCRAFT_NODE`) and returns checks, serial output and per-pin timing (frequency, period, duty), which the runner now also prints. Runs are not stored in Studio's run history. |
-| after `9b0b18c` | **MCP bundles.** `export_project` writes a project's bundle to an absolute `.json` path (refuses to replace a file unless `overwrite` is set, writes through a temporary file); `import_project` creates a project from a bundle file or object, with the same 2 MB limit as Studio. Paths with leading or trailing spaces, relative paths and Wokwi files are refused with a clear message. |
+| `df9dc51` | **MCP bundles.** `export_project` writes a project's bundle to an absolute `.json` path (refuses to replace a file unless `overwrite` is set, writes through a temporary file); `import_project` creates a project from a bundle file or object, with the same 2 MB limit as Studio. Paths with leading or trailing spaces, relative paths and Wokwi files are refused with a clear message. |
+| after `df9dc51` | **Setup check.** `GET /api/workbench/setup` (`backend/app/services/setup_check.py`) reports the Raspberry Pi simulation, Arduino CLI, the pinned `arduino:avr` core (a different version is flagged, since builds refuse it), the Servo library and the build sandbox, each with a status and, for a gap, a command to copy. Studio Settings shows it first (`SetupSection.tsx`) with Check Again; the compiler notice has a Check Setup button, and a ready compiler clears it. Studio never runs the installs. `ui-check` drives the flow with mocked reports; `a11y-check` scans the dialog. |
 
 Key new code: `frontend/features/project/wokwi.ts` (converter), `frontend/features/workspace/{settings.ts,SettingsDialog.tsx,ExportMenu.tsx}`, `backend/app/mcp_server.py`.
 
@@ -43,6 +44,7 @@ The first CI run found three problems, now fixed: the runner's confined Python c
 
 ## Not verified
 
+- **The Setup section in the browser.** Type-check, lint, unit tests and the build pass, and the browser checks now cover it, but it was not looked at here (no Chromium). CI's backend job runs those checks.
 - **The library hint in the browser.** The Problems panel change passed type-check, lint and the build but was not looked at: Chromium could not be downloaded here, so `pnpm test:a11y` and `pnpm test:ui` were not run on it.
 - **The runner's Uno path with real firmware.** Only a hand-made hex was run; `arduino-cli` and the AVR core could not be downloaded here. The Arduino examples need CI or a machine with the toolchain.
 - **The runner's command on Windows and macOS.** CI runs its tests there (they pass), but `pnpm projectcraft run` itself was only run by hand on Linux.
@@ -58,7 +60,7 @@ In order (details in `ROADMAP.md`):
 
 1. ~~Command-line runner~~ and ~~library install hints~~: done (see above).
 2. **First-load time:** the planned fix does not pay. Of the editor's 1.06 MB (gzip), the core is 0.94 MB and the stylesheet 0.10 MB; languages already load only when used, so trimming them saves about 22 KB. Options with real gains: a smaller Monaco build bundled with Studio, Brotli from a proxy, or a lighter editor on phones. All need a browser to measure (Chromium could not be downloaded here), so this waits for a machine that has one.
-3. **First-run guide in Studio:** show what is ready or missing (compiler, core, libraries) with the exact fix. The library half exists now in Problems.
+3. ~~First-run guide in Studio~~: done (Setup in Studio Settings, see above).
 4. **I2C devices:** character LCD and SSD1306 OLED models in the circuit view and wiring check.
 5. ~~More MCP tools~~: done (`run_project`, `export_project`, `import_project`).
 6. **GitHub Action** that runs `pnpm projectcraft run` on a bundle in a pull request.

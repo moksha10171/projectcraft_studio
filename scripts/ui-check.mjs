@@ -98,6 +98,10 @@ try {
     await page.getByRole('button', { name: 'Add Provider' }).click()
     await check(page, `${width} providers`, { checkTitles: false })
     await page.getByRole('button', { name: 'Close Assistant' }).click()
+    await page.getByRole('button', { name: 'Studio Settings' }).click()
+    await page.locator('.setup-list, .setup-error').first().waitFor()
+    await check(page, `${width} settings with setup`, { checkTitles: false })
+    await page.keyboard.press('Escape')
     if (narrow) await page.getByRole('button', { name: 'Open Workspace Navigation' }).click()
     await page.getByRole('button', { name: 'New Project', exact: true }).click()
     await page.getByRole('dialog').waitFor()
@@ -155,6 +159,30 @@ try {
   assert.equal(await starter.getByLabel('Target board').inputValue(), 'pi4')
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
   await fresh.close()
+
+  // Without a compiler, an Arduino project offers Check Setup, which shows each gap with its command; after an
+  // install, Check Again clears the notice.
+  const setupPage = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  await setupPage.route('**/api/compile/info', route => route.fulfill({ json: { arduinoCli: false } }))
+  let installed = false
+  await setupPage.route('**/api/workbench/setup', route => route.fulfill({ json: installed
+    ? { arduinoReady: true, items: [{ id: 'arduino-cli', title: 'Arduino Compiler', status: 'ready', detail: 'Arduino CLI 1.5.1.' }, { id: 'avr-core', title: 'Arduino AVR Core', status: 'ready', detail: 'arduino:avr 1.8.8.' }] }
+    : { arduinoReady: false, items: [{ id: 'arduino-cli', title: 'Arduino Compiler', status: 'ready', detail: 'Arduino CLI 1.5.1.' }, { id: 'avr-core', title: 'Arduino AVR Core', status: 'mismatch', detail: 'arduino:avr 1.8.6 is installed, but projects pin 1.8.8, so builds are refused.', fix: { summary: 'Install version 1.8.8 alongside it.', command: 'arduino-cli core install arduino:avr@1.8.8' } }] } }))
+  await setupPage.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+  await setupPage.evaluate(id => localStorage.setItem('projectcraft:last-project', id), project.id)
+  await setupPage.reload({ waitUntil: 'networkidle' })
+  await setupPage.locator('.monaco-editor').first().waitFor()
+  await setupPage.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).getByRole('button', { name: 'Check Setup' }).click()
+  const settingsDialog = setupPage.getByRole('dialog', { name: 'Studio Settings' })
+  await settingsDialog.locator('.setup-item.is-mismatch').filter({ hasText: 'Wrong Version' }).waitFor()
+  await settingsDialog.getByRole('button', { name: 'Copy Command: arduino-cli core install arduino:avr@1.8.8' }).waitFor()
+  await check(setupPage, 'settings with a setup gap', { checkTitles: false })
+  installed = true
+  await settingsDialog.getByRole('button', { name: 'Check Again' }).click()
+  await settingsDialog.locator('.setup-item.is-mismatch').waitFor({ state: 'detached' })
+  await setupPage.keyboard.press('Escape')
+  assert.equal(await setupPage.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).count(), 0, 'a ready compiler clears the notice')
+  await setupPage.close()
 
   const title = page.getByRole('textbox', { name: 'Project name' })
   await title.fill('')

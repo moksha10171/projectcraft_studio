@@ -24,6 +24,7 @@ import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
 import { FileSection } from './FileSection'
 import { ExportMenu, type ExportKind } from './ExportMenu'
 import { SettingsDialog } from './SettingsDialog'
+import type { SetupReport } from './SetupSection'
 import { DiagnosticFixHint } from './DiagnosticFixHint'
 import { useStudioSettings } from './settings'
 import { fromWokwiDiagram, isWokwiDiagram, toWokwiDiagram, wokwiSupported } from '../project/wokwi'
@@ -197,6 +198,9 @@ export default function Workbench() {
     saveTask.current = task
     try { return await task } finally { saveTask.current = null }
   }, [])
+
+  // Settings checks the toolchain again on request, so an install made since startup clears the compiler notice.
+  const setupChecked = useCallback((report: SetupReport) => setCompilerMissing(!report.items.some(item => item.id === 'arduino-cli' && item.status === 'ready')), [])
 
   // Asked once, without delaying startup: querying the toolchain can take a few seconds.
   useEffect(() => { void fetch('/api/compile/info').then(r => r.ok ? r.json() : null).then(info => setCompilerMissing(info?.arduinoCli === false)).catch(() => { /* The build itself still explains the problem. */ }) }, [])
@@ -432,7 +436,7 @@ export default function Workbench() {
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
     {removed && removed.projectId === project?.id && draft && connectivity(draft.circuit) === removed.after && <div role="status" className="workbench-notice"><span>{removed.text}</span><button type="button" className="small-button" onClick={restoreRemoved}>Restore</button><button type="button" className="icon-button" aria-label="Dismiss Removal Notice" onClick={() => setRemoved(null)}><X size={14} /></button></div>}
-    {compilerMissing && draft && draft.boardId !== 'pi4' && <div role="note" className="workbench-notice"><span>{COMPILER_HELP}</span></div>}
+    {compilerMissing && draft && draft.boardId !== 'pi4' && <div role="note" className="workbench-notice"><span>{COMPILER_HELP}</span><button type="button" className="small-button" onClick={() => setSettingsOpen(true)}>Check Setup</button></div>}
     {error && <div role="alert" className="workbench-error"><span>{error}</span><button onClick={() => project ? void persist().then(() => setError('')).catch(e => setError(e.message)) : void load()}>{project ? 'Retry Save' : 'Retry Connection'}</button>{project && <button onClick={downloadDraft}>Export Local Draft</button>}<button className="icon-button" aria-label="Dismiss Message" onClick={() => setError('')}><X size={14} /></button></div>}
     <div className="workbench-body">
       <aside id="project-navigation" aria-label="Workspace" className={`project-rail ${railOpen ? 'is-open' : ''}`}><button type="button" className="mobile-close-rail icon-button" aria-label="Close Workspace Navigation" onClick={() => setRailOpen(false)}><X size={17} /></button>
@@ -483,7 +487,7 @@ export default function Workbench() {
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" multiple onChange={e => { const files = [...(e.target.files || [])]; if (files.length) void importFiles(files); e.target.value = '' }} />
-    {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />}
+    {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onSetup={setupChecked} />}
     {dialog && <NewProjectDialog compilerMissing={compilerMissing} defaultBoard={settings.defaultBoard} existingNames={projects.map(p => p.name)} boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
   </div>
 }

@@ -65,7 +65,7 @@ Items move when a sprint closes, not when they are started.
 ### Sprint 1: Confidence in CI and first-run
 - CI runs install, backend tests and frontend tests on Linux, macOS and Windows.
 - Cut first-load time on slow networks. Measured on the files: almost all of the editor's 1.06 MB (gzip) is its core (0.94 MB) and stylesheet (0.10 MB); every language, Python and C++ included, already loads only when a file needs it, so dropping unused languages would save about 22 KB. The real options are a smaller editor build bundled with Studio (drop features Studio never shows), Brotli compression from a proxy (the Docker setup), or a lighter editor for phones. The page already shows before the editor arrives. Re-measure with the same throttled profiles above.
-- First-run guide inside Studio: what is ready, what is missing (compiler, core, libraries), one button for each fix that can be done safely.
+- First-run guide inside Studio (done): Setup in Studio Settings shows what is ready and what is missing (compiler, pinned core, Servo library, build sandbox), each gap with a command to copy. Studio does not run installs itself.
 - Library prompts (done): when a build fails on a missing known library, Problems names it and offers the exact install command.
 
 ### Sprint 2: More of the circuit

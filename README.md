@@ -306,7 +306,7 @@ Run `pnpm check:setup` first: it lists what is ready and the exact command for a
 | --- | --- |
 | `pnpm setup:backend` says no supported Python | Install Python 3.12 to 3.14, or set `PROJECTCRAFT_PYTHON` to its path. 3.11 and older cannot run the backend. |
 | `venv` fails on Debian or Ubuntu | `sudo apt install python3-venv` (or `python3.12-venv`). |
-| Build returns 503 or "Arduino compiler not found" | Install Arduino CLI and put it on the backend's `PATH`, then `arduino-cli core install arduino:avr@1.8.8`. Raspberry Pi projects run without it. |
+| Build returns 503 or "Arduino compiler not found" | Open Studio Settings: Setup lists what is missing with the command for each. Install Arduino CLI and put it on the backend's `PATH`, then `arduino-cli core install arduino:avr@1.8.8`. Raspberry Pi projects run without it. |
 | A sketch fails on `#include <Servo.h>` or another library | Problems names the library and shows its install command, such as `arduino-cli lib install "Servo@1.3.0"` for the servo template. |
 | The first build takes minutes | The toolchain is warming up; later builds are quick. |
 | Studio says the backend is unavailable | Check `pnpm dev` is running the backend on port 8000 and `BACKEND_URL` matches. |

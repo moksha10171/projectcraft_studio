@@ -50,6 +50,9 @@ try {
   await page.getByRole('button', { name: 'Configure AI Providers' }).click(); await scan('assistant provider settings light')
   await page.getByRole('button', { name: 'Close Assistant' }).click()
   await page.getByRole('button', { name: 'New Project', exact: true }).click(); await page.getByRole('dialog').waitFor(); await scan('new project dialog light')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Studio Settings' }).click(); await page.locator('.setup-list, .setup-error').first().waitFor(); await scan('settings with setup light')
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origin + '/studio', { waitUntil: 'networkidle' }); await page.locator('.monaco-editor').first().waitFor(); await scan('studio phone')
 } finally {

@@ -4,9 +4,10 @@ import { X } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { Board, ProjectContent } from '../project/types'
 import { DEFAULT_SETTINGS, SHORTCUTS, type StudioSettings } from './settings'
+import { SetupSection, type SetupReport } from './SetupSection'
 
-/** Preferences for this browser: appearance, the code editor and new projects, plus the keyboard shortcuts. */
-export function SettingsDialog({ settings, boards, onChange, onClose }: { settings: StudioSettings; boards: Board[]; onChange: (patch: Partial<StudioSettings> | null) => void; onClose: () => void }) {
+/** What this machine can build, then preferences for this browser: appearance, the code editor and new projects, plus the keyboard shortcuts. */
+export function SettingsDialog({ settings, boards, onChange, onClose, onSetup }: { settings: StudioSettings; boards: Board[]; onChange: (patch: Partial<StudioSettings> | null) => void; onClose: () => void; onSetup?: (report: SetupReport) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { theme, setTheme } = useTheme()
   useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal() }, [])
@@ -15,6 +16,8 @@ export function SettingsDialog({ settings, boards, onChange, onClose }: { settin
   return <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === dialog.current) onClose() }}>
     <header><h2 id="settings-title">Studio Settings</h2><button type="button" className="icon-button" aria-label="Close Settings" onClick={onClose}><X size={18} /></button></header>
     <p className="settings-intro">Saved in this browser. Projects, revisions and runs stay in your local backend.</p>
+
+    <SetupSection onReport={onSetup} />
 
     <section aria-labelledby="settings-appearance"><h3 id="settings-appearance">Appearance</h3>
       <label className="setting-row"><span>Color Theme<small>System follows your operating system.</small></span>

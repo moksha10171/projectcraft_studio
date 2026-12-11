@@ -91,6 +91,16 @@ class Bundle(Contract):
     runs: list[ImportedRun] = Field(default_factory=list, max_length=20)
 
 
+@router.get('/setup')
+async def setup():
+    """What this machine can build and run, with the command that fixes each gap. Asks arduino-cli, so it can take seconds."""
+    import shutil
+    from app.services import sandbox
+    from app.services.builds import toolchain_info
+    from app.services.setup_check import setup_report
+    return setup_report(await toolchain_info(), sandbox.mode(), cli_found=shutil.which('arduino-cli') is not None)
+
+
 @router.get('/boards')
 def boards():
     # Static data: Studio waits for this to start, so it must not wait for the compiler.
