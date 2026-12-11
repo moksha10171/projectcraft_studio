@@ -66,6 +66,25 @@ test('Uno: the firmware from the build runs on the emulator and its pins are rec
   assert.equal(report.status, 'passed')
   assert.ok(report.events.some(e => e.pin === 'D13' && e.value === 1))
   assert.ok(report.events.some(e => e.pin === 'D13' && e.value === 0))
+  assert.ok(report.performance && report.performance.speed > 0 && report.performance.memoryMb > 0, JSON.stringify(report.performance))
+})
+
+test('speed and memory budgets: --min-speed and --max-memory', async () => {
+  const deps = { backendChecks: backend(project('uno', [{ name: 'sketch.ino', content: '' }]), { artifact: { content: TOGGLE_D13 } }), runPython: python }
+  const within = await runProject({}, { ...OPTIONS, seconds: 0.01, minSpeed: 0.001, maxMemoryMb: 1_000_000 }, deps)
+  assert.equal(within.status, 'passed', JSON.stringify(within.checks))
+  assert.match(within.checks.find(c => c.name === 'Speed')!.summary, /^Ran at [\d.]+x real time \(budget: at least 0\.001x\)$/)
+  assert.match(within.checks.find(c => c.name === 'Memory')!.summary, /^Used \d+ MB \(budget: at most 1000000 MB\)$/)
+  const over = await runProject({}, { ...OPTIONS, seconds: 0.01, minSpeed: 1e12, maxMemoryMb: 1 }, deps)
+  assert.deepEqual(over.checks.filter(c => c.status === 'failed').map(c => c.name), ['Speed', 'Memory'])
+  const notBuilt = await runProject({}, { ...OPTIONS, minSpeed: 1, maxMemoryMb: 100 }, { ...deps, backendChecks: backend(project('uno', [{ name: 'sketch.ino', content: '' }]), { status: 'unavailable', valid: false, output: 'Arduino CLI is not installed.' }) })
+  assert.equal(notBuilt.performance, null)
+  assert.deepEqual(notBuilt.checks.slice(-2).map(c => [c.name, c.status]), [['Speed', 'skipped'], ['Memory', 'skipped']])
+  await assert.rejects(runProject({}, { ...OPTIONS, minSpeed: 0 }, deps), /--min-speed must be a positive number/)
+  await assert.rejects(runProject({}, { ...OPTIONS, maxMemoryMb: Number.NaN }, deps), /--max-memory must be a positive number/)
+  const parsed = parseArguments(['run', 'x', '--min-speed', '2.5', '--max-memory', '300'])
+  assert.ok(parsed !== 'help')
+  assert.deepEqual([parsed.minSpeed, parsed.maxMemoryMb], [2.5, 300])
 })
 
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {
@@ -77,6 +96,7 @@ test('Pi: a challenge and expected output are checked against what the script di
   const gpio = passed.pins.find(pin => pin.pin === 'GPIO17')!
   assert.equal(Math.round(gpio.frequencyHz!), 5)
   assert.equal(Math.round(gpio.dutyPercent!), 50)
+  assert.ok(passed.performance && passed.performance.speed > 0 && passed.performance.memoryMb > 0 && passed.performance.startMs! > 0, JSON.stringify(passed.performance))
   const failed = await runProject({}, { ...OPTIONS, expectSerial: ['done'], challenges: ['uno-faster'] }, deps)
   assert.equal(failed.status, 'failed')
   assert.deepEqual(failed.checks.filter(c => c.status === 'failed').map(c => c.name), ['Serial', 'Challenge uno-faster'])
@@ -209,5 +229,9 @@ test('summary: the Markdown report escapes what the project wrote', async () => 
   assert.ok(!markdown.includes('<b>'))
   const batch = formatBatchMarkdown([{ target: 'examples/blink', status: 'failed', name: report.project.name }, { target: 'a|b', status: 'error', message: 'a|b does not exist' }])
   assert.match(batch, /2 projects: 0 passed, 1 failed, 1 could not run\./)
-  assert.match(batch, /\| `a\\\|b` \| Could not run: a\\\|b does not exist \|/)
+  assert.match(batch, /\| `a\\\|b` \| Could not run: a\\\|b does not exist \| - \| - \|/)
+  const timed = formatBatchMarkdown([{ target: 'examples/blink', status: 'passed', performance: { wallMs: 80, speed: 25, memoryMb: 90 } }])
+  assert.match(timed, /\| Project \| Result \| Speed \| Memory \|/)
+  assert.match(timed, /\| `examples\/blink` \| Passed \| 25x \| 90 MB \|/)
+  assert.match(markdown, /\*\*Performance\*\*: simulated in [\d.]+ m?s \([\d.]+x real time\), \d+ MB/)
 })

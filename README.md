@@ -280,7 +280,9 @@ pnpm projectcraft run dimmer.json --press btn1 --pot pot1=0.8 --json
 `--expect-serial` fails the run unless the program prints that text, and `--challenge` checks one
 of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`). Uno projects need
 `arduino-cli` and its AVR core, as in Studio; Nano and Mega projects are built but not simulated.
-`--expect-display lcd1` fails unless that LCD or OLED shows something at the end of the run.
+`--expect-display lcd1` fails unless that LCD or OLED shows something at the end of the run. Every report says
+how fast the simulation ran (simulated seconds per real second) and how much memory it used; `--min-speed 1` and
+`--max-memory 512` turn those into checks.
 `pnpm projectcraft --help` lists every option.
 
 To run several projects, list them in a file, one per line, written as the arguments of `run`, and use

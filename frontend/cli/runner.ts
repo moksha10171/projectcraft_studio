@@ -29,7 +29,19 @@ export interface Report {
   pins: Measurement[]
   /** What each I2C display in the circuit showed at the end of the run (Uno only). */
   displays: DisplayReport[]
+  /** How fast the simulation ran and the memory of the process that ran it; null when it did not run. */
+  performance: RunPerformance | null
   events: TraceEvent[]
+}
+export interface RunPerformance {
+  /** Real time spent simulating (on the Pi, running the script; Pyodide's start-up is startMs). */
+  wallMs: number
+  /** Pi only: time to start Pyodide before the script could run. */
+  startMs?: number
+  /** Simulated seconds per real second: 1 is real time, which Studio needs to animate a run live. */
+  speed: number
+  /** Resident memory of the process that simulated: this one for the Uno, the confined child for the Pi. */
+  memoryMb: number
 }
 export interface DisplayReport { id: string; label: string; summary: string; lines: string[]; problem: string | null }
 export interface RunOptions {
@@ -46,6 +58,10 @@ export interface RunOptions {
   press: string[]
   /** Potentiometer positions, by part id, from 0 to 1. */
   pots: Record<string, number>
+  /** Fail unless the simulation ran at least this many simulated seconds per real second. */
+  minSpeed?: number
+  /** Fail if the simulating process used more than this many megabytes. */
+  maxMemoryMb?: number
 }
 export interface BuildResult { status: string; valid: boolean; output: string; diagnostics: Diagnostic[]; engine?: string; artifact?: { content: string } }
 export interface BackendResult { project: ProjectContent; build: BuildResult; wiring: WiringReport & { supported?: boolean } }
@@ -110,8 +126,17 @@ function wiringCheck(wiring: BackendResult['wiring']): Check {
   return { name: 'Wiring', status: errors.length ? 'failed' : 'passed', summary: wiring.summary.split('. ')[0], details }
 }
 
-async function simulate(project: ProjectContent, build: BuildResult, options: RunOptions, deps: Dependencies): Promise<{ check: Check; events: TraceEvent[]; durationUs: number; displays: DisplayReport[] }> {
-  const none = { events: [], durationUs: 0, displays: [] }
+interface Simulation { check: Check; events: TraceEvent[]; durationUs: number; displays: DisplayReport[]; performance: RunPerformance | null }
+
+const megabytes = (bytes: number) => Math.round(bytes / 1048576)
+function performanceOf(durationUs: number, wallMs: number, memoryMb: number, startMs?: number): RunPerformance {
+  const cost: RunPerformance = { wallMs: Math.round(wallMs * 10) / 10, speed: Math.round(durationUs / Math.max(wallMs, 0.001) / 100) / 10, memoryMb }
+  if (startMs !== undefined) cost.startMs = Math.round(startMs)
+  return cost
+}
+
+async function simulate(project: ProjectContent, build: BuildResult, options: RunOptions, deps: Dependencies): Promise<Simulation> {
+  const none = { events: [], durationUs: 0, displays: [], performance: null }
   if (!SIMULATED_BOARDS.has(project.boardId)) return { ...none, check: { name: 'Simulation', status: 'skipped', summary: `${project.boardId} projects are compiled only; Studio simulates the Uno and the Raspberry Pi`, details: [] } }
   if (build.status !== 'passed') return { ...none, check: { name: 'Simulation', status: 'skipped', summary: build.status === 'unavailable' ? 'Not run because the project could not be built here' : 'Not run because the build failed', details: [] } }
   const circuit: Circuit = project.circuit || { parts: [], nets: [] }
@@ -130,20 +155,24 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
       const state = screen?.state()
       return { id, label: labels.get(id) || id, summary: state ? displaySummary(state) : w.problem!, lines: state ? displayLines(state) : [], problem: w.problem }
     })
-    return { events: result.events, durationUs: result.durationUs, displays, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
+    const cost = performanceOf(result.durationUs, result.wallMs, megabytes(process.memoryUsage().rss))
+    return { events: result.events, durationUs: result.durationUs, displays, performance: cost, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
   }
   const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs })
   if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
   const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
   // The traceback is in the serial output already; the summary carries its last line.
-  if (result.error) return { events: result.events, durationUs: result.durationUs, displays: [], check: { name: 'Simulation', status: 'failed', summary: `The script stopped with an error: ${result.error.split('\n').filter(Boolean).at(-1)}`, details: [] } }
-  return { events: result.events, durationUs: result.durationUs, displays: [], check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time in the Raspberry Pi Python simulation`, details } }
+  const cost = result.wallMs === undefined ? null : performanceOf(result.durationUs, result.wallMs, result.memoryMb ?? 0, result.startMs)
+  if (result.error) return { events: result.events, durationUs: result.durationUs, displays: [], performance: cost, check: { name: 'Simulation', status: 'failed', summary: `The script stopped with an error: ${result.error.split('\n').filter(Boolean).at(-1)}`, details: [] } }
+  return { events: result.events, durationUs: result.durationUs, displays: [], performance: cost, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time in the Raspberry Pi Python simulation`, details } }
 }
 
 export function validateOptions(options: RunOptions) {
   for (const id of options.challenges) if (!CHALLENGES.some(c => c.id === id)) throw new UsageError(`Unknown challenge "${id}". Known: ${CHALLENGES.map(c => c.id).join(', ')}`)
   if (!Number.isFinite(options.seconds) || options.seconds <= 0) throw new UsageError('--seconds must be a positive number')
   for (const [id, position] of Object.entries(options.pots)) if (!(position >= 0 && position <= 1)) throw new UsageError(`--pot ${id} must be between 0 and 1`)
+  if (options.minSpeed !== undefined && !(options.minSpeed > 0)) throw new UsageError('--min-speed must be a positive number')
+  if (options.maxMemoryMb !== undefined && !(options.maxMemoryMb > 0)) throw new UsageError('--max-memory must be a positive number of megabytes')
 }
 
 export async function runProject(bundle: unknown, options: RunOptions, deps: Dependencies): Promise<Report> {
@@ -176,6 +205,15 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     const shown = !!display && !display.problem && display.lines.some(line => line.trim())
     checks.push({ name: 'Display', status: !ran ? 'skipped' : shown ? 'passed' : 'failed', summary: `${id} ${shown ? 'showed something' : 'showed nothing'} at the end of the run`, details: shown || !ran || !display ? [] : [display.problem || display.summary] })
   }
+  const measured = run.performance
+  if (options.minSpeed !== undefined) {
+    const fast = !!measured && measured.speed >= options.minSpeed
+    checks.push({ name: 'Speed', status: !measured ? 'skipped' : fast ? 'passed' : 'failed', summary: measured ? `Ran at ${measured.speed}x real time (budget: at least ${options.minSpeed}x)` : 'Not measured because the simulation did not run', details: [] })
+  }
+  if (options.maxMemoryMb !== undefined) {
+    const small = !!measured && measured.memoryMb <= options.maxMemoryMb
+    checks.push({ name: 'Memory', status: !measured ? 'skipped' : small ? 'passed' : 'failed', summary: measured ? `Used ${measured.memoryMb} MB (budget: at most ${options.maxMemoryMb} MB)` : 'Not measured because the simulation did not run', details: [] })
+  }
   for (const id of options.challenges) {
     const challenge = CHALLENGES.find(c => c.id === id)!
     if (challenge.board !== project.boardId) { checks.push({ name: `Challenge ${id}`, status: 'failed', summary: `This challenge is for ${challenge.board}; the project is ${project.boardId}`, details: [] }); continue }
@@ -184,7 +222,7 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
     checks.push({ name: `Challenge ${id}`, status: outcome.done ? 'passed' : 'failed', summary: `${challenge.title}: ${outcome.detail}`, details: [] })
   }
   const status = checks.some(c => c.status === 'failed') ? 'failed' : checks.some(c => c.status === 'unavailable') ? 'unavailable' : 'passed'
-  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, pins: pinTimings(run.events), displays: run.displays, events: run.events }
+  return { project: { name: project.name, boardId: project.boardId }, status, checks, serial, simulatedUs: run.durationUs, pins: pinTimings(run.events), displays: run.displays, performance: run.performance, events: run.events }
 }
 
 const circuitKind = (project: ProjectContent, id: string) => project.circuit?.parts.find(p => p.id === id)?.kind
