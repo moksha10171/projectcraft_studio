@@ -5,7 +5,8 @@ import { chromium } from 'playwright'
 // Automated WCAG checks (axe-core) over the main pages and Studio states. Use a disposable instance.
 // Automated rules catch only part of accessibility; keyboard and screen-reader testing are still needed.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 const failures = []
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })

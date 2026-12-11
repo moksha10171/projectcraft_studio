@@ -5,7 +5,8 @@ import { chromium } from 'playwright'
 // Covers input spacing and validation, Title Case labels, cursors, corner radius, minimum text size,
 // horizontal overflow at common widths, and keyboard behaviour.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 const WIDTHS = [1440, 1024, 768, 390, 320]
 const PAGES = ['/', '/about', '/faq', '/projects', '/projects/arduino-led-blink', '/categories', '/search', '/resources', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/esp32', '/resources/raspberry-pi', '/resources/components', '/privacy', '/terms', '/cookies']
 // Pages whose headings are the app's own wording (other pages show catalog and hardware names).
@@ -126,6 +127,8 @@ try {
   await dialog.getByRole('alert').filter({ hasText: 'Project name is required.' }).waitFor()
   await newName.pressSequentially('Spacing   test  ')
   assert.equal(await newName.inputValue(), 'Spacing test ')
+  // Explicit, because the default board depends on whether this machine has the Arduino compiler.
+  await dialog.getByLabel('Target board').selectOption('uno')
   const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
   const project = await (await created).json()
@@ -142,9 +145,14 @@ try {
   const starter = fresh.getByRole('dialog')
   await starter.locator('.template-card', { hasText: 'Servo Control' }).click()
   assert.match(await starter.getByLabel('Project name', { exact: true }).inputValue(), /^Servo Control( \d+)?$/, 'default name follows the template')
+  // Without a compiler, a board that can run here is chosen; picking an Arduino explains and offers a way back.
+  await fresh.waitForFunction(() => document.querySelector('dialog select[aria-label="Target board"]')?.value === 'pi4')
+  assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
+  await starter.getByLabel('Target board').selectOption('uno')
   await starter.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).waitFor()
   assert.equal(await starter.evaluate(el => el.scrollHeight - el.clientHeight), 0, 'the dialog fits a 1366 x 768 laptop without scrolling')
-  await starter.getByLabel('Target board').selectOption('pi4')
+  await starter.getByRole('button', { name: 'Use Raspberry Pi Instead' }).click()
+  assert.equal(await starter.getByLabel('Target board').inputValue(), 'pi4')
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
   await fresh.close()
 

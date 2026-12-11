@@ -4,7 +4,8 @@ import { chromium } from 'playwright'
 
 // Use a disposable instance. These checks create projects and run local tools.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.

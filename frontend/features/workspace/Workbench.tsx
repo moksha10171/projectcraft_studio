@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Download, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
+import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Settings, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -22,6 +22,10 @@ import { ConfirmButton } from './ConfirmButton'
 import { ResultsPanel } from './ResultsPanel'
 import { COMPILER_HELP, NewProjectDialog } from './NewProjectDialog'
 import { FileSection } from './FileSection'
+import { ExportMenu, type ExportKind } from './ExportMenu'
+import { SettingsDialog } from './SettingsDialog'
+import { useStudioSettings } from './settings'
+import { fromWokwiDiagram, isWokwiDiagram, toWokwiDiagram, wokwiSupported } from '../project/wokwi'
 import { cleanName, nameError, typingName } from '@/lib/text'
 import './workbench.css'
 
@@ -57,6 +61,13 @@ function smoothLevels(previous: Record<string, number>, next: Record<string, num
   return result
 }
 
+/** Saves text as a file through the browser's download. */
+function download(name: string, text: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const fileStem = (name: string) => name.replace(/[^a-z0-9_-]/gi, '-')
+
 /** Today's runs show the time; older ones the date as well. */
 function formatWhen(iso: string) {
   const at = new Date(iso)
@@ -79,7 +90,8 @@ export default function Workbench() {
   const [surface, setSurface] = useState<'code' | 'circuit' | 'results'>('code'), [results, setResults] = useState('problems'), [assistant, setAssistant] = useState(false)
   const [railOpen, setRailOpen] = useState(false)
   const [wiring, setWiring] = useState<WiringReport | null>(null), [wiringError, setWiringError] = useState('')
-  const [dialog, setDialog] = useState(false)
+  const [dialog, setDialog] = useState(false), [settingsOpen, setSettingsOpen] = useState(false)
+  const [settings, updateSettings] = useStudioSettings()
   const [nameEdit, setNameEdit] = useState<string | null>(null) // Text in the header field while it is being edited.
   const [running, setRunning] = useState(false), [events, setEvents] = useState<TraceEvent[]>([]), [timeUs, setTimeUs] = useState(0), [states, setStates] = useState<Record<string, number>>({}), [levels, setLevels] = useState<Record<string, number>>({}), [dropped, setDropped] = useState(0), [notice, setNotice] = useState(''), [timing, setTiming] = useState<Timing>({}), timingRef = useRef<Timing>({})
   const [waiting, setWaiting] = useState(false)
@@ -300,35 +312,56 @@ export default function Workbench() {
     if (!projectRef.current || !draftRef.current) return
     const raw = cache.get(`projectcraft:draft:${projectRef.current.id}`)
     const recovered = raw ? JSON.parse(raw).content : draftRef.current
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: 'projectcraft-experiment', schemaVersion: 1, project: recovered, runs: [] }, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a'); a.href = url; a.download = 'recovered-draft.projectcraft.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+    download('recovered-draft.projectcraft.json', JSON.stringify({ format: 'projectcraft-experiment', schemaVersion: 1, project: recovered, runs: [] }, null, 2))
   }
   const create = async (input: { name: string; boardId: ProjectContent['boardId']; template: string }) => {
     if (projectRef.current) await persist()
     const next = await request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) })
     setProjects(list => [...list, next]); await activate(next)
   }
-  const importFile = async (file: File) => {
+  /** A new project from a Wokwi diagram.json, with the sketch if one was chosen alongside it. */
+  const importWokwi = async (diagram: unknown, sketch: File | undefined, fallbackName: string): Promise<{ project: Project; message: string }> => {
+    const pins = Object.fromEntries(boards.filter(b => wokwiSupported(b.id)).map(b => [b.id, b.pins])) as Record<'uno' | 'nano' | 'mega', string[]>
+    const imported = fromWokwiDiagram(diagram, pins)
+    const name = cleanName((sketch?.name || fallbackName).replace(/\.[^.]+$/, '')).slice(0, 100) || 'Wokwi Project'
+    const initial = await request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name: name === 'diagram' ? 'Wokwi Project' : name, boardId: imported.boardId, template: 'empty' }) })
+    const files = sketch ? [{ name: sketch.name.endsWith('.ino') ? sketch.name : 'sketch.ino', content: await sketch.text(), type: 'code' as const }] : initial.files
+    const next = await request<Project>(`/projects/${initial.id}`, { method: 'PUT', body: JSON.stringify({ baseRevision: initial.revision, content: { ...contentOf(initial), files, circuit: imported.circuit } }) })
+    const parts = `${imported.circuit.parts.length} part${imported.circuit.parts.length === 1 ? '' : 's'} and ${imported.circuit.nets.length} connection${imported.circuit.nets.length === 1 ? '' : 's'}`
+    return { project: next, message: `Imported ${parts} from Wokwi${sketch ? '' : ' (choose the .ino together with diagram.json to bring the sketch too)'}.${imported.skipped.length ? ` Not imported: ${imported.skipped.join(', ')}.` : ''}` }
+  }
+  const importFiles = async (chosen: File[]) => {
     try {
-      if (file.size > 2_000_000) throw new Error('Import must be smaller than 2 MB')
+      if (!chosen.length) return
+      if (chosen.some(f => f.size > 2_000_000)) throw new Error('Import must be smaller than 2 MB')
       if (projectRef.current) await persist()
-      const raw = await file.text()
-      let next: Project
-      if (file.name.endsWith('.json')) next = await request<Project>('/import', { method: 'POST', body: raw })
+      const json = chosen.find(f => f.name.endsWith('.json')), sketch = chosen.find(f => f.name.endsWith('.ino'))
+      let next: Project, message = ''
+      const raw = json ? await json.text() : ''
+      let data: unknown = null
+      if (json) { try { data = JSON.parse(raw) } catch { throw new Error(`${json.name} is not valid JSON`) } }
+      if (json && isWokwiDiagram(data) && (data as { format?: string }).format !== 'projectcraft-experiment') ({ project: next, message } = await importWokwi(data, sketch, json.name))
+      else if (json) next = await request<Project>('/import', { method: 'POST', body: raw })
       else {
-        if (!/\.(ino|py)$/.test(file.name)) throw new Error('Import an experiment JSON bundle, .ino sketch or .py file')
+        const file = chosen[0]
+        if (!/\.(ino|py)$/.test(file.name)) throw new Error('Import a ProjectCraft bundle, a Wokwi diagram.json (with its .ino), a .ino sketch or a .py file')
         const initial = await request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name: cleanName(file.name.replace(/\.[^.]+$/, '')).slice(0, 100) || 'Imported Project', boardId: file.name.endsWith('.py') ? 'pi4' : 'uno', template: 'empty' }) })
-        next = await request<Project>(`/projects/${initial.id}`, { method: 'PUT', body: JSON.stringify({ baseRevision: initial.revision, content: { ...contentOf(initial), files: [{ name: file.name, content: raw, type: 'code' }] } }) })
+        next = await request<Project>(`/projects/${initial.id}`, { method: 'PUT', body: JSON.stringify({ baseRevision: initial.revision, content: { ...contentOf(initial), files: [{ name: file.name, content: await file.text(), type: 'code' }] } }) })
       }
       setProjects(list => [...list, next]); await activate(next)
+      if (message) setNotice(message) // After activate, which clears notices from the previous project.
     } catch (e) { setError(e instanceof Error ? e.message : 'Import failed') }
   }
-  const exportProject = async () => {
+  const exportProject = async (kind: ExportKind = 'bundle') => {
     try {
       await stop(); const saved = await persist()
-      const bundle = await request(`/projects/${saved.id}/export`)
-      const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }))
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${saved.name.replace(/[^a-z0-9_-]/gi, '-')}.projectcraft.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+      if (kind === 'wokwi') {
+        download('diagram.json', JSON.stringify(toWokwiDiagram(contentOf(saved)), null, 2))
+        setNotice('Saved diagram.json. In Wokwi, start a project for the same board, paste it into the diagram.json tab and copy your sketch into sketch.ino.')
+      } else if (kind === 'source') {
+        const file = saved.files.find(f => f.name === activeFile) || saved.files[0]
+        download(file.name.split('/').pop() || file.name, file.content, 'text/plain')
+      } else download(`${fileStem(saved.name)}.projectcraft.json`, JSON.stringify(await request(`/projects/${saved.id}/export`), null, 2))
     } catch (e) { setError(e instanceof Error ? e.message : 'Export failed') }
   }
   /** Undo and redo step through saved revisions without disturbing the open file, results or panels. */
@@ -394,7 +427,7 @@ export default function Workbench() {
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setNameEdit(null) }} />
         {nameProblem && <span id="project-name-error" role="alert" className="field-error">{nameProblem}</span>}</div>
       <span className={`save-status ${dirty ? 'dirty' : ''}`}><span />{saveState}</span>
-      <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button onClick={exportProject} disabled={!project} aria-label="Export" title="Export the project and its run records"><Download size={16} /><span>Export</span></button><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
+      <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button className="icon-button" aria-label="Studio Settings" title="Studio Settings" onClick={() => setSettingsOpen(true)}><Settings size={17} /></button><ExportMenu disabled={!project} wokwi={!!draft && wokwiSupported(draft.boardId)} onExport={kind => void exportProject(kind)} /><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
     {removed && removed.projectId === project?.id && draft && connectivity(draft.circuit) === removed.after && <div role="status" className="workbench-notice"><span>{removed.text}</span><button type="button" className="small-button" onClick={restoreRemoved}>Restore</button><button type="button" className="icon-button" aria-label="Dismiss Removal Notice" onClick={() => setRemoved(null)}><X size={14} /></button></div>}
@@ -424,7 +457,7 @@ export default function Workbench() {
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
           <div className={`work-surfaces surface-${surface}`}>
             <section className="code-surface" id="workbench-editor" aria-label="Code Editor" tabIndex={-1}><div className="surface-title"><span><Code2 size={15} />{currentFile?.name}</span><span>{currentFile?.name.endsWith('.py') ? 'Python' : 'Arduino C++'} · Revision {project?.revision}</span></div>
-              <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: 13, lineHeight: 23, minimap: { enabled: false }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: 'on', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
+              <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
             <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} onButton={button} positions={pots} onPot={pot} onChange={editCircuit} />}</section>
@@ -448,7 +481,8 @@ export default function Workbench() {
       </main>
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
     </div>
-    <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
-    {dialog && <NewProjectDialog compilerMissing={compilerMissing} existingNames={projects.map(p => p.name)} boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
+    <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" multiple onChange={e => { const files = [...(e.target.files || [])]; if (files.length) void importFiles(files); e.target.value = '' }} />
+    {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />}
+    {dialog && <NewProjectDialog compilerMissing={compilerMissing} defaultBoard={settings.defaultBoard} existingNames={projects.map(p => p.name)} boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
   </div>
 }

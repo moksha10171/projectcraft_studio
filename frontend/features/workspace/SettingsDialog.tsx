@@ -1,0 +1,46 @@
+'use client'
+import { useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
+import { useTheme } from 'next-themes'
+import type { Board, ProjectContent } from '../project/types'
+import { DEFAULT_SETTINGS, SHORTCUTS, type StudioSettings } from './settings'
+
+/** Preferences for this browser: appearance, the code editor and new projects, plus the keyboard shortcuts. */
+export function SettingsDialog({ settings, boards, onChange, onClose }: { settings: StudioSettings; boards: Board[]; onChange: (patch: Partial<StudioSettings> | null) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { theme, setTheme } = useTheme()
+  useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal() }, [])
+  const changed = JSON.stringify(settings) !== JSON.stringify(DEFAULT_SETTINGS)
+
+  return <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === dialog.current) onClose() }}>
+    <header><h2 id="settings-title">Studio Settings</h2><button type="button" className="icon-button" aria-label="Close Settings" onClick={onClose}><X size={18} /></button></header>
+    <p className="settings-intro">Saved in this browser. Projects, revisions and runs stay in your local backend.</p>
+
+    <section aria-labelledby="settings-appearance"><h3 id="settings-appearance">Appearance</h3>
+      <label className="setting-row"><span>Color Theme<small>System follows your operating system.</small></span>
+        <select aria-label="Color theme" value={theme || 'system'} onChange={event => setTheme(event.target.value)}><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    </section>
+
+    <section aria-labelledby="settings-editor"><h3 id="settings-editor">Editor</h3>
+      <label className="setting-row"><span>Font Size<small>{settings.fontSize} px</small></span>
+        <input type="range" aria-label="Editor font size" min={11} max={24} step={1} value={settings.fontSize} aria-valuetext={`${settings.fontSize} pixels`} onChange={event => onChange({ fontSize: Number(event.target.value) })} /></label>
+      <label className="setting-row"><span>Tab Size<small>Spaces inserted by Tab.</small></span>
+        <select aria-label="Tab size" value={settings.tabSize} onChange={event => onChange({ tabSize: Number(event.target.value) as 2 | 4 })}><option value={2}>2 Spaces</option><option value={4}>4 Spaces</option></select></label>
+      <label className="setting-row"><span>Word Wrap<small>Wrap long lines instead of scrolling sideways.</small></span>
+        <input type="checkbox" aria-label="Word wrap" checked={settings.wordWrap} onChange={event => onChange({ wordWrap: event.target.checked })} /></label>
+      <label className="setting-row"><span>Minimap<small>A code overview beside the scroll bar.</small></span>
+        <input type="checkbox" aria-label="Minimap" checked={settings.minimap} onChange={event => onChange({ minimap: event.target.checked })} /></label>
+    </section>
+
+    <section aria-labelledby="settings-projects"><h3 id="settings-projects">New Projects</h3>
+      <label className="setting-row"><span>Default Board<small>Automatic picks the Uno, or the Raspberry Pi when no Arduino compiler is installed.</small></span>
+        <select aria-label="Default board" value={settings.defaultBoard ?? ''} onChange={event => onChange({ defaultBoard: (event.target.value || null) as ProjectContent['boardId'] | null })}><option value="">Automatic</option>{boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}</select></label>
+    </section>
+
+    <section aria-labelledby="settings-keys"><h3 id="settings-keys">Keyboard Shortcuts</h3>
+      <dl className="shortcut-list">{SHORTCUTS.map(([keys, action]) => <div key={keys}><dt>{keys.split(' + ').map((key, i) => <span key={key}>{i > 0 && ' + '}<kbd>{key}</kbd></span>)}</dt><dd>{action}</dd></div>)}</dl>
+    </section>
+
+    <div className="dialog-actions"><button type="button" disabled={!changed} onClick={() => onChange(null)}>Restore Defaults</button><button type="button" className="primary" onClick={onClose}>Done</button></div>
+  </dialog>
+}
