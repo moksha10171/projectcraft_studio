@@ -318,4 +318,4 @@ replace the licenses of those tools. Browser graphics are a custom logical view.
 
 Licensed under [MIT](LICENSE). Maintained by B Mokshagna Reddy and contributors.
 
-[Contributing](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)

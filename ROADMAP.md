@@ -1,0 +1,103 @@
+# Roadmap
+
+ProjectCraft Studio is a self-hosted workbench for learning and testing Arduino, Raspberry Pi and IoT code:
+write it, build it with the real toolchain, run it in the browser, measure what every pin did, and check it
+against the circuit. This page says who it is for, what works, what is missing and what comes next.
+Nothing here is a promise of a date. Priorities change with feedback: open a [feature request](https://github.com/moksha10171/projectcraft_studio/issues/new?template=2-feature.yml)
+or react to an existing one.
+
+## Who it is for
+
+| Person | What they need from Studio | Where it stands |
+| --- | --- | --- |
+| **Learner** | Start in a minute, see results, understand mistakes. No account, no paid compiler. | Starter templates, one-step Run, plain-language problems, Challenges. Needs the Arduino compiler for Uno; the Raspberry Pi path works with none. |
+| **Teacher** | Hand the same starting point to a class, collect work, see who is stuck. | Export and import bundles. No classroom features yet. |
+| **Maker** | Try a circuit before wiring it; check pins and timing. | Six parts, a wiring check, signal analysis. No I2C or SPI devices, so many sensors and displays cannot be tried. |
+| **Firmware developer or tester** | Repeatable builds, measurements and a scriptable interface. | Recorded runs, VCD export, comparison of runs, an MCP server. No command-line runner or CI mode yet. |
+| **Self-hoster** | Install in one command, keep data, control access. | `pnpm bootstrap`, Docker Compose, local SQLite. No login, so it is single-user behind a VPN or proxy. |
+| **AI agent or tool** | A stable way to read and change a project and get verified results. | Built-in assistant with tools, plus an MCP server for external agents. |
+
+## Where it stands against other tools
+
+Drawn from each tool's own documentation and public comparisons; check them for current details.
+
+- **Wokwi** simulates many boards and peripherals (ESP32, Pico, STM32, displays, sensors) and is the de facto place to share simulated circuits. Studio does not try to match its part library. It reads and writes Wokwi's open `diagram.json`, so a circuit moves in either direction.
+- **Tinkercad Circuits** is the classroom default for beginners, with a breadboard view and analog simulation. Studio has no breadboard and no analog solver; it favours real code, the real compiler and measured timing.
+- **SimulIDE** runs offline with a circuit-level simulator. Studio is a web app you host yourself, with a code-first workflow.
+- **Arduino IDE and PlatformIO** compile and upload to real boards. Studio compiles with the same CLI but does not flash hardware yet.
+
+What is different here: it is open source and self-hosted, results come from the actual toolchain and a recorded run (not an animation),
+it checks code against wiring, and AI help is optional and always reviewed before it changes anything.
+
+## What works today
+
+Uno execution (AVR8js), Raspberry Pi Python simulation, Nano and Mega compile, six circuit parts, wiring check, signal analyzer with VCD export,
+serial plotter, serial input, run history and comparison, challenges, an assistant with draft-verify-review, bundle export and import,
+Wokwi `diagram.json` import and export, Studio settings, and an MCP server. See the [README](README.md).
+
+## Known gaps
+
+Found by using it, reading the code and comparing with the tools above. Roughly in order of how often a user will hit them.
+
+1. **Peripheral buses.** No I2C or SPI. Sketches using displays, IMUs or most sensors cannot run in the simulator.
+2. **Boards.** Nano and Mega only compile. ESP32 and Pico are not built or run, although the hardware reference pages cover them.
+3. **Libraries.** Libraries are installed by hand with `arduino-cli lib install`. A missing library is a build error, not a prompt.
+4. **First build is slow.** A first compile can take minutes while the toolchain warms up; Studio shows elapsed time but cannot say what is happening.
+5. **Hardware loop.** No flashing, and no live serial from a real board.
+6. **Parts.** Six parts and a logical (not physical) circuit. No breadboard, no custom parts, no current model.
+7. **Sharing.** A bundle is a file; there is no link, no gallery and no classroom workspace.
+8. **Access control.** No login. Safe on a private machine or behind a VPN, not on the open internet.
+9. **No command line or CI mode** for running a project's builds and checks outside the browser.
+10. **Load time on slow networks.** Measured on a production build with Chromium throttled (single runs, so treat as indicative):
+    Studio is about 1.4 MB over the wire (gzip), of which the code editor is about 0.9 MB. The editor is ready in about 0.9 s locally,
+    2.4 s on a 9 Mbit / 80 ms link and 9 to 10 s on a 1.6 Mbit / 300 ms link (shared school wifi). A repeat visit on the slow link takes about 2.2 s.
+    Simulator speed on a slow laptop has not been measured yet.
+
+## Sprints
+
+Two-week sprints; each ends with something a person can use, a short written review and a changelog entry.
+Items move when a sprint closes, not when they are started.
+
+### Sprint 0 (done): Setup, settings and interchange
+- Reliable setup on Windows, macOS and Linux across Python 3.12 to 3.14.
+- Studio Settings, an Export menu and Wokwi `diagram.json` import and export.
+- MCP server; issue forms; changelog; Dependabot.
+
+### Sprint 1: Confidence in CI and first-run
+- CI runs install, backend tests and frontend tests on Linux, macOS and Windows.
+- Cut first-load time on slow networks: load only the editor languages Studio uses (C++, Python, Markdown), show the page before the editor arrives, and cache the Python runtime. Re-measure with the same throttled profiles above.
+- First-run guide inside Studio: what is ready, what is missing (compiler, core, libraries), one button for each fix that can be done safely.
+- Library prompts: when a build fails on a missing known library, offer the exact install command.
+
+### Sprint 2: More of the circuit
+- I2C: a model for the most common devices (character LCD and an SSD1306 OLED), shown in the circuit view.
+- More parts: RGB LED, 7-segment display, ultrasonic distance sensor, temperature sensor.
+- Wiring check understands the new parts.
+
+### Sprint 3: Teaching
+- Lessons that ship with checks (the Challenges mechanism), starting with ten for absolute beginners.
+- A teacher view over exported bundles: a folder of student bundles, a table of which checks pass.
+- Printable and shareable run reports.
+
+### Sprint 4: Developers and automation
+- A command-line runner (`projectcraft run`) that builds, simulates and checks a bundle without a browser, with exit codes for CI.
+- GitHub Action that runs a bundle in the pull request.
+- More MCP tools: run a simulation and return measurements, import and export bundles.
+
+### Later, in no fixed order
+- Pico and ESP32: compile first, then simulate.
+- Flashing and real serial capture through the browser's Web Serial and WebUSB, where supported.
+- Optional accounts for shared hosting, with per-user workspaces.
+- Translations of the interface and lessons.
+
+## How we decide and check quality
+
+- **Every change** ships with a test, or says why it cannot. CI runs type-check, lint, unit tests, real-compiler tests, browser checks, accessibility (axe) and layout rules at five widths.
+- **Claims match evidence.** A successful build or emulator run is not hardware validation, and the docs say so. No invented ratings, adoption or benchmarks.
+- **Reviews.** After each sprint we write what shipped, what did not and what users told us, then re-order this page.
+- **Feedback.** Bug reports ask for the output of `pnpm check:setup`, so most setup problems can be reproduced from the report.
+
+## Contributing to the roadmap
+
+Good first contributions: a starter example with a lesson note, a part model with its tests, a translation, a clearer error message, a failing-test bug report.
+See [CONTRIBUTING.md](CONTRIBUTING.md).

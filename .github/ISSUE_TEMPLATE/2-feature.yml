@@ -4,7 +4,7 @@ labels: [enhancement, triage]
 body:
   - type: markdown
     attributes:
-      value: Check the [roadmap](https://github.com/moksha10171/projectcraft_studio/blob/main/docs/ROADMAP.md) first. Your idea may already be planned, and a thumbs-up on its issue helps prioritise.
+      value: Check the [roadmap](https://github.com/moksha10171/projectcraft_studio/blob/main/ROADMAP.md) first. Your idea may already be planned, and a thumbs-up on its issue helps prioritise.
   - type: dropdown
     id: who
     attributes:

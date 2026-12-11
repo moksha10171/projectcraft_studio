@@ -2,7 +2,7 @@
 
 ProjectCraft focuses on the embedded workflow: code editor, compiler checks,
 wiring visualization and optional AI for Arduino, Raspberry Pi and IoT devices.
-Read the [README](README.md), the [roadmap](docs/ROADMAP.md) (who it is for and what is planned) and the
+Read the [README](README.md), the [roadmap](ROADMAP.md) (who it is for and what is planned) and the
 [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Setup and checks
