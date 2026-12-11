@@ -2,30 +2,27 @@
 
 ProjectCraft focuses on the embedded workflow: code editor, compiler checks,
 wiring visualization and optional AI for Arduino, Raspberry Pi and IoT devices.
-Read [scope](README.md), [architecture](README.md),
-[setup](README.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Read the [README](README.md), the [roadmap](docs/ROADMAP.md) (who it is for and what is planned) and the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Setup and checks
 
 ```bash
 git clone https://github.com/moksha10171/projectcraft_studio.git
 cd projectcraft_studio
+corepack enable
 pnpm install --frozen-lockfile
-pnpm setup:backend
-pnpm env:init
+pnpm bootstrap      # backend environment, frontend/.env.local and a report of what is ready
 pnpm dev
 ```
 
-Use Node.js 22, pnpm 10.13.1 and Python 3.12. Configure your own AI models only
+Use Node.js 22, pnpm 10.13.1 and Python 3.12 to 3.14. Linux, macOS and Windows are supported. Configure your own AI models only
 when needed; regression tests do not require live credentials.
 
 Before a pull request:
 
 ```bash
-pnpm type-check
-pnpm lint
-pnpm test
-pnpm test:backend
+pnpm check     # type-check, lint, frontend tests and backend tests
 pnpm build
 ```
 
@@ -37,6 +34,7 @@ Next.js React/import plugins; test plugin compatibility before a major upgrade.
 ## Changes
 
 - Branch from `main` and use concise commit messages describing the behavior.
+- Add a line under Unreleased in `CHANGELOG.md` for anything a user would notice.
 - Keep PRs focused. Describe the bug/feature, the result and checks actually run.
 - Test provider selection and tool argument contracts when changing AI code.
 - Check compiler exit status, not AI assertions, when claiming a build works.

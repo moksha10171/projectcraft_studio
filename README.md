@@ -49,6 +49,15 @@ before you review them. Designed for students, educators and makers.
   Groq, OpenAI, Anthropic and OpenAI-compatible local servers.
 - **Portable experiments:** export and re-import source, board, core version,
   connections, notes and recordings as one JSON bundle; compare saved runs.
+- **Wokwi interchange:** Export → Wokwi diagram.json writes your circuit in
+  [Wokwi's open format](https://docs.wokwi.com/diagram-format); importing a
+  `diagram.json` (choose its `.ino` with it) brings in the parts and wires Studio
+  models and lists what it could not. Arduino Uno, Nano and Mega only.
+- **For AI coding agents:** an [MCP server](#use-it-from-an-ai-coding-agent-mcp)
+  lets Claude Code, Cursor, VS Code or Zed list, read, edit, build and
+  wiring-check your projects.
+- **Studio Settings:** theme, editor font size, tab size, word wrap, minimap and
+  the default board for new projects, saved in your browser.
 - **Starter experiments:** blink, button input, analog dimmer, servo control and
   buzzer melody templates, plus catalog [Arduino and Raspberry Pi examples](examples/README.md)
   that you can open directly as Studio projects or download.
@@ -65,7 +74,8 @@ emulator run is not hardware validation. AI features need a configured provider.
 
 ## Quick start
 
-Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12. Native development works on Linux,
+Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12 to 3.14 (the setup script finds a
+suitable one, or use `PROJECTCRAFT_PYTHON`). Native development works on Linux,
 macOS and Windows with these installed. Docker is an alternative.
 
 ```bash
@@ -248,12 +258,43 @@ focus. Studio's design tokens are listed at the top of
 `frontend/features/workspace/workbench.css`; use them for new UI. Use `STUDIO_ORIGIN`
 for a different URL, or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google
 Chrome (also used by CI). On Windows, run backend tests with
-`backend\.venv\Scripts\python.exe -m pytest backend/tests -q`.
+`pnpm test:backend` (it finds the right Python on every system; pass test paths to run only those).
+`pnpm check` runs type-check, lint and both test suites in one go.
 
-If compilation returns 503, check the CLI is on the backend PATH. Missing board
-cores or libraries appear in compiler output. After changing AI credentials,
-restart the backend. Health reporting `needs_config` indicates absent server AI
-keys; browser-configured models and non-AI features can still work.
+## Use it from an AI coding agent (MCP)
+
+`pnpm mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio
+that drives your running backend (`pnpm dev`; set `PROJECTCRAFT_URL` if it is not on
+`http://127.0.0.1:8000`). Tools: `list_boards`, `list_projects`, `get_project`,
+`create_project`, `write_file`, `build_project`, `check_wiring`, `list_runs`. Edits are saved as
+revisions you can Undo in Studio, and a write based on an out-of-date revision is refused.
+Simulation runs in the browser, so it is not offered here.
+
+```json
+{ "mcpServers": { "projectcraft": { "command": "node", "args": ["/path/to/projectcraft_studio/scripts/backend.mjs", "--mcp"] } } }
+```
+
+With Claude Code: `claude mcp add projectcraft -- node /path/to/projectcraft_studio/scripts/backend.mjs --mcp`.
+Like the Studio, it has no login: only connect agents you trust to a workspace you trust.
+
+## Troubleshooting
+
+Run `pnpm check:setup` first: it lists what is ready and the exact command for anything missing.
+
+| Symptom | Fix |
+| --- | --- |
+| `pnpm setup:backend` says no supported Python | Install Python 3.12 to 3.14, or set `PROJECTCRAFT_PYTHON` to its path. 3.11 and older cannot run the backend. |
+| `venv` fails on Debian or Ubuntu | `sudo apt install python3-venv` (or `python3.12-venv`). |
+| Build returns 503 or "Arduino compiler not found" | Install Arduino CLI and put it on the backend's `PATH`, then `arduino-cli core install arduino:avr@1.8.8`. Raspberry Pi projects run without it. |
+| A sketch fails on `#include <Servo.h>` or another library | `arduino-cli lib install "Servo@1.3.0"` (the library named in the error). |
+| The first build takes minutes | The toolchain is warming up; later builds are quick. |
+| Studio says the backend is unavailable | Check `pnpm dev` is running the backend on port 8000 and `BACKEND_URL` matches. |
+| "Requests for … are not accepted" | You reached it by a name other than `localhost`. Add it to `PROJECTCRAFT_ALLOWED_HOSTS` and restart. |
+| The assistant says no provider | Studio → Assistant → Configure AI providers, or set a key in `frontend/.env.local` and restart the backend. |
+| Docker build fails on a Windows checkout | Update to a version with `.gitattributes` (LF line endings), then re-clone. |
+| Browser checks cannot find a browser | `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=chrome` or `PLAYWRIGHT_EXECUTABLE_PATH`. |
+
+Health reporting `needs_config` means no server AI key is set; browser-configured models and non-AI features still work.
 
 ```text
 frontend/      Next.js UI, workbench, circuit editor, signal analyzer and AVR worker
@@ -277,4 +318,4 @@ replace the licenses of those tools. Browser graphics are a custom logical view.
 
 Licensed under [MIT](LICENSE). Maintained by B Mokshagna Reddy and contributors.
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Contributing](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)

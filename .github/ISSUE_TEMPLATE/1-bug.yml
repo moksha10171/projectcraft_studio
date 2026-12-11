@@ -1,0 +1,87 @@
+name: Bug Report
+description: Something does not work as documented.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Security problems go to a [private advisory](https://github.com/moksha10171/projectcraft_studio/security/advisories/new), not here.
+        Remove API keys, tokens and private code from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What Happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: I pressed Run on the Button Input template and the LED never lit, although Serial printed "pressed".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. New Project, Arduino Uno, Button Input
+        2. Press Run
+        3. Hold the button in the circuit view
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Setup, installation or startup
+        - Editor and projects
+        - Arduino build (compiler)
+        - Uno simulation (AVR8js)
+        - Raspberry Pi Python simulation
+        - Circuit view or wiring check
+        - Signals, Serial or Plotter
+        - Assistant (AI)
+        - MCP server
+        - Import or export (bundle, Wokwi)
+        - Docker
+        - Website pages
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options: [Windows 11, Windows 10, macOS (Apple silicon), macOS (Intel), Ubuntu or Debian, Fedora, Arch, Other Linux, ChromeOS, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How You Run ProjectCraft
+      options: [pnpm dev (native), Docker Compose, pnpm build and pnpm start, Other]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and Version
+      placeholder: Chrome 142, Firefox 145, Safari 19
+  - type: textarea
+    id: setup
+    attributes:
+      label: Output of pnpm check:setup
+      description: Run it from the repository root. It shows Node, Python, Arduino CLI, core and library versions.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Errors or Screenshots
+      description: Terminal output from pnpm dev, the browser console, or a screenshot. An exported project bundle helps too.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before Submitting
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: I removed API keys and private information from this report.
+          required: true

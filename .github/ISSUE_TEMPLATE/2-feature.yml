@@ -1,0 +1,38 @@
+name: Feature Request
+description: Suggest a new capability or an improvement.
+labels: [enhancement, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Check the [roadmap](https://github.com/moksha10171/projectcraft_studio/blob/main/docs/ROADMAP.md) first. Your idea may already be planned, and a thumbs-up on its issue helps prioritise.
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who Is This For
+      options: [Student or learner, Teacher or course author, Maker or hobbyist, Firmware developer or tester, Self-hoster or administrator, AI agent or tool integrator, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: My class uses an I2C LCD in most projects, and the simulator cannot show it, so students cannot test those sketches.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: What would you like to happen? Mockups and examples welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and Other Tools
+      description: Workarounds you use, or how another tool (Wokwi, Tinkercad, SimulIDE, PlatformIO, the Arduino IDE) handles it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to help build this.

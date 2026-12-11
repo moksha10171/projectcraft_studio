@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to ProjectCraft Studio. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The project is pre-1.0: minor versions may change behaviour, and each such change is listed here.
+
+## Unreleased
+
+### Added
+- Studio Settings: color theme, editor font size, tab size, word wrap, minimap, default board and a shortcut reference.
+- Export menu with three choices: ProjectCraft bundle, Wokwi `diagram.json` (Arduino boards) or the open file.
+- Import of a Wokwi `diagram.json`, with its `.ino` chosen alongside. Parts and connections Studio cannot model are listed.
+- MCP server (`pnpm mcp`) so AI coding agents can list, read, edit, build and wiring-check projects.
+- Issue forms for bugs, features and board or part requests; Dependabot; a changelog and a roadmap.
+
+### Changed
+- New Project preselects the Raspberry Pi when no Arduino compiler is installed, and offers a one-click switch.
+- Python syntax errors carry file, line and column, so Studio marks the line and Problems jumps to it.
+- `pnpm test:backend` accepts test paths. `pnpm check` runs type-check, lint and both test suites.
+
+### Fixed
+- Setup finds a supported Python (3.12 to 3.14) instead of whichever `python3` is first, rebuilds a broken virtual environment and explains what to install. Python 3.11 is refused with a clear message because the backend cannot parse on it.
+- Backend tests and scripts run on Windows. `.gitattributes` keeps LF line endings so the Docker build works from a Windows checkout.
+- The backend address defaults to `127.0.0.1`, where it listens.
+- `pnpm install` no longer warns about ignored build scripts; the unused `format` and `analyze` scripts are gone.
+- Next.js telemetry is off by default and `next dev` no longer writes `AGENTS.md` into the source tree.
