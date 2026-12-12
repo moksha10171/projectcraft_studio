@@ -15,15 +15,19 @@ const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
-  // Select everything and type the new source as one input, as an input method does. (A synthetic paste
-  // event worked only in Chromium: Firefox and WebKit ignored it.) Then wait until the editor shows the
-  // last line, so a replacement that did not happen fails here rather than at a later build.
+  // Select everything and paste the new source through the editor's own paste command, so it is not
+  // auto-indented or bracket-closed as typing would be. (A synthetic paste event worked only in Chromium:
+  // Firefox and WebKit ignored it.) Then check the editor holds exactly that source, so a replacement that
+  // did not take fails here rather than at a later build.
   const replaceSource = async content => {
     await page.locator('.monaco-editor .view-lines').click()
     await page.keyboard.press('ControlOrMeta+A')
-    await page.keyboard.insertText(content)
-    const lastLine = content.trim().split('\n').at(-1).trim()
-    await page.waitForFunction(line => (document.querySelector('.monaco-editor .view-lines')?.textContent || '').replaceAll('\u00a0', ' ').includes(line), lastLine, { timeout: 10_000 })
+    await page.evaluate(text => {
+      const editor = window.monaco?.editor.getEditors().find(candidate => candidate.hasTextFocus())
+      if (!editor) throw new Error('no focused code editor to paste into')
+      editor.trigger('keyboard', 'paste', { text })
+      if (editor.getValue().replaceAll('\r\n', '\n') !== text) throw new Error('the editor did not take the new source')
+    }, content)
   }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
