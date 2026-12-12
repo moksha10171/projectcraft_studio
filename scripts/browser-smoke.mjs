@@ -15,14 +15,15 @@ const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
+  // Select everything and type the new source as one input, as an input method does. (A synthetic paste
+  // event worked only in Chromium: Firefox and WebKit ignored it.) Then wait until the editor shows the
+  // last line, so a replacement that did not happen fails here rather than at a later build.
   const replaceSource = async content => {
     await page.locator('.monaco-editor .view-lines').click()
     await page.keyboard.press('ControlOrMeta+A')
-    await page.locator('.monaco-editor textarea').first().evaluate((element, text) => {
-      const clipboardData = new DataTransfer()
-      clipboardData.setData('text/plain', text)
-      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
-    }, content)
+    await page.keyboard.insertText(content)
+    const lastLine = content.trim().split('\n').at(-1).trim()
+    await page.waitForFunction(line => (document.querySelector('.monaco-editor .view-lines')?.textContent || '').replaceAll('\u00a0', ' ').includes(line), lastLine, { timeout: 10_000 })
   }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

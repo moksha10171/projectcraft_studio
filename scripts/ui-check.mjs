@@ -79,7 +79,8 @@ try {
       await check(page, `${width} ${path}`, { checkTitles: TITLED_PAGES.has(path) })
     }
     const project = await (await page.request.post(origin + '/api/workbench/projects', { data: { name: `UI check ${width}`, template: 'dimmer' } })).json()
-    await page.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
+    // Wait for Studio's first requests to finish before the reload: WebKit reports requests cut off by a reload as page errors.
+    await page.goto(origin + '/studio', { waitUntil: 'networkidle' })
     await page.evaluate(id => localStorage.setItem('projectcraft:last-project', id), project.id)
     await page.reload({ waitUntil: 'networkidle' })
     await page.locator('.monaco-editor').first().waitFor()
