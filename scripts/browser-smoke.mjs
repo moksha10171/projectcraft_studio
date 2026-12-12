@@ -15,18 +15,19 @@ const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
-  // Select everything and paste the new source through the editor's own paste command, so it is not
+  // Select everything and paste the new source, both through the editor itself, so the text is not
   // auto-indented or bracket-closed as typing would be. (A synthetic paste event worked only in Chromium:
   // Firefox and WebKit ignored it.) Then check the editor holds exactly that source, so a replacement that
   // did not take fails here rather than at a later build.
   const replaceSource = async content => {
     await page.locator('.monaco-editor .view-lines').click()
-    await page.keyboard.press('ControlOrMeta+A')
     await page.evaluate(text => {
       const editor = window.monaco?.editor.getEditors().find(candidate => candidate.hasTextFocus())
       if (!editor) throw new Error('no focused code editor to paste into')
+      editor.setSelection(editor.getModel().getFullModelRange())
       editor.trigger('keyboard', 'paste', { text })
-      if (editor.getValue().replaceAll('\r\n', '\n') !== text) throw new Error('the editor did not take the new source')
+      const value = editor.getValue().replaceAll('\r\n', '\n')
+      if (value !== text) throw new Error(`the editor did not take the new source; it holds ${JSON.stringify(value.slice(0, 160))}`)
     }, content)
   }
   const errors = []
