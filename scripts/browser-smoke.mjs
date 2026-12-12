@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { chromium } from 'playwright'
+import { browserName, launchBrowser } from './launch-browser.mjs'
 
 // Use a disposable instance. These checks create projects and run local tools.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
@@ -10,19 +10,37 @@ async function exportBundle(page) {
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   await page.getByRole('menuitem', { name: /ProjectCraft Bundle/ }).click()
 }
-// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+// PLAYWRIGHT_BROWSER picks chromium (default), firefox or webkit; see launch-browser.mjs.
+const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(60_000) // Slow or busy machines need more than Playwright's 30 s.
+  // Select everything and paste the new source, both through the editor itself, so the text is not
+  // auto-indented or bracket-closed as typing would be. (A synthetic paste event worked only in Chromium:
+  // Firefox and WebKit ignored it.) Then check the editor holds exactly that source, so a replacement that
+  // did not take fails here rather than at a later build.
   const replaceSource = async content => {
     await page.locator('.monaco-editor .view-lines').click()
-    await page.keyboard.press('ControlOrMeta+A')
-    await page.locator('.monaco-editor textarea').first().evaluate((element, text) => {
-      const clipboardData = new DataTransfer()
-      clipboardData.setData('text/plain', text)
-      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    await page.evaluate(text => {
+      const editor = window.monaco?.editor.getEditors().find(candidate => candidate.hasTextFocus())
+      if (!editor) throw new Error('no focused code editor to paste into')
+      editor.setSelection(editor.getModel().getFullModelRange())
+      editor.trigger('keyboard', 'paste', { text })
+      const value = editor.getValue().replaceAll('\r\n', '\n')
+      if (value !== text) throw new Error(`the editor did not take the new source; it holds ${JSON.stringify(value.slice(0, 160))}`)
     }, content)
+  }
+  // Put the caret at the end of the file through the editor. (Ctrl+End is the editor's shortcut only where it
+  // thinks it is not on a Mac; Playwright's WebKit looks like Safari on a Mac, where the shortcut is Cmd+Down.)
+  const caretToEnd = async () => {
+    await page.locator('.monaco-editor .view-lines').click()
+    await page.evaluate(() => {
+      const editor = window.monaco?.editor.getEditors().find(candidate => candidate.hasTextFocus())
+      if (!editor) throw new Error('no focused code editor')
+      const model = editor.getModel()
+      const line = model.getLineCount()
+      editor.setPosition({ lineNumber: line, column: model.getLineMaxColumn(line) })
+    })
   }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -92,8 +110,7 @@ try {
   assert.equal(reopened.coreVersion, project.coreVersion)
 
   // Stale results are visible as soon as source changes.
-  await page.locator('.monaco-editor .view-lines').click()
-  await page.keyboard.press('ControlOrMeta+End')
+  await caretToEnd()
   await page.keyboard.insertText('\n// edit after build\n')
   await page.getByText('Edited since the last build', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isEnabled(), true, 'Run stays available and rebuilds')
@@ -191,8 +208,7 @@ try {
     assert.ok(dimmerTrace.some(e => e.pin === 'D9'), 'PWM edges recorded')
 
     // Ctrl/⌘ + Enter inside the editor builds if needed and runs, without typing a new line.
-    await page.locator('.monaco-editor .view-lines').click()
-    await page.keyboard.press('ControlOrMeta+End')
+    await caretToEnd()
     await page.keyboard.insertText('// changed')
     // The edit must have reached the editor, or Run would reuse the last build and never ask for a new one.
     await page.getByText('Edited since the last build', { exact: true }).waitFor({ timeout: 10_000 })
@@ -501,7 +517,7 @@ try {
   await page.getByRole('dialog').waitFor()
   assert.equal(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth), true)
   assert.deepEqual(errors, [])
-  console.log('Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation, servo and buzzer, catalog examples, slow-load dialog, and mobile circuit checks passed.')
+  console.log(`[${browserName}] ` + 'Project creation, local editor, build/availability, firmware capture, stale status, export/import, assistant draft-verify-review loop, serial plotter, LED glow, Raspberry Pi simulation, servo and buzzer, catalog examples, slow-load dialog, and mobile circuit checks passed.')
 } finally {
   await browser.close()
 }

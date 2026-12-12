@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import AxeBuilder from '@axe-core/playwright'
-import { chromium } from 'playwright'
+import { browserName, launchBrowser } from './launch-browser.mjs'
 
 // Automated WCAG checks (axe-core) over the main pages and Studio states. Use a disposable instance.
 // Automated rules catch only part of accessibility; keyboard and screen-reader testing are still needed.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+// PLAYWRIGHT_BROWSER picks chromium (default), firefox or webkit; see launch-browser.mjs.
+const browser = await launchBrowser()
 const failures = []
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
@@ -61,4 +61,4 @@ try {
 const blocking = failures.filter(f => f.impact === 'serious' || f.impact === 'critical')
 if (process.env.A11Y_REPORT) console.log(JSON.stringify(failures, null, 1))
 assert.deepEqual(blocking.map(f => `${f.label}: ${f.rule} (${f.count}) ${f.targets[0]}`), [])
-console.log(`Accessibility check passed: no serious or critical axe violations (${failures.length} lesser findings).`)
+console.log(`[${browserName}] Accessibility check passed: no serious or critical axe violations (${failures.length} lesser findings).`)

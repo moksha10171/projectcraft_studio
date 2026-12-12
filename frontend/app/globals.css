@@ -140,7 +140,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Cursors say what an element does. (Tailwind's reset leaves buttons with the arrow cursor.) */
+  /* Cursors say what an element does. (Tailwind's reset leaves buttons with the arrow cursor,
+     and WebKit leaves links at auto, which only some of its ports draw as a hand.) */
+  a[href],
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [role="tab"],
