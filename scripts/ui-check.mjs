@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { browserName, launchBrowser } from './launch-browser.mjs'
 
 // UI quality checks over the website and Studio. Use a disposable instance: they create projects.
 // Covers input spacing and validation, Title Case labels, cursors, corner radius, minimum text size,
 // horizontal overflow at common widths, and keyboard behaviour.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
-// PLAYWRIGHT_CHANNEL=chrome uses installed Google Chrome; PLAYWRIGHT_EXECUTABLE_PATH any Chromium binary.
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined })
+// PLAYWRIGHT_BROWSER picks chromium (default), firefox or webkit; see launch-browser.mjs.
+const browser = await launchBrowser()
 const WIDTHS = [1440, 1024, 768, 390, 320]
 const PAGES = ['/', '/about', '/faq', '/projects', '/projects/arduino-led-blink', '/categories', '/search', '/resources', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/esp32', '/resources/raspberry-pi', '/resources/components', '/privacy', '/terms', '/cookies']
 // Pages whose headings are the app's own wording (other pages show catalog and hardware names).
@@ -312,4 +312,4 @@ try {
   await browser.close()
 }
 assert.deepEqual(failures, [])
-console.log(`UI check passed: ${PAGES.length} pages and Studio at ${WIDTHS.join(', ')} px, input rules and keyboard behaviour.`)
+console.log(`[${browserName}] UI check passed: ${PAGES.length} pages and Studio at ${WIDTHS.join(', ')} px, input rules and keyboard behaviour.`)

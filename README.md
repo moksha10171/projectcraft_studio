@@ -260,7 +260,9 @@ Case labels, input spacing and validation, tab and Shift+Tab order and visible
 focus. Studio's design tokens are listed at the top of
 `frontend/features/workspace/workbench.css`; use them for new UI. Use `STUDIO_ORIGIN`
 for a different URL, or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google
-Chrome (also used by CI). On Windows, run backend tests with
+Chrome (also used by CI). `PLAYWRIGHT_BROWSER=firefox` or `webkit` runs the same
+three checks on Firefox or on WebKit, Safari's engine (install it first with
+`pnpm exec playwright install firefox` or `webkit`); CI runs all three engines. On Windows, run backend tests with
 `pnpm test:backend` (it finds the right Python on every system; pass test paths to run only those).
 `pnpm check` runs type-check, lint and both test suites in one go.
 
@@ -347,7 +349,7 @@ Run `pnpm check:setup` first: it lists what is ready and the exact command for a
 | "Requests for … are not accepted" | You reached it by a name other than `localhost`. Add it to `PROJECTCRAFT_ALLOWED_HOSTS` and restart. |
 | The assistant says no provider | Studio → Assistant → Configure AI providers, or set a key in `frontend/.env.local` and restart the backend. |
 | Docker build fails on a Windows checkout | Update to a version with `.gitattributes` (LF line endings), then re-clone. |
-| Browser checks cannot find a browser | `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=chrome` or `PLAYWRIGHT_EXECUTABLE_PATH`. |
+| Browser checks cannot find a browser | `pnpm exec playwright install chromium` (or `firefox`, `webkit` to match `PLAYWRIGHT_BROWSER`), or set `PLAYWRIGHT_CHANNEL=chrome` or `PLAYWRIGHT_EXECUTABLE_PATH`. |
 
 Health reporting `needs_config` means no server AI key is set; browser-configured models and non-AI features still work.
 

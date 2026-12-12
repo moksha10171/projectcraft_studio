@@ -26,6 +26,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - New Project preselects the Raspberry Pi when no Arduino compiler is installed, and offers a one-click switch.
 - Python syntax errors carry file, line and column, so Studio marks the line and Problems jumps to it.
 - `pnpm test:backend` accepts test paths. `pnpm check` runs type-check, lint and both test suites.
+- The browser checks (`test:e2e`, `test:a11y`, `test:ui`) run on Firefox or WebKit with `PLAYWRIGHT_BROWSER`; CI runs them on Firefox and WebKit as well as Chrome.
 
 ### Performance
 - Uno simulation: a sketch that switches pins very often (a pin toggled in a tight loop) runs about three times faster, in Studio and in the runner. It fell to about a third of real time before.
