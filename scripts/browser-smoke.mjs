@@ -30,6 +30,18 @@ try {
       if (value !== text) throw new Error(`the editor did not take the new source; it holds ${JSON.stringify(value.slice(0, 160))}`)
     }, content)
   }
+  // Put the caret at the end of the file through the editor. (Ctrl+End is the editor's shortcut only where it
+  // thinks it is not on a Mac; Playwright's WebKit looks like Safari on a Mac, where the shortcut is Cmd+Down.)
+  const caretToEnd = async () => {
+    await page.locator('.monaco-editor .view-lines').click()
+    await page.evaluate(() => {
+      const editor = window.monaco?.editor.getEditors().find(candidate => candidate.hasTextFocus())
+      if (!editor) throw new Error('no focused code editor')
+      const model = editor.getModel()
+      const line = model.getLineCount()
+      editor.setPosition({ lineNumber: line, column: model.getLineMaxColumn(line) })
+    })
+  }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   for (const path of ['/', '/resources', '/projects', '/studio']) {
@@ -98,8 +110,7 @@ try {
   assert.equal(reopened.coreVersion, project.coreVersion)
 
   // Stale results are visible as soon as source changes.
-  await page.locator('.monaco-editor .view-lines').click()
-  await page.keyboard.press('ControlOrMeta+End')
+  await caretToEnd()
   await page.keyboard.insertText('\n// edit after build\n')
   await page.getByText('Edited since the last build', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Run', exact: true }).isEnabled(), true, 'Run stays available and rebuilds')
@@ -197,8 +208,7 @@ try {
     assert.ok(dimmerTrace.some(e => e.pin === 'D9'), 'PWM edges recorded')
 
     // Ctrl/⌘ + Enter inside the editor builds if needed and runs, without typing a new line.
-    await page.locator('.monaco-editor .view-lines').click()
-    await page.keyboard.press('ControlOrMeta+End')
+    await caretToEnd()
     await page.keyboard.insertText('// changed')
     // The edit must have reached the editor, or Run would reuse the last build and never ask for a new one.
     await page.getByText('Edited since the last build', { exact: true }).waitFor({ timeout: 10_000 })
