@@ -25,7 +25,16 @@ project catalog. They have no invented ratings, views or download counts.
   same way. Draws a frame, a greeting and a bar that grows each second. Needs
   `arduino-cli lib install "Adafruit SSD1306@2.5.18"`, which also installs Adafruit GFX and BusIO.
 
-The two display examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
+- **Arduino light and temperature:** Uno with a photoresistor (LDR) module and an NTC temperature module, both
+  powered from 5V and GND. AO goes to A0, DO to D2 and the temperature module's OUT to A1. Prints the light level
+  in lux, whether it is dark, and the temperature in °C; the built-in LED comes on in the dark. Set the readings
+  with each sensor's slider in Studio, or with `--sensor ldr=20 --sensor ntc=30` on the command line.
+
+- **Arduino distance:** a parking sensor. Uno with an HC-SR04 ultrasonic module on 5V and GND, TRIG on D9 and ECHO on
+  D8. Every 100 ms it sends a 10 µs ping, times the echo with `pulseInLong()` and prints the distance in cm; the built-in
+  LED comes on closer than 20 cm. Move the object with the sensor's slider in Studio, or with `--sensor sonar=12`.
+
+The two display examples and the two sensor examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
 Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
 They are not in the Studio catalog yet.
 

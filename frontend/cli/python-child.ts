@@ -16,7 +16,7 @@ import type { TraceEvent } from '../features/project/types'
 import { PythonEngine, type PyodideLike } from '../features/execution/python-engine'
 import { runBatch } from '../features/execution/batch'
 
-export interface PythonRequest { files: { name: string; content: string }[]; seconds: number; inputs: Record<number, boolean> }
+export interface PythonRequest { files: { name: string; content: string }[]; seconds: number; inputs: Record<number, boolean>; /** Pins a sensor drives high rather than lets go. */ driven?: number[]; /** Ultrasonic distance sensors. */ rangers?: { trig: number; echo: number; cm: number }[] }
 export type PythonResult = { events: TraceEvent[]; durationUs: number; dropped: number; notice?: string; error?: string; wallMs?: number; startMs?: number; memoryMb?: number } | { failure: string }
 
 interface Pyodide extends PyodideLike { unregisterJsModule(name: string): void }
@@ -62,7 +62,7 @@ async function main() {
   const ready = performance.now()
   // The engine runs the whole script when it is created and replays the result as time advances, so the
   // simulation's time is creation and replay together.
-  const engine = await PythonEngine.create(request.files, async () => pyodide, request.inputs, request.seconds)
+  const engine = await PythonEngine.create(request.files, async () => pyodide, request.inputs, request.seconds, request.driven, request.rangers)
   const batch = runBatch(engine, request.seconds)
   // The child's own memory, with Pyodide loaded, is what a run costs on the Pi side.
   const result: PythonResult = { ...batch, error: engine.error, wallMs: performance.now() - ready, startMs: ready - started, memoryMb: megabytes(process.memoryUsage().rss) }

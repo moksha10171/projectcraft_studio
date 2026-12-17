@@ -30,6 +30,7 @@ Options:
   --challenge <id>       Fail unless the run completes this challenge (repeatable): ${CHALLENGES.map(c => c.id).join(', ')}
   --press <part>         Hold this push-button down for the whole run (repeatable)
   --pot <part>=<0..1>    Set a potentiometer's position (repeatable; default 0.5)
+  --sensor <part>=<n>    Set a sensor's reading: lux for a light sensor, °C for a temperature sensor, 1 or 0 for a motion sensor, cm for a distance sensor (repeatable)
   --min-speed <x>        Fail unless the simulation runs at least x times real time (1 is real time)
   --max-memory <MB>      Fail if the simulating process uses more than this much memory
   --vcd <file>           Write the recorded pin activity as a VCD file for GTKWave or PulseView
@@ -50,7 +51,7 @@ export function parseArguments(argv: string[]): Arguments | 'help' {
   if (!argv.length || argv.includes('-h') || argv.includes('--help')) return 'help'
   const [command, ...rest] = argv
   if (command !== 'run') throw new UsageError(`Unknown command "${command}". Try: pnpm projectcraft run <bundle.json | folder> or pnpm projectcraft batch <list.txt>`)
-  const parsed: Arguments = { target: '', seconds: 5, challenges: [], expectSerial: [], expectLcd: [], expectDisplay: [], press: [], pots: {}, json: false }
+  const parsed: Arguments = { target: '', seconds: 5, challenges: [], expectSerial: [], expectLcd: [], expectDisplay: [], press: [], pots: {}, sensors: {}, json: false }
   for (let i = 0; i < rest.length; i++) {
     const option = rest[i]
     const value = () => {
@@ -72,6 +73,10 @@ export function parseArguments(argv: string[]): Arguments | 'help' {
       const [id, position] = value().split('=')
       if (!id || position === undefined || position.trim() === '') throw new UsageError('--pot takes <part>=<position>, for example --pot pot1=0.25')
       parsed.pots[id] = Number(position)
+    } else if (option === '--sensor') {
+      const [id, reading] = value().split('=')
+      if (!id || reading === undefined || reading.trim() === '') throw new UsageError('--sensor takes <part>=<reading>, for example --sensor light1=50')
+      parsed.sensors![id] = Number(reading)
     } else if (option === '--min-speed') parsed.minSpeed = Number(value())
     else if (option === '--max-memory') parsed.maxMemoryMb = Number(value())
     else if (option === '--vcd') parsed.vcd = value()

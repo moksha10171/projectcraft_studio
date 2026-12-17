@@ -231,3 +231,53 @@ def test_two_displays_on_one_address_clash():
               net('v', 'board:5V', 'lcd1:VCC', 'lcd2:VCC'), net('g', 'board:GND', 'lcd1:GND', 'lcd2:GND')]
     result = check_wiring(project(LCD_CODE, [LCD, {**LCD, 'id': 'lcd2'}], shared))
     assert codes(result) == ['i2c-address-clash']
+
+
+LIGHT = {'id': 'ldr', 'kind': 'light', 'label': 'Light Sensor', 'value': '500 lux'}
+TEMPERATURE = {'id': 'ntc', 'kind': 'temperature', 'label': 'Temperature Sensor', 'value': '24 °C'}
+SENSOR_CODE = 'void setup(){ Serial.begin(9600); pinMode(2, INPUT); }\nvoid loop(){ Serial.println(analogRead(A0)); Serial.println(analogRead(A1)); Serial.println(digitalRead(2)); }\n'
+
+
+def sensor_nets(power=True, light_out='board:A0'):
+    nets = [net('a0', light_out, 'ldr:AO'), net('a1', 'board:A1', 'ntc:OUT'), net('d2', 'board:D2', 'ldr:DO')]
+    return nets + ([net('v', 'board:5V', 'ldr:VCC', 'ntc:VCC'), net('g', 'board:GND', 'ldr:GND', 'ntc:GND')] if power else [])
+
+
+def test_powered_sensors_on_analog_inputs_are_clean():
+    result = check_wiring(project(SENSOR_CODE, [LIGHT, TEMPERATURE], sensor_nets()))
+    assert result['findings'] == [], result['findings']
+
+
+def test_an_unpowered_sensor_is_reported():
+    result = check_wiring(project(SENSOR_CODE, [LIGHT, TEMPERATURE], sensor_nets(power=False)))
+    assert codes(result) == ['sensor-unpowered', 'sensor-unpowered']
+    light = next(f for f in result['findings'] if 'ldr' in f['message'])
+    assert 'read on A0, D2' in light['message'] and 'VCC to 5V or 3V3 and GND to GND' in light['message']
+
+
+def test_an_analog_sensor_output_on_a_digital_pin_is_reported():
+    code = SENSOR_CODE.replace('analogRead(A0)', 'digitalRead(7)')
+    result = check_wiring(project(code, [LIGHT, TEMPERATURE], sensor_nets(light_out='board:D7')))
+    assert codes(result) == ['sensor-not-analog']
+    assert 'AO goes to D7' in result['findings'][0]['message']
+
+
+def test_an_unpowered_motion_sensor_is_reported():
+    motion = {'id': 'pir', 'kind': 'motion', 'label': 'Motion Sensor'}
+    code = 'void setup(){ pinMode(3, INPUT); }\nvoid loop(){ digitalRead(3); }\n'
+    powered = [net('o', 'board:D3', 'pir:OUT'), net('v', 'board:5V', 'pir:VCC'), net('g', 'board:GND', 'pir:GND')]
+    assert check_wiring(project(code, [motion], powered))['findings'] == []
+    result = check_wiring(project(code, [motion], powered[:1]))
+    assert codes(result) == ['sensor-unpowered'] and 'Motion Sensor (pir) is read on D3' in result['findings'][0]['message']
+
+
+def test_a_distance_sensor_needs_power_and_digital_pins():
+    sonar = {'id': 'sonar', 'kind': 'distance', 'label': 'Distance Sensor', 'value': '100 cm'}
+    code = 'void setup(){ pinMode(9, OUTPUT); pinMode(8, INPUT); }\nvoid loop(){ digitalWrite(9, HIGH); delayMicroseconds(10); digitalWrite(9, LOW); pulseIn(8, HIGH); }\n'
+    wired = [net('t', 'board:D9', 'sonar:TRIG'), net('e', 'board:D8', 'sonar:ECHO'), net('v', 'board:5V', 'sonar:VCC'), net('g', 'board:GND', 'sonar:GND')]
+    assert check_wiring(project(code, [sonar], wired))['findings'] == []
+    result = check_wiring(project(code, [sonar], wired[:2]))
+    assert codes(result) == ['sensor-unpowered'] and 'Distance Sensor (sonar) is read on D8, D9' in result['findings'][0]['message']
+    analog = [net('t', 'board:A0', 'sonar:TRIG'), *wired[1:]]
+    result = check_wiring(project(code.replace('9', '14'), [sonar], analog))
+    assert 'distance-not-digital' in codes(result) and 'TRIG or ECHO on A0' in next(f for f in result['findings'] if f['code'] == 'distance-not-digital')['message']

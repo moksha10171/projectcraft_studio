@@ -16,7 +16,7 @@ BOARDS = {
 }
 PORTS = {'led': ['A', 'K'], 'resistor': ['1', '2'], 'button': ['1', '2'], 'potentiometer': ['1', 'W', '2'],
          'servo': ['SIG', 'VCC', 'GND'], 'buzzer': ['+', '-'], 'lcd': ['GND', 'VCC', 'SDA', 'SCL'],
-         'oled': ['GND', 'VCC', 'SCL', 'SDA']}
+         'oled': ['GND', 'VCC', 'SCL', 'SDA'], 'light': ['VCC', 'GND', 'DO', 'AO'], 'temperature': ['VCC', 'OUT', 'GND'], 'motion': ['VCC', 'OUT', 'GND'], 'distance': ['VCC', 'TRIG', 'ECHO', 'GND']}
 
 
 class Contract(BaseModel):
@@ -50,7 +50,7 @@ class Source(Contract):
 
 class Part(Contract):
     id: str = Field(pattern=r'^[a-z][a-z0-9_-]{0,40}$')
-    kind: Literal['led', 'resistor', 'button', 'potentiometer', 'servo', 'buzzer', 'lcd', 'oled']
+    kind: Literal['led', 'resistor', 'button', 'potentiometer', 'servo', 'buzzer', 'lcd', 'oled', 'light', 'temperature', 'motion', 'distance']
     label: Name
     x: float = Field(default=500, ge=0, le=4000)
     y: float = Field(default=180, ge=0, le=4000)

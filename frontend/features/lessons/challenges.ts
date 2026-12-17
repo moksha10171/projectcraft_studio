@@ -18,6 +18,27 @@ function blinks(pin: string, hertz: number, duty: number) {
   }
 }
 
+/** A light sensor's AO on A0 reads above half the supply in the dark, below about 100 lux. */
+const DARK_VOLTS = 2.5, SETTLE_US = 600_000
+
+/** D13 follows the light sensor on A0: on while dark, off while bright, judged 0.6 s after each change of light. */
+function nightLight(events: TraceEvent[]): Outcome {
+  const end = events.reduce((last, e) => Math.max(last, e.timeUs), 0)
+  const light = events.filter(e => e.pin === 'A0' && e.volts !== undefined), led = events.filter(e => e.pin === 'D13' && e.value !== undefined)
+  const ledAt = (time: number) => led.filter(e => e.timeUs <= time).at(-1)?.value ?? 0
+  let lit = false, unlit = false
+  for (const [i, change] of light.entries()) {
+    const settled = change.timeUs + SETTLE_US
+    if (settled > (light[i + 1]?.timeUs ?? end)) continue
+    const dark = change.volts! > DARK_VOLTS, on = ledAt(settled) === 1
+    if (dark !== on) return { done: false, detail: `${dark ? 'It was dark' : 'It was bright'} (A0 at ${change.volts} V) but D13 was ${on ? 'on' : 'off'} 0.6 s later.` }
+    if (dark) lit = true; else unlit = true
+  }
+  if (!light.length) return { done: false, detail: 'Nothing is driving A0. Wire the light sensor\'s AO to A0, VCC to 5V and GND to GND.' }
+  return lit && unlit ? { done: true, detail: 'D13 came on in the dark and went off in the light.' }
+    : { done: false, detail: `So far D13 was right ${lit ? 'in the dark' : unlit ? 'in the light' : 'nowhere yet'}. Move the light slider ${lit ? 'up to bright' : 'down to dark'} and hold it there for a second.` }
+}
+
 export const CHALLENGES: Challenge[] = [
   { id: 'uno-faster', board: 'uno', title: 'Blink Faster', goal: 'Blink the built-in LED (D13) twice per second, on and off for equal times.', hint: 'One cycle is one on time plus one off time, and delay() counts milliseconds.', check: blinks('D13', 2, 50) },
   { id: 'uno-flash', board: 'uno', title: 'Short Flash', goal: 'Flash D13 once per second, lit for only a tenth of each second.', hint: 'The two delays do not have to be equal.', check: blinks('D13', 1, 10) },
@@ -26,5 +47,6 @@ export const CHALLENGES: Challenge[] = [
     const done = lines.join('\n').includes('1\n2\n3\n4\n5\n')
     return { done, detail: done ? 'All five numbers arrived in order.' : 'The lines 1, 2, 3, 4, 5 have not appeared in order yet.' }
   } },
+  { id: 'uno-night-light', board: 'uno', title: 'Night Light', goal: 'With a light sensor\'s AO on A0, turn the built-in LED (D13) on while it is dark and off while it is bright. While it runs, move the light slider down to dark and back up.', hint: 'analogRead(A0) rises as it gets darker; about 512 is the line between dark and bright.', check: nightLight },
   { id: 'pi-faster', board: 'pi4', title: 'Blink From Python', goal: 'Blink an LED on GPIO17 five times per second, on and off for equal times.', hint: 'Five cycles per second means each half lasts 0.1 seconds.', check: blinks('GPIO17', 5, 50) },
 ]

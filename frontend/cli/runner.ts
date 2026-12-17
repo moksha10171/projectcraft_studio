@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, buttonInputs, displaySpecs, displayWiring } from '../features/circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
+import { isSensor, SENSORS } from '../features/circuit/sensors'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { fromWokwiDiagram } from '../features/project/wokwi'
@@ -58,6 +59,8 @@ export interface RunOptions {
   press: string[]
   /** Potentiometer positions, by part id, from 0 to 1. */
   pots: Record<string, number>
+  /** Sensor readings, by part id: lux for a light sensor, °C for a temperature sensor, 1 or 0 for a motion sensor. */
+  sensors?: Record<string, number>
   /** Fail unless the simulation ran at least this many simulated seconds per real second. */
   minSpeed?: number
   /** Fail if the simulating process used more than this many megabytes. */
@@ -140,13 +143,15 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
   if (!SIMULATED_BOARDS.has(project.boardId)) return { ...none, check: { name: 'Simulation', status: 'skipped', summary: `${project.boardId} projects are compiled only; Studio simulates the Uno and the Raspberry Pi`, details: [] } }
   if (build.status !== 'passed') return { ...none, check: { name: 'Simulation', status: 'skipped', summary: build.status === 'unavailable' ? 'Not run because the project could not be built here' : 'Not run because the build failed', details: [] } }
   const circuit: Circuit = project.circuit || { parts: [], nets: [] }
-  const inputs = buttonInputs(circuit, new Set(options.press))
+  const controls = { ...options.pots, ...options.sensors }
+  const inputs = digitalInputs(circuit, new Set(options.press), controls)
   if (project.boardId === 'uno') {
     if (!build.artifact?.content) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: 'The build produced no firmware to run', details: [] } }
     const specs = displaySpecs(circuit, 'uno'), screens = specs.map(createDisplay)
     const engine = new UnoEngine(build.artifact.content, screens)
     for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
-    for (const [channel, volts] of Object.entries(analogInputs(circuit, options.pots))) engine.analog(Number(channel), volts)
+    for (const [channel, volts] of Object.entries(analogInputs(circuit, controls))) engine.analog(Number(channel), volts)
+    for (const { trig, echo, cm } of rangers(circuit, controls)) engine.ranger(trig, echo, cm)
     const result = runBatch(engine, options.seconds)
     const details = [result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
     const wiring = displayWiring(circuit, 'uno'), labels = new Map(circuit.parts.map(p => [p.id, p.label]))
@@ -158,7 +163,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
     const cost = performanceOf(result.durationUs, result.wallMs, megabytes(process.memoryUsage().rss))
     return { events: result.events, durationUs: result.durationUs, displays, performance: cost, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
   }
-  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs })
+  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs, driven: drivenPins(circuit, controls), rangers: rangers(circuit, controls) })
   if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
   const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
   // The traceback is in the serial output already; the summary carries its last line.
@@ -182,6 +187,12 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
   if (limit && options.seconds > limit) throw new UsageError(`--seconds can be at most ${limit} for ${project.boardId}`)
   for (const id of options.press) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'button')) throw new UsageError(`--press ${id}: the circuit has no button with that id`)
   for (const id of Object.keys(options.pots)) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'potentiometer')) throw new UsageError(`--pot ${id}: the circuit has no potentiometer with that id`)
+  for (const [id, reading] of Object.entries(options.sensors || {})) {
+    const part = project.circuit?.parts.find(p => p.id === id)
+    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion or distance sensor with that id`)
+    const { min, max, unit } = SENSORS[part.kind]
+    if (!(reading >= min && reading <= max)) throw new UsageError(`--sensor ${id} must be between ${min} and ${max} ${unit}`)
+  }
 
   const checks = [buildCheck(build), wiringCheck(wiring)]
   const run = await simulate(project, build, options, deps)

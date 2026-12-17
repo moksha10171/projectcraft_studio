@@ -143,3 +143,21 @@ test('per-frame pin levels report PWM duty without relying on the retained trace
   engine.advance(160_000)
   assert.equal(engine.levels().D9, 0)
 })
+
+test('a distance sensor answers a TRIG pulse of 10 µs or more with an ECHO 58 µs long per centimetre', () => {
+  // SBI DDRB,1 (D9 out); SBI PORTB,1; LDI r16,N; loop: DEC r16; BRNE loop; CBI PORTB,1; RJMP . (D9 high for about 3N cycles)
+  const ping = (loops: number, cm: number) => {
+    const engine = new UnoEngine(program([0x9a21, 0x9a29, 0xe000 | ((loops & 0xf0) << 4) | (loops & 0x0f), 0x950a, 0xf7f1, 0x9829, 0xcfff]))
+    engine.ranger(9, 8, cm)
+    engine.run(20_000)
+    const events = engine.drain()
+    const fell = events.find(e => e.pin === 'D9' && e.value === 0 && e.timeUs > 0)!
+    return { fell: fell.timeUs, echo: events.filter(e => e.pin === 'D8').map((e): [number, number] => [e.value ?? -1, Math.round(e.timeUs - fell.timeUs)]), engine }
+  }
+  const { echo } = ping(70, 100) // about 13 µs
+  assert.ok(echo[0][0] === 0 && echo[0][1] < 0, 'ECHO starts low when the sensor is connected')
+  assert.deepEqual(echo.slice(1), [[1, 200], [0, 200 + 5800]])
+  assert.deepEqual(ping(20, 100).echo.filter(([value]) => value === 1), [], 'a 4 µs pulse is too short to start a ping')
+  assert.deepEqual(ping(70, 2).echo.slice(1), [[1, 200], [0, 316]])
+  assert.throws(() => ping(70, 100).engine.ranger(14, 8, 10), /D0–D13/)
+})

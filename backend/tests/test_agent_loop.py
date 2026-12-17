@@ -257,7 +257,8 @@ async def test_run_simulation_goes_to_the_browser_and_the_agent_reads_measuremen
 async def test_run_simulation_validates_inputs_and_reports_failures_precisely(client):
     project = create(client, 'dimmer')
     script = Script({'calls': [('RUN_SIMULATION', {'seconds': 99}), ('RUN_SIMULATION', {'pots': {'nope': 0.5}}), ('RUN_SIMULATION', {'pots': {'pot1': 2}}),
-                               ('RUN_SIMULATION', {'hold': ['pot1']}), ('RUN_SIMULATION', {'seconds': 'x'})]}, {'text': 'ok'})
+                               ('RUN_SIMULATION', {'hold': ['pot1']}), ('RUN_SIMULATION', {'seconds': 'x'}),
+                               ('RUN_SIMULATION', {'sensors': [{'part': 'pot1', 'reading': 50}]}), ('RUN_SIMULATION', {'sensors': {'pot1': 50}})]}, {'text': 'ok'})
     events, requests = await run_with_browser(project['id'], script, None)
     assert not requests
     results = script.results(1)
@@ -266,6 +267,8 @@ async def test_run_simulation_validates_inputs_and_reports_failures_precisely(cl
     assert 'from 0 to 1' in results[2]
     assert 'pot1 is not a button' in results[3] and 'Buttons: none' in results[3]
     assert 'must be a number' in results[4]
+    assert 'pot1 is not a light, temperature, motion or distance sensor' in results[5] and 'Sensors: none' in results[5]
+    assert 'list of {part, reading}' in results[6]
 
 
 @pytest.mark.asyncio
