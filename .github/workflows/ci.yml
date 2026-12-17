@@ -180,7 +180,10 @@ jobs:
       - if: runner.os == 'Windows'
         shell: cmd
         run: run.cmd --setup-only
-      - run: .tools/arduino-cli/arduino-cli compile --fqbn arduino:avr:uno examples/arduino-distance
+      # arduino-cli wants the sketch file named after its folder; the examples keep theirs as sketch.ino.
+      - run: |
+          mkdir -p .tools/sketch && cp examples/arduino-distance/sketch.ino .tools/sketch/
+          .tools/arduino-cli/arduino-cli compile --fqbn arduino:avr:uno .tools/sketch
         shell: bash
 
   containers:
