@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Settings, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
+import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Expand, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Settings, Shrink, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -91,6 +91,14 @@ export default function Workbench() {
   const [run, setRun] = useState<Run | null>(null), [builder, setBuilder] = useState<'build' | 'run' | null>(null), [buildSeconds, setBuildSeconds] = useState(0)
   const [removed, setRemoved] = useState<{ projectId: string; text: string; before: Circuit; after: string } | null>(null)
   const [surface, setSurface] = useState<'code' | 'circuit' | 'results'>('code'), [results, setResults] = useState('problems'), [assistant, setAssistant] = useState(false)
+  // The circuit takes the editor's place on wide screens; Escape gives the editor back.
+  const [circuitExpanded, setCircuitExpanded] = useState(false)
+  useEffect(() => {
+    if (!circuitExpanded) return
+    const leave = (event: KeyboardEvent) => { if (event.key === 'Escape' && !(event.target as Element | null)?.closest('[role=dialog]')) setCircuitExpanded(false) }
+    window.addEventListener('keydown', leave)
+    return () => window.removeEventListener('keydown', leave)
+  }, [circuitExpanded])
   const [railOpen, setRailOpen] = useState(false)
   const [wiring, setWiring] = useState<WiringReport | null>(null), [wiringError, setWiringError] = useState('')
   const [dialog, setDialog] = useState(false), [settingsOpen, setSettingsOpen] = useState(false)
@@ -472,12 +480,12 @@ export default function Workbench() {
         {building && <div className="build-progress" role="progressbar" aria-label="Build in progress" />}
         <div className="mobile-surfaces" role="tablist" aria-label="Work Surface">{([['code', 'Code', Code2], ['circuit', 'Circuit', CircuitBoard], ['results', 'Results', History]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={surface === id} onClick={() => setSurface(id)}><Icon size={15} />{label}</button>)}</div>
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
-          <div className={`work-surfaces surface-${surface}`}>
+          <div className={`work-surfaces surface-${surface}${circuitExpanded ? ' circuit-expanded' : ''}`}>
             <section className="code-surface" id="workbench-editor" aria-label="Code Editor" tabIndex={-1}><div className="surface-title"><span><Code2 size={15} />{currentFile?.name}</span><span>{currentFile?.name.endsWith('.py') ? 'Python' : 'Arduino C++'} · Revision {project?.revision}</span></div>
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} controls={pots} onControl={pot} onChange={editCircuit} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit{running && <span className="execution-label">● Simulating</span>}</span><button type="button" className="icon-button surface-expand" aria-pressed={circuitExpanded} aria-label={circuitExpanded ? 'Show the Code Editor' : 'Expand Circuit'} title={circuitExpanded ? 'Show the code editor again (Esc)' : 'Give the circuit the full width'} onClick={() => setCircuitExpanded(value => !value)}>{circuitExpanded ? <Shrink size={15} /> : <Expand size={15} />}</button></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} controls={pots} onControl={pot} onChange={editCircuit} />}</section>
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
