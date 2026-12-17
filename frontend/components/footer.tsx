@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Github, Heart, Key, BookOpen } from "lucide-react"
+import { Heart, Key, BookOpen } from "lucide-react"
+import { GithubIcon } from "@/components/github-icon"
 import { ReportIssueDialog } from "@/components/report-issue-dialog"
 import { Logo } from "@/components/logo"
 import { BetaBadge } from "@/components/beta-badge"
@@ -37,7 +38,7 @@ export function Footer() {
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-smooth hover:bg-primary hover:text-primary-foreground"
               aria-label="View source on GitHub"
             >
-              <Github className="h-4 w-4" />
+              <GithubIcon className="h-4 w-4" />
             </Link>
           </div>
 
