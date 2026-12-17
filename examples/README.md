@@ -31,7 +31,7 @@ project catalog. They have no invented ratings, views or download counts.
   with each sensor's slider in Studio, or with `--sensor ldr=20 --sensor ntc=30` on the command line.
 
 - **Arduino distance:** a parking sensor. Uno with an HC-SR04 ultrasonic module on 5V and GND, TRIG on D9 and ECHO on
-  D8. Every 100 ms it sends a 10 µs ping, times the echo with `pulseIn()` and prints the distance in cm; the built-in
+  D8. Every 100 ms it sends a 10 µs ping, times the echo with `pulseInLong()` and prints the distance in cm; the built-in
   LED comes on closer than 20 cm. Move the object with the sensor's slider in Studio, or with `--sensor sonar=12`.
 
 The two display examples and the two sensor examples are Wokwi project folders: each has a `diagram.json` with its circuit, which

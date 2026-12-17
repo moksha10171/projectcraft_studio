@@ -19,7 +19,9 @@ void loop() {
   digitalWrite(TRIG_PIN, HIGH);
   delayMicroseconds(10);
   digitalWrite(TRIG_PIN, LOW);
-  unsigned long echo = pulseIn(ECHO_PIN, HIGH, 30000UL);  // 0 when nothing answers within 30 ms
+  // pulseInLong times the echo with micros(). pulseIn counts loop turns instead, and the millis() timer interrupt
+  // steals some of them, so on a real Uno too it reads a long echo a few centimetres short (398 cm for 400 cm).
+  unsigned long echo = pulseInLong(ECHO_PIN, HIGH, 30000UL);  // 0 when nothing answers within 30 ms
   if (echo == 0) {
     Serial.println("No echo");
   } else {
