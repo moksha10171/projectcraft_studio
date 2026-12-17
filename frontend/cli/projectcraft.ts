@@ -30,7 +30,7 @@ Options:
   --challenge <id>       Fail unless the run completes this challenge (repeatable): ${CHALLENGES.map(c => c.id).join(', ')}
   --press <part>         Hold this push-button down for the whole run (repeatable)
   --pot <part>=<0..1>    Set a potentiometer's position (repeatable; default 0.5)
-  --sensor <part>=<n>    Set a sensor's reading: lux for a light sensor, °C for a temperature sensor (repeatable)
+  --sensor <part>=<n>    Set a sensor's reading: lux for a light sensor, °C for a temperature sensor, 1 or 0 for a motion sensor (repeatable)
   --min-speed <x>        Fail unless the simulation runs at least x times real time (1 is real time)
   --max-memory <MB>      Fail if the simulating process uses more than this much memory
   --vcd <file>           Write the recorded pin activity as a VCD file for GTKWave or PulseView

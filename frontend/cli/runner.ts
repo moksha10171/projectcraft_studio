@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, digitalInputs, displaySpecs, displayWiring } from '../features/circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs, displayWiring, drivenPins } from '../features/circuit/graph'
 import { isSensor, SENSORS } from '../features/circuit/sensors'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
@@ -59,7 +59,7 @@ export interface RunOptions {
   press: string[]
   /** Potentiometer positions, by part id, from 0 to 1. */
   pots: Record<string, number>
-  /** Sensor readings, by part id: lux for a light sensor, °C for a temperature sensor. */
+  /** Sensor readings, by part id: lux for a light sensor, °C for a temperature sensor, 1 or 0 for a motion sensor. */
   sensors?: Record<string, number>
   /** Fail unless the simulation ran at least this many simulated seconds per real second. */
   minSpeed?: number
@@ -162,7 +162,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
     const cost = performanceOf(result.durationUs, result.wallMs, megabytes(process.memoryUsage().rss))
     return { events: result.events, durationUs: result.durationUs, displays, performance: cost, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
   }
-  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs })
+  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs, driven: drivenPins(circuit, controls) })
   if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
   const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
   // The traceback is in the serial output already; the summary carries its last line.
@@ -188,7 +188,7 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
   for (const id of Object.keys(options.pots)) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'potentiometer')) throw new UsageError(`--pot ${id}: the circuit has no potentiometer with that id`)
   for (const [id, reading] of Object.entries(options.sensors || {})) {
     const part = project.circuit?.parts.find(p => p.id === id)
-    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light or temperature sensor with that id`)
+    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature or motion sensor with that id`)
     const { min, max, unit } = SENSORS[part.kind]
     if (!(reading >= min && reading <= max)) throw new UsageError(`--sensor ${id} must be between ${min} and ${max} ${unit}`)
   }

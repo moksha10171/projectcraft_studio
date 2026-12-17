@@ -1,5 +1,5 @@
 import type { Circuit, TraceEvent } from '../project/types'
-import { analogInputs, digitalInputs, displaySpecs } from '../circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs, drivenPins } from '../circuit/graph'
 import type { DisplayState } from './i2c'
 
 export interface SimulationRequest {
@@ -28,7 +28,7 @@ export function simulateHeadless(request: SimulationRequest, timeoutMs = 80_000)
     worker.postMessage({
       type: 'load', board: request.board, hex: request.hex, files: request.files, batchSeconds: request.seconds,
       displays: displaySpecs(request.circuit, request.board),
-      inputs: digitalInputs(request.circuit, new Set(request.hold), request.pots), analog: analogInputs(request.circuit, request.pots),
+      inputs: digitalInputs(request.circuit, new Set(request.hold), request.pots), driven: drivenPins(request.circuit, request.pots), analog: analogInputs(request.circuit, request.pots),
     })
   })
 }

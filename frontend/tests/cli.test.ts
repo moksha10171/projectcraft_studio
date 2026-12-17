@@ -87,7 +87,7 @@ test('speed and memory budgets: --min-speed and --max-memory', async () => {
   assert.deepEqual([parsed.minSpeed, parsed.maxMemoryMb], [2.5, 300])
 })
 
-test('--sensor sets a light or temperature reading and is checked against the circuit', async () => {
+test('--sensor sets a sensor reading and is checked against the circuit', async () => {
   const parsed = parseArguments(['run', 'x', '--sensor', 'ldr=50', '--sensor', 'ntc=31.5'])
   assert.ok(parsed !== 'help')
   assert.deepEqual(parsed.sensors, { ldr: 50, ntc: 31.5 })
@@ -99,7 +99,7 @@ test('--sensor sets a light or temperature reading and is checked against the ci
   const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { ldr: 10 } }, deps)
   assert.ok(report.events.some(e => e.pin === 'A0' && e.volts === 4.167), 'the reading reaches A0')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { ldr: 1e6 } }, deps), /--sensor ldr must be between 0.1 and 100000 lux/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light or temperature sensor with that id/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature or motion sensor with that id/)
 })
 
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {

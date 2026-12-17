@@ -11,7 +11,7 @@ let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
-const waitingInputs = new Map<number, boolean>(), waitingAnalog = new Map<number, number>()
+const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>()
 const waitingText: string[] = []
 // I2C displays in the circuit, with the version each one last sent, so a frame carries only what changed.
 let screens: { id: string; display: Display; sent: number }[] = []
@@ -42,11 +42,11 @@ async function loadInterpreter(): Promise<PyodideLike> {
   lockdown(self.navigator, BLOCKED_NAVIGATOR)
   return interpreter
 }
-async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean> }): Promise<Engine> {
+async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[] }): Promise<Engine> {
   if (data.board === 'pi4') {
     postMessage({ type: 'status', message: 'Starting the Python interpreter…' })
     const inputs = Object.fromEntries(Object.entries(data.inputs || {}).map(([pin, high]) => [pin, Boolean(high)]))
-    return PythonEngine.create(data.files || [], loadInterpreter, inputs)
+    return PythonEngine.create(data.files || [], loadInterpreter, inputs, undefined, data.driven || [])
   }
   screens = (data.displays || []).map(spec => ({ id: spec.id, display: createDisplay(spec), sent: -1 }))
   const uno = new UnoEngine(data.hex || '', screens.map(s => s.display))
@@ -63,7 +63,7 @@ self.onmessage = async ({ data }) => {
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
-      for (const [pin, high] of waitingInputs) engine.input(pin, high)
+      for (const [pin, [high, driven]] of waitingInputs) engine.input(pin, high, driven)
       waitingInputs.clear()
       for (const [channel, volts] of Object.entries(data.analog || {})) engine.analog?.(Number(channel), Number(volts))
       for (const [channel, volts] of waitingAnalog) engine.analog?.(channel, volts)
@@ -73,7 +73,7 @@ self.onmessage = async ({ data }) => {
         postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds), displays: changedScreens(true) ?? {} }); engine = null; return
       }
       running = true; postMessage({ type: 'started' }); tick()
-    } else if (data.type === 'input') { if (engine) engine.input(data.pin, data.high); else waitingInputs.set(data.pin, data.high) }
+    } else if (data.type === 'input') { if (engine) engine.input(data.pin, data.high, Boolean(data.driven)); else waitingInputs.set(data.pin, [data.high, Boolean(data.driven)]) }
     else if (data.type === 'analog') { if (engine) engine.analog?.(data.channel, data.volts); else waitingAnalog.set(data.channel, data.volts) }
     else if (data.type === 'serial') { if (engine) type(data.text); else waitingText.push(data.text) }
     else if (data.type === 'pause') stop()

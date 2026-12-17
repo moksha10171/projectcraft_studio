@@ -24,8 +24,8 @@ from app.services.experiments import get_project, propose_files
 from app.agent.settings import AGENT_TOOL_RESULT_MAX_CHARS
 
 RESULT_LIMIT = AGENT_TOOL_RESULT_MAX_CHARS
-# Readings the light and temperature sensor parts accept, as Wokwi's modules do: (lowest, highest, unit).
-SENSOR_RANGES = {'light': (0.1, 100000, 'lux'), 'temperature': (-24, 80, 'degrees Celsius')}
+# Readings the sensor parts accept, as Wokwi's modules do: (lowest, highest, unit).
+SENSOR_RANGES = {'light': (0.1, 100000, 'lux'), 'temperature': (-24, 80, 'degrees Celsius'), 'motion': (0, 1, '(1 for motion, 0 for none)')}
 SIMULATION_TIMEOUT_S = 90  # Browser start-up plus a simulation of up to 30 s.
 READ_LIMIT = 400
 
@@ -78,15 +78,15 @@ TOOLS = [
           'and read back measurements: per-pin frequency, period and duty cycle, analog stimulus and printed/serial text. Use it to verify '
           'behaviour, not just that the code compiles, for example that an LED blinks at 2 Hz or that PWM duty follows a potentiometer. '
           'Uno runs the compiled firmware in AVR8js; Raspberry Pi runs the Python script against a simulated RPi.GPIO/gpiozero. '
-          'Optionally set potentiometer positions (0..1), sensor readings (lux for a light sensor, degrees Celsius for a temperature sensor) and hold buttons (part ids) from the start. '
+          'Optionally set potentiometer positions (0..1), sensor readings (lux for a light sensor, degrees Celsius for a temperature sensor, 1 or 0 for a motion sensor) and hold buttons (part ids) from the start. '
           'It runs in the user\'s open Studio tab and takes a few seconds; it is a simulation, not hardware.',
           {'seconds': {'type': 'number', 'description': 'Simulated seconds to run (default 3, at most 10 for Uno and 30 for Raspberry Pi)'},
            'pots': {'type': 'array', 'description': 'Potentiometer positions (optional)', 'items': {'type': 'object', 'properties': {
                'part': {'type': 'string', 'description': 'Potentiometer part id'},
                'position': {'type': 'number', 'description': '0 = terminal 1, 1 = terminal 2'}}, 'required': ['part', 'position']}},
            'sensors': {'type': 'array', 'description': 'Sensor readings (optional; otherwise the reading in the part\'s value)', 'items': {'type': 'object', 'properties': {
-               'part': {'type': 'string', 'description': 'Light or temperature sensor part id'},
-               'reading': {'type': 'number', 'description': 'Lux (0.1 to 100000) for a light sensor, degrees Celsius (-24 to 80) for a temperature sensor'}}, 'required': ['part', 'reading']}},
+               'part': {'type': 'string', 'description': 'Light, temperature or motion sensor part id'},
+               'reading': {'type': 'number', 'description': 'Lux (0.1 to 100000) for a light sensor, degrees Celsius (-24 to 80) for a temperature sensor, 1 (motion) or 0 (none) for a motion sensor'}}, 'required': ['part', 'reading']}},
            'hold': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Button part ids held pressed from the start'}}),
     _tool('BOARD_INFO', 'Board Facts',
           'Pin capabilities and electrical limits of the target board (PWM, analog, interrupt, I2C/SPI pins; logic level; current '
@@ -121,10 +121,10 @@ ELECTRICAL = {
             'or divider for 5 V signals. Use BCM numbering. I2C on GPIO2/GPIO3; SPI0 on GPIO7-11; hardware PWM on GPIO12, 13, 18, 19.'),
 }
 EMULATION = {
-    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead), UART output and the I2C bus (Wire) on A4/A5 with the circuit\'s displays: an lcd part (16x2 HD44780 LCD on a PCF8574 backpack, the LiquidCrystal_I2C wiring, address 0x27 unless its value names another) and an oled part (SSD1306 128x64, or 128x32 when its value says so, address 0x3C unless its value names another). RUN_SIMULATION reports what each display shows at the end. Other I2C chips do not answer. No SPI devices. External inputs are the buttons, potentiometers and sensors: a light sensor part (Wokwi photoresistor module: AO falls as light rises, DO is high when dark) and a temperature sensor part (Wokwi NTC module, beta 3950: OUT is half the supply at 25 C and falls as it warms), each read only when VCC is on 5V or 3V3 and GND on GND; servo angle and buzzer pitch are derived from the pin\'s pulse timing (servo: 20 ms frame, 544-2400 us for 0-180 degrees).',
+    'uno': 'Runs in the AVR8js emulator: GPIO, timers (millis, delay, PWM), the ADC (analogRead), UART output and the I2C bus (Wire) on A4/A5 with the circuit\'s displays: an lcd part (16x2 HD44780 LCD on a PCF8574 backpack, the LiquidCrystal_I2C wiring, address 0x27 unless its value names another) and an oled part (SSD1306 128x64, or 128x32 when its value says so, address 0x3C unless its value names another). RUN_SIMULATION reports what each display shows at the end. Other I2C chips do not answer. No SPI devices. External inputs are the buttons, potentiometers and sensors: a light sensor part (Wokwi photoresistor module: AO falls as light rises, DO is high when dark), a temperature sensor part (Wokwi NTC module, beta 3950: OUT is half the supply at 25 C and falls as it warms), and a motion sensor part (Wokwi PIR module: OUT is high while motion is on; this model does not hold it for the module\'s delay time), each read only when VCC is on 5V or 3V3 and GND on GND; servo angle and buzzer pitch are derived from the pin\'s pulse timing (servo: 20 ms frame, 544-2400 us for 0-180 degrees).',
     'nano': 'Compiles only; not emulated.',
     'mega': 'Compiles only; not emulated.',
-    'pi4': 'Python runs in the browser against a simulated RPi.GPIO and gpiozero (LED, PWMLED, Buzzer, Button) on a virtual clock: GPIO, software PWM, button inputs and print() output. No Linux, threads, I2C, SPI or other libraries\' hardware access; scripts stop at 30 simulated seconds.',
+    'pi4': 'Python runs in the browser against a simulated RPi.GPIO and gpiozero (LED, PWMLED, Buzzer, Button, MotionSensor) on a virtual clock: GPIO, software PWM, button inputs and print() output. No Linux, threads, I2C, SPI or other libraries\' hardware access; scripts stop at 30 simulated seconds.',
 }
 
 
@@ -333,7 +333,7 @@ class ProjectSession:
         for item in sensors:
             part_id, reading = str(item.get('part')), item.get('reading')
             if parts.get(part_id) not in SENSOR_RANGES:
-                return ToolResult(f'ERROR: {part_id} is not a light or temperature sensor in this circuit. Sensors: {", ".join(i for i, k in parts.items() if k in SENSOR_RANGES) or "none"}.', error=True)
+                return ToolResult(f'ERROR: {part_id} is not a light, temperature or motion sensor in this circuit. Sensors: {", ".join(i for i, k in parts.items() if k in SENSOR_RANGES) or "none"}.', error=True)
             low, high, unit = SENSOR_RANGES[parts[part_id]]
             if not isinstance(reading, (int, float)) or isinstance(reading, bool) or not low <= reading <= high:
                 return ToolResult(f'ERROR: the reading of {part_id} must be a number from {low:g} to {high:g} {unit}.', error=True)

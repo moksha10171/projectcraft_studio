@@ -1,6 +1,6 @@
 import type { Circuit, Net } from '../project/types'
-import { isSensor, lightDark, lightVolts, sensorReading, temperatureVolts } from './sensors'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'] }
+import { isSensor, lightDark, lightVolts, motionSeen, sensorReading, temperatureVolts, type SensorKind } from './sensors'
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -65,7 +65,8 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
     }
   }
   for (const [id, { supply, reading, kind }] of Object.entries(sensorSupplies(circuit, positions))) {
-    const port = kind === 'light' ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : temperatureVolts(reading, supply)
+    // A motion sensor's OUT is digital, but an analog pin still reads it: the full supply while it sees motion.
+    const port = kind === 'light' ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : kind === 'temperature' ? temperatureVolts(reading, supply) : motionSeen(reading) ? supply : 0
     for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) {
       const channel = channelOf(terminal)
       if (channel !== null) volts[channel] = Math.round(level * 1000) / 1000
@@ -74,11 +75,11 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
   return volts
 }
 
-export interface SensorSupply { kind: 'light' | 'temperature'; supply: number; reading: number }
+export interface SensorSupply { kind: SensorKind; supply: number; reading: number }
 
 /**
  * Sensors that can give a reading: VCC wired straight to 5V or 3V3 and GND straight to GND. Their outputs
- * scale with that supply. `controls` holds live readings by part id (lux, °C); otherwise the part's value is used.
+ * scale with that supply. `controls` holds live readings by part id (lux, °C, motion 1 or 0); otherwise the part's value is used.
  */
 export function sensorSupplies(circuit: Circuit, controls: Record<string, number> = {}): Record<string, SensorSupply> {
   const { railOn } = connectivity(circuit)
@@ -91,17 +92,21 @@ export function sensorSupplies(circuit: Circuit, controls: Record<string, number
   return supplies
 }
 
-/** Digital levels from sensors: the light module's DO is high while it is dark. */
+/** Digital levels from sensors: the light module's DO is high while it is dark, a motion sensor's OUT while it sees motion. */
 export function sensorInputs(circuit: Circuit, controls: Record<string, number> = {}): Record<number, boolean> {
   const netOf = new Map<string, Net>()
   for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
   const inputs: Record<number, boolean> = {}
   for (const [id, { kind, supply, reading }] of Object.entries(sensorSupplies(circuit, controls))) {
-    if (kind !== 'light') continue
-    for (const terminal of netOf.get(`${id}:DO`)?.terminals || []) { const n = digitalPin(terminal); if (n !== null) inputs[n] = lightDark(reading, supply) }
+    if (kind === 'temperature') continue
+    const [port, high] = kind === 'light' ? ['DO', lightDark(reading, supply)] : ['OUT', motionSeen(reading)]
+    for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) { const n = digitalPin(terminal); if (n !== null) inputs[n] = high }
   }
   return inputs
 }
+
+/** Pins a sensor output drives (high or low), as opposed to a button that only pulls low or lets go. */
+export const drivenPins = (circuit: Circuit, controls: Record<string, number> = {}): number[] => Object.keys(sensorInputs(circuit, controls)).map(Number)
 
 /** Every digital input the circuit drives: push buttons, then sensor outputs. */
 export function digitalInputs(circuit: Circuit, pressed: Set<string>, controls: Record<string, number> = {}): Record<number, boolean> {

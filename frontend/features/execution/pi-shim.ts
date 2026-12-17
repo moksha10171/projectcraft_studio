@@ -4,7 +4,7 @@
  * is deterministic, and the script's pin activity is recorded as a trace. Nothing here talks to hardware.
  *
  * Modelled: GPIO modes, outputs, inputs with pull-ups, software PWM, edge callbacks, LED/PWMLED/Buzzer/
- * Button/Servo/AngularServo/TonalBuzzer, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
+ * Button/MotionSensor/Servo/AngularServo/TonalBuzzer, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
  */
 export const PI_SHIM = String.raw`
 import sys, types, json, heapq, traceback, math, builtins
@@ -27,7 +27,7 @@ class _Sim:
         self.mode = {}        # bcm -> 'in' | 'out'
         self.level = {}       # bcm -> last driven output level
         self.pull = {}        # bcm -> 'up' | 'down' | None
-        self.ext = {}         # bcm -> False while an external part drives the pin low
+        self.ext = {}         # bcm -> False while an external part pulls the pin low, True while a sensor drives it high
         self.pwm = {}         # bcm -> [freq, duty, started_us]
         self.pwm_token = {}   # bcm -> generation, so a superseded change is never applied
         self.emitted = {}     # bcm -> last level written to the trace
@@ -37,7 +37,7 @@ class _Sim:
         self.numbering = None
         self.typed = []       # text from the serial monitor that the script has not read yet
         for item in inputs:
-            self.at(item[0], (lambda pin, high: lambda: self.drive(pin, high))(item[1], item[2]))
+            self.at(item[0], (lambda pin, level: lambda: self.drive(pin, level > 0, level > 1))(item[1], item[2]))
         for item in typed:
             self.at(item[0], (lambda text: lambda: self.typed.append(text))(item[1]))
 
@@ -146,17 +146,18 @@ class _Sim:
     def read(self, pin):
         if self.mode.get(pin) == 'out':
             return self.level.get(pin, 0)
-        if self.ext.get(pin) is False:
-            return 0
+        if pin in self.ext:
+            return 1 if self.ext[pin] else 0
         return 1 if self.pull.get(pin) == 'up' else 0
 
-    def drive(self, pin, high):
-        """An external part (a push button to ground) changes what the pin sees."""
+    def drive(self, pin, high, driven=False):
+        """An external part changes what the pin sees: a push button to ground pulls it low or lets it go,
+        and a sensor's output (driven) holds it high or low whatever the pull."""
         before = self.read(pin)
-        if high:
+        if high and not driven:
             self.ext.pop(pin, None)
         else:
-            self.ext[pin] = False
+            self.ext[pin] = bool(high)
         after = self.read(pin)
         if self.mode.get(pin) == 'in' and after != before:
             self.emit_pin(pin, after)
@@ -490,6 +491,43 @@ class Button:
     def close(self):
         _s().mode.pop(self.pin, None)
 
+class MotionSensor:
+    """PIR module: motion_detected while its OUT pin is high (pull_up=False, gpiozero's default)."""
+    def __init__(self, pin=None, pull_up=False, active_state=None, queue_len=1, sample_rate=10, threshold=0.5, partial=False, pin_factory=None):
+        self.pin = _bcm(pin)
+        self.pull_up = pull_up
+        self._active = (not pull_up) if active_state is None else bool(active_state)
+        self._when_motion = None
+        self._when_no_motion = None
+        sim = _s()
+        sim.numbering = sim.numbering or 'BCM'
+        sim.setup_in(self.pin, 'up' if pull_up else 'down')
+        sim.watch.setdefault(self.pin, []).append(('both', self._edge))
+    def _edge(self):
+        callback = self._when_motion if self.motion_detected else self._when_no_motion
+        if callback:
+            callback()
+    @property
+    def motion_detected(self):
+        return (_s().read(self.pin) == 1) == self._active
+    value = motion_detected
+    @property
+    def is_active(self): return self.motion_detected
+    @property
+    def when_motion(self): return self._when_motion
+    @when_motion.setter
+    def when_motion(self, fn): self._when_motion = fn
+    @property
+    def when_no_motion(self): return self._when_no_motion
+    @when_no_motion.setter
+    def when_no_motion(self, fn): self._when_no_motion = fn
+    def wait_for_motion(self, timeout=None):
+        return _s().wait_until(lambda: self.motion_detected, timeout)
+    def wait_for_no_motion(self, timeout=None):
+        return _s().wait_until(lambda: not self.motion_detected, timeout)
+    def close(self):
+        _s().mode.pop(self.pin, None)
+
 class Servo:
     """Hobby servo: a 50 Hz pulse whose width sets the position (value -1..1, None to stop pulsing)."""
     def __init__(self, pin=None, initial_value=0.0, min_pulse_width=1/1000, max_pulse_width=2/1000, frame_width=20/1000, pin_factory=None):
@@ -597,9 +635,10 @@ for _cls in (Servo, TonalBuzzer):
 
 PWMLED.__enter__ = _enter; PWMLED.__exit__ = _exit
 Button.__enter__ = _enter; Button.__exit__ = _exit
+MotionSensor.__enter__ = _enter; MotionSensor.__exit__ = _exit
 
 _gz = types.ModuleType('gpiozero')
-_gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button
+_gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button; _gz.MotionSensor = MotionSensor
 _gz.Servo = Servo; _gz.AngularServo = AngularServo; _gz.TonalBuzzer = TonalBuzzer
 
 class _Out:

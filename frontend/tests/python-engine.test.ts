@@ -63,6 +63,29 @@ pause()
   assert.ok(all.some(e => e.pin === 'GPIO2' && e.value === 0), 'the pressed level is part of the trace')
 })
 
+test('gpiozero MotionSensor follows the PIR output and fires its callbacks', { timeout: 120_000 }, async () => {
+  const { engine, serial } = await simulate(`
+from gpiozero import LED, MotionSensor
+from signal import pause
+led = LED(18)
+pir = MotionSensor(4)
+print("motion" if pir.motion_detected else "still")
+pir.when_motion = led.on
+pir.when_no_motion = led.off
+pause()
+`, 0.5, { 4: false })
+  assert.equal(serial, 'still\n')
+  engine.input(4, true) // let go, as a button would: the pull-down still wins
+  engine.run(10_000)
+  assert.equal(engine.states.GPIO18, 0)
+  engine.input(4, true, true) // driven high by the sensor's OUT
+  engine.run(10_000)
+  assert.equal(engine.states.GPIO18, 1, 'when_motion turned the LED on')
+  engine.input(4, false, true)
+  engine.run(10_000)
+  assert.equal(engine.states.GPIO18, 0, 'when_no_motion turned it off')
+})
+
 test('software PWM reports duty and edges at the requested frequency', { timeout: 120_000 }, async () => {
   const { events, engine } = await simulate(`
 import RPi.GPIO as GPIO, time

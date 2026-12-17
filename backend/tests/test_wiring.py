@@ -260,3 +260,12 @@ def test_an_analog_sensor_output_on_a_digital_pin_is_reported():
     result = check_wiring(project(code, [LIGHT, TEMPERATURE], sensor_nets(light_out='board:D7')))
     assert codes(result) == ['sensor-not-analog']
     assert 'AO goes to D7' in result['findings'][0]['message']
+
+
+def test_an_unpowered_motion_sensor_is_reported():
+    motion = {'id': 'pir', 'kind': 'motion', 'label': 'Motion Sensor'}
+    code = 'void setup(){ pinMode(3, INPUT); }\nvoid loop(){ digitalRead(3); }\n'
+    powered = [net('o', 'board:D3', 'pir:OUT'), net('v', 'board:5V', 'pir:VCC'), net('g', 'board:GND', 'pir:GND')]
+    assert check_wiring(project(code, [motion], powered))['findings'] == []
+    result = check_wiring(project(code, [motion], powered[:1]))
+    assert codes(result) == ['sensor-unpowered'] and 'Motion Sensor (pir) is read on D3' in result['findings'][0]['message']

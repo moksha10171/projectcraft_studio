@@ -14,7 +14,7 @@ export interface WokwiDiagram { version: 1; author: string; editor: string; part
 
 type ArduinoBoard = Exclude<ProjectContent['boardId'], 'pi4'>
 const BOARD_TYPES: Record<ArduinoBoard, string> = { uno: 'wokwi-arduino-uno', nano: 'wokwi-arduino-nano', mega: 'wokwi-arduino-mega' }
-const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor' }
+const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor', motion: 'wokwi-pir-motion-sensor' }
 /** ProjectCraft port → Wokwi pin. Each push-button contact has a left and right leg; either one works. */
 const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   led: { A: 'A', K: 'C' },
@@ -27,8 +27,9 @@ const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   oled: { GND: 'GND', VCC: 'VCC', SCL: 'SCL', SDA: 'SDA' },
   light: { VCC: 'VCC', GND: 'GND', DO: 'DO', AO: 'AO' },
   temperature: { VCC: 'VCC', OUT: 'OUT', GND: 'GND' },
+  motion: { VCC: 'VCC', OUT: 'OUT', GND: 'GND' },
 }
-const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor' }
+const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor', motion: 'Motion Sensor' }
 
 export function wokwiSupported(boardId: ProjectContent['boardId']): boardId is ArduinoBoard { return boardId in BOARD_TYPES }
 

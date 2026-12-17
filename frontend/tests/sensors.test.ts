@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analogInputs, digitalInputs, sensorSupplies } from '../features/circuit/graph'
+import { analogInputs, digitalInputs, drivenPins, sensorSupplies } from '../features/circuit/graph'
 import { lightDark, lightVolts, readingOf, sensorReading, sliderOf, temperatureVolts } from '../features/circuit/sensors'
 import { fromWokwiDiagram, toWokwiDiagram } from '../features/project/wokwi'
 import type { Circuit, ProjectContent } from '../features/project/types'
@@ -89,4 +89,19 @@ test('sensors go to Wokwi as its photoresistor and NTC modules and come back wit
   assert.deepEqual(back.skipped, [])
   assert.deepEqual(back.circuit.parts.map(p => [p.id, p.kind, p.value]), [['ldr', 'light', '500 lux'], ['ntc', 'temperature', '24 °C']])
   assert.equal(back.circuit.nets.length, 5)
+})
+
+test('a motion sensor drives its pin high while it sees motion, and is a Wokwi PIR module', () => {
+  const circuit: Circuit = { parts: [{ id: 'pir', kind: 'motion', label: 'Motion Sensor', x: 0, y: 0, value: '' }], nets: [
+    { id: 'v', label: '', terminals: ['board:5V', 'pir:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'pir:GND'] }, { id: 'o', label: '', terminals: ['board:D3', 'pir:OUT', 'board:A2'] }] }
+  assert.deepEqual(digitalInputs(circuit, new Set()), { 3: false })
+  assert.deepEqual(digitalInputs(circuit, new Set(), { pir: 1 }), { 3: true })
+  assert.deepEqual(drivenPins(circuit), [3])
+  assert.deepEqual(analogInputs(circuit, { pir: 1 }), { 2: 5 })
+  const content = { boardId: 'uno', files: [], dependencies: [], circuit } as unknown as ProjectContent
+  const diagram = toWokwiDiagram(content)
+  assert.equal(diagram.parts.find(p => p.id === 'pir')!.type, 'wokwi-pir-motion-sensor')
+  const back = fromWokwiDiagram(diagram, { uno: ['D3', 'A2', '5V', 'GND'], nano: [], mega: [] })
+  assert.deepEqual(back.circuit.parts.map(p => p.kind), ['motion'])
+  assert.deepEqual(back.skipped, [])
 })

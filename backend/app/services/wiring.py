@@ -403,11 +403,11 @@ def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
     return findings
 
 
-SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT')}
+SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT'), 'motion': ('motion sensor', None)}
 
 
 def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
-    """Light and temperature modules: power wired straight to the rails, and the analog output on an analog input."""
+    """Sensor modules: power wired to the rails, and a light or temperature module's analog output on an analog input."""
     findings = []
     for part in content.circuit.parts:
         if part.kind not in SENSOR_NAMES:
@@ -423,7 +423,7 @@ def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
         if missing:
             findings.append(finding('sensor-unpowered', 'warning', f'{name} is read on {", ".join(read_at)} but is not powered: connect {" and ".join(missing)}. Without power the pin floats and the readings are noise.',
                                     terminals=[f'{part.id}:VCC', f'{part.id}:GND']))
-        digital_only = sorted(t[6:] for t in graph.reach(f'{part.id}:{analog_port}', False) if re.fullmatch(r'board:D\d+', t))
+        digital_only = [] if analog_port is None else sorted(t[6:] for t in graph.reach(f'{part.id}:{analog_port}', False) if re.fullmatch(r'board:D\d+', t))
         if digital_only:
             findings.append(finding('sensor-not-analog', 'warning', f'{name} gives a voltage on {analog_port}, but {analog_port} goes to {", ".join(digital_only)}, which reads only HIGH or LOW. Connect {analog_port} to an analog input (A0-A5 on an Uno) and read it with analogRead().',
                                     terminals=[f'{part.id}:{analog_port}', *(f'board:{pin}' for pin in digital_only)]))
