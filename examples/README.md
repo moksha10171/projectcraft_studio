@@ -25,7 +25,12 @@ project catalog. They have no invented ratings, views or download counts.
   same way. Draws a frame, a greeting and a bar that grows each second. Needs
   `arduino-cli lib install "Adafruit SSD1306@2.5.18"`, which also installs Adafruit GFX and BusIO.
 
-The two display examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
+- **Arduino light and temperature:** Uno with a photoresistor (LDR) module and an NTC temperature module, both
+  powered from 5V and GND. AO goes to A0, DO to D2 and the temperature module's OUT to A1. Prints the light level
+  in lux, whether it is dark, and the temperature in °C; the built-in LED comes on in the dark. Set the readings
+  with each sensor's slider in Studio, or with `--sensor ldr=20 --sensor ntc=30` on the command line.
+
+The two display examples and the sensor example are Wokwi project folders: each has a `diagram.json` with its circuit, which
 Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
 They are not in the Studio catalog yet.
 

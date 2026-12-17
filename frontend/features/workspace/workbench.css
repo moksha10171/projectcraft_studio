@@ -260,6 +260,7 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .pot-slider{display:inline-flex;align-items:center;gap:var(--s2);font-size:var(--t-sm)}
 .pot-slider input{width:140px}
 .pot-slider output{min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.sensor-slider output{min-width:88px}
 .part-palette{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--wb-border);border-bottom:1px solid var(--wb-border);background:var(--wb-panel);font-size:var(--t-sm);color:var(--wb-muted)}
 .part-palette>span{margin-right:auto;font-weight:600}
 .workbench .part-palette button{border-color:var(--wb-border);font-size:var(--t-sm);padding-inline:var(--s2);gap:var(--s1)}

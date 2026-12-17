@@ -1,5 +1,5 @@
 import type { Circuit, TraceEvent } from '../project/types'
-import { analogInputs, buttonInputs, displaySpecs } from '../circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs } from '../circuit/graph'
 import type { DisplayState } from './i2c'
 
 export interface SimulationRequest {
@@ -8,6 +8,7 @@ export interface SimulationRequest {
   hex?: string
   files?: { name: string; content: string }[]
   circuit: Circuit
+  /** Live controls by part id: a potentiometer's position (0–1) or a sensor's reading (lux, °C). */
   pots: Record<string, number>
   hold: string[]
 }
@@ -27,7 +28,7 @@ export function simulateHeadless(request: SimulationRequest, timeoutMs = 80_000)
     worker.postMessage({
       type: 'load', board: request.board, hex: request.hex, files: request.files, batchSeconds: request.seconds,
       displays: displaySpecs(request.circuit, request.board),
-      inputs: buttonInputs(request.circuit, new Set(request.hold)), analog: analogInputs(request.circuit, request.pots),
+      inputs: digitalInputs(request.circuit, new Set(request.hold), request.pots), analog: analogInputs(request.circuit, request.pots),
     })
   })
 }

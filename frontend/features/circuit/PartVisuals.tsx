@@ -1,6 +1,7 @@
 /** Live behaviour of parts driven by pulse timing. Each status is derived from the trace, never invented. */
 import type { Part } from '../project/types'
-import type { SignalDrive } from './graph'
+import type { SensorSupply, SignalDrive } from './graph'
+import { SENSORS, sensorReading, type SensorKind } from './sensors'
 import { servoReading, toneFrequency, type Timing } from '../execution/pulses'
 import { lcdCharacter, litPixels, oledPath, type DisplayState } from '../execution/i2c'
 
@@ -80,4 +81,12 @@ export function DisplayScreen({ x, y, kind, state, height }: { x: number; y: num
     <rect x={x - 1} y={top - 1} width="90" height={(tall ? 44 : 22) + 2} rx="2" className="display-glass oled" />
     {oled?.on && <path d={oledPath(oled)} transform={`translate(${x} ${top}) scale(${scale})`} className="oled-pixels" shapeRendering="crispEdges" />}
   </g>
+}
+
+/** A sensor's reading on the part, or why it gives none. Shown whether or not the simulation runs, since the reading is an input. */
+export function sensorStatus(part: Part, supply: SensorSupply | undefined, controls: Record<string, number>): PartStatus {
+  const kind = part.kind as SensorKind, reading = SENSORS[kind].describe(sensorReading(part, controls))
+  const output = kind === 'light' ? 'AO' : 'OUT'
+  if (!supply) return { text: `${reading} · unpowered`, description: `Set to ${reading}, but ${output} gives no reading until VCC is on 5V or 3V3 and GND is on GND` }
+  return { text: reading, description: `Set to ${reading}, read on ${output}` }
 }

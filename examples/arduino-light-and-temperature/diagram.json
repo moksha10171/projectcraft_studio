@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "author": "ProjectCraft",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -120, "left": 20, "attrs": { "lux": "500" } },
+    { "type": "wokwi-ntc-temperature-sensor", "id": "ntc", "top": -120, "left": 220, "attrs": { "temperature": "24" } }
+  ],
+  "connections": [
+    [ "ldr:VCC", "uno:5V", "red", [] ],
+    [ "ldr:GND", "uno:GND.1", "black", [] ],
+    [ "ldr:AO", "uno:A0", "green", [] ],
+    [ "ldr:DO", "uno:2", "orange", [] ],
+    [ "ntc:VCC", "uno:5V", "red", [] ],
+    [ "ntc:GND", "uno:GND.2", "black", [] ],
+    [ "ntc:OUT", "uno:A1", "green", [] ]
+  ],
+  "dependencies": {}
+}

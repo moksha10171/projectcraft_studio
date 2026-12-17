@@ -231,3 +231,32 @@ def test_two_displays_on_one_address_clash():
               net('v', 'board:5V', 'lcd1:VCC', 'lcd2:VCC'), net('g', 'board:GND', 'lcd1:GND', 'lcd2:GND')]
     result = check_wiring(project(LCD_CODE, [LCD, {**LCD, 'id': 'lcd2'}], shared))
     assert codes(result) == ['i2c-address-clash']
+
+
+LIGHT = {'id': 'ldr', 'kind': 'light', 'label': 'Light Sensor', 'value': '500 lux'}
+TEMPERATURE = {'id': 'ntc', 'kind': 'temperature', 'label': 'Temperature Sensor', 'value': '24 °C'}
+SENSOR_CODE = 'void setup(){ Serial.begin(9600); pinMode(2, INPUT); }\nvoid loop(){ Serial.println(analogRead(A0)); Serial.println(analogRead(A1)); Serial.println(digitalRead(2)); }\n'
+
+
+def sensor_nets(power=True, light_out='board:A0'):
+    nets = [net('a0', light_out, 'ldr:AO'), net('a1', 'board:A1', 'ntc:OUT'), net('d2', 'board:D2', 'ldr:DO')]
+    return nets + ([net('v', 'board:5V', 'ldr:VCC', 'ntc:VCC'), net('g', 'board:GND', 'ldr:GND', 'ntc:GND')] if power else [])
+
+
+def test_powered_sensors_on_analog_inputs_are_clean():
+    result = check_wiring(project(SENSOR_CODE, [LIGHT, TEMPERATURE], sensor_nets()))
+    assert result['findings'] == [], result['findings']
+
+
+def test_an_unpowered_sensor_is_reported():
+    result = check_wiring(project(SENSOR_CODE, [LIGHT, TEMPERATURE], sensor_nets(power=False)))
+    assert codes(result) == ['sensor-unpowered', 'sensor-unpowered']
+    light = next(f for f in result['findings'] if 'ldr' in f['message'])
+    assert 'read on A0, D2' in light['message'] and 'VCC to 5V or 3V3 and GND to GND' in light['message']
+
+
+def test_an_analog_sensor_output_on_a_digital_pin_is_reported():
+    code = SENSOR_CODE.replace('analogRead(A0)', 'digitalRead(7)')
+    result = check_wiring(project(code, [LIGHT, TEMPERATURE], sensor_nets(light_out='board:D7')))
+    assert codes(result) == ['sensor-not-analog']
+    assert 'AO goes to D7' in result['findings'][0]['message']

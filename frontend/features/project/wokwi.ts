@@ -5,6 +5,7 @@
  * is reported, never silently dropped.
  */
 import { connect, displayAddress, partPorts } from '../circuit/graph'
+import { sensorReading, SENSORS } from '../circuit/sensors'
 import type { Circuit, Part, ProjectContent } from './types'
 
 export interface WokwiPart { type: string; id: string; top?: number; left?: number; rotate?: number; hide?: boolean; attrs?: Record<string, string> }
@@ -13,7 +14,7 @@ export interface WokwiDiagram { version: 1; author: string; editor: string; part
 
 type ArduinoBoard = Exclude<ProjectContent['boardId'], 'pi4'>
 const BOARD_TYPES: Record<ArduinoBoard, string> = { uno: 'wokwi-arduino-uno', nano: 'wokwi-arduino-nano', mega: 'wokwi-arduino-mega' }
-const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306' }
+const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor' }
 /** ProjectCraft port → Wokwi pin. Each push-button contact has a left and right leg; either one works. */
 const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   led: { A: 'A', K: 'C' },
@@ -24,8 +25,10 @@ const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   buzzer: { '+': '2', '-': '1' },
   lcd: { GND: 'GND', VCC: 'VCC', SDA: 'SDA', SCL: 'SCL' },
   oled: { GND: 'GND', VCC: 'VCC', SCL: 'SCL', SDA: 'SDA' },
+  light: { VCC: 'VCC', GND: 'GND', DO: 'DO', AO: 'AO' },
+  temperature: { VCC: 'VCC', OUT: 'OUT', GND: 'GND' },
 }
-const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64' }
+const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor' }
 
 export function wokwiSupported(boardId: ProjectContent['boardId']): boardId is ArduinoBoard { return boardId in BOARD_TYPES }
 
@@ -62,6 +65,9 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
     // Wokwi's LCD has 16 parallel pins unless it is told it sits on an I2C backpack.
     if (part.kind === 'lcd') { attrs.pins = 'i2c'; attrs.i2cAddress = `0x${displayAddress('lcd', part.value).toString(16)}` }
     if (part.kind === 'oled') attrs.i2cAddress = `0x${displayAddress('oled', part.value).toString(16)}`
+    // Wokwi keeps a sensor's starting reading as text: lux="500", temperature="24".
+    if (part.kind === 'light') attrs.lux = String(sensorReading(part))
+    if (part.kind === 'temperature') attrs.temperature = String(sensorReading(part))
     if (part.label && part.label !== LABELS[part.kind] && (part.kind === 'led' || part.kind === 'button')) attrs.label = part.label
     // Studio places parts to the right of the board; Wokwi's board graphic is about 300 px wide.
     parts.push({ type: PART_TYPES[part.kind], id: part.id, top: Math.round(part.y - 100), left: Math.round(part.x - 100), attrs })
@@ -129,7 +135,7 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
     for (let n = 2; parts.some(p => p.id === id); n++) id = `${id.replace(/\d+$/, '')}${n}`
     ids.set(source.id, id)
     const attrs = source.attrs || {}
-    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : ''
+    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : kind === 'light' || kind === 'temperature' ? SENSORS[kind].describe(sensorReading({ id, kind, value: attrs[kind === 'light' ? 'lux' : 'temperature'] ?? '' })) : ''
     const label = (attrs.label || LABELS[kind]).replace(/\s+/g, ' ').trim().slice(0, 100) || LABELS[kind]
     // Studio's own layout: two columns to the right of the board, like newly added parts.
     parts.push({ id, kind, label, value, x: 460 + (parts.length % 2) * 150, y: 100 + Math.floor(parts.length / 2) * 150 })

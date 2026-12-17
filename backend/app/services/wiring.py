@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict, deque
 
-from app.domain.project import BOARDS, ProjectContent
+from app.domain.project import BOARDS, PORTS as PORT_NAMES, ProjectContent
 
 CODE_SUFFIXES = ('.ino', '.cpp', '.c', '.h', '.hpp')
 # Board geometry for the AVR boards the Studio compiles. analog_base is the pin number of A0.
@@ -350,6 +350,7 @@ def check_wiring(content: ProjectContent) -> dict:
                         findings.append(finding('floating-button', 'warning', f'{part.label} ({part.id}) connects {pin[6:]} to GND but the pin has no pull-up. While the button is open the input floats. Use pinMode({entry["pin"]}, INPUT_PULLUP) or add a resistor from {pin[6:]} to 5V.', terminals=[pin, f'{part.id}:1', f'{part.id}:2'], file=call['file'], line=call['line']))
                     break
     findings.extend(display_findings(content, graph))
+    findings.extend(sensor_findings(content, graph))
     order = {'error': 0, 'warning': 1, 'info': 2}
     findings.sort(key=lambda f: (order[f['severity']], f['code'], f.get('file') or '', f.get('line') or 0))
     counts = defaultdict(int)
@@ -399,6 +400,33 @@ def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
             have = ', '.join(sorted({f'0x{display_address(p.kind, p.value):02X}' for p in parts_of_kind}))
             findings.append(finding('i2c-address', 'warning', f'{use["call"]} uses address 0x{use["address"]:02X}, but the {DISPLAY_NAMES[use["kind"]]} in the circuit answers at {have}. Use the module\'s address in the sketch, or put the address in the part\'s value if the module is set differently.',
                                     file=use['file'], line=use['line']))
+    return findings
+
+
+SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT')}
+
+
+def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
+    """Light and temperature modules: power wired straight to the rails, and the analog output on an analog input."""
+    findings = []
+    for part in content.circuit.parts:
+        if part.kind not in SENSOR_NAMES:
+            continue
+        noun, analog_port = SENSOR_NAMES[part.kind]
+        name = f'{part.label} ({part.id})'
+        outputs = [port for port in ('AO', 'DO', 'OUT') if port in PORT_NAMES[part.kind]]
+        read_at = sorted({t[6:] for port in outputs for t in graph.reach(f'{part.id}:{port}', False) if is_gpio(t)})
+        if not read_at:
+            continue
+        missing = [label for label, port, rails in (('VCC to 5V or 3V3', 'VCC', ('board:5V', 'board:3V3')), ('GND to GND', 'GND', ('board:GND',)))
+                   if not set(rails) & graph.reach(f'{part.id}:{port}', False)]
+        if missing:
+            findings.append(finding('sensor-unpowered', 'warning', f'{name} is read on {", ".join(read_at)} but is not powered: connect {" and ".join(missing)}. Without power the pin floats and the readings are noise.',
+                                    terminals=[f'{part.id}:VCC', f'{part.id}:GND']))
+        digital_only = sorted(t[6:] for t in graph.reach(f'{part.id}:{analog_port}', False) if re.fullmatch(r'board:D\d+', t))
+        if digital_only:
+            findings.append(finding('sensor-not-analog', 'warning', f'{name} gives a voltage on {analog_port}, but {analog_port} goes to {", ".join(digital_only)}, which reads only HIGH or LOW. Connect {analog_port} to an analog input (A0-A5 on an Uno) and read it with analogRead().',
+                                    terminals=[f'{part.id}:{analog_port}', *(f'board:{pin}' for pin in digital_only)]))
     return findings
 
 

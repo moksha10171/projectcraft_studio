@@ -1,5 +1,6 @@
 import type { Circuit, Net } from '../project/types'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'] }
+import { isSensor, lightDark, lightVolts, sensorReading, temperatureVolts } from './sensors'
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -37,7 +38,9 @@ const RAILS: Record<string, number> = { 'board:5V': 5, 'board:3V3': 3.3, 'board:
  * Voltages (0–5 V) the circuit applies to analog inputs, keyed by channel (A0 = 0).
  * Resolved purely from connectivity: an analog pin tied to a power rail takes that voltage, and a
  * potentiometer whose two ends are both tied to rails drives its wiper between them (position 0 =
- * terminal 1, 1 = terminal 2). Series resistors, loads and other sources are not modelled.
+ * terminal 1, 1 = terminal 2). A powered light or temperature sensor drives its AO or OUT pin from its reading.
+ * Series resistors, loads and other sources are not modelled. `positions` holds each part's live control:
+ * a potentiometer's position from 0 to 1, a sensor's reading.
  */
 export function analogInputs(circuit: Circuit, positions: Record<string, number> = {}): Record<number, number> {
   const netOf = new Map<string, Net>()
@@ -61,7 +64,48 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
       if (channel !== null) volts[channel] = Math.round((low + (high - low) * position) * 1000) / 1000
     }
   }
+  for (const [id, { supply, reading, kind }] of Object.entries(sensorSupplies(circuit, positions))) {
+    const port = kind === 'light' ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : temperatureVolts(reading, supply)
+    for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) {
+      const channel = channelOf(terminal)
+      if (channel !== null) volts[channel] = Math.round(level * 1000) / 1000
+    }
+  }
   return volts
+}
+
+export interface SensorSupply { kind: 'light' | 'temperature'; supply: number; reading: number }
+
+/**
+ * Sensors that can give a reading: VCC wired straight to 5V or 3V3 and GND straight to GND. Their outputs
+ * scale with that supply. `controls` holds live readings by part id (lux, °C); otherwise the part's value is used.
+ */
+export function sensorSupplies(circuit: Circuit, controls: Record<string, number> = {}): Record<string, SensorSupply> {
+  const { railOn } = connectivity(circuit)
+  const supplies: Record<string, SensorSupply> = {}
+  for (const part of circuit.parts) {
+    if (!isSensor(part.kind)) continue
+    const vcc = railOn(`${part.id}:VCC`, ['board:5V', 'board:3V3']), ground = railOn(`${part.id}:GND`, ['board:GND'])
+    if (vcc && !vcc.resistor && ground && !ground.resistor) supplies[part.id] = { kind: part.kind, supply: RAILS[vcc.terminal], reading: sensorReading(part, controls) }
+  }
+  return supplies
+}
+
+/** Digital levels from sensors: the light module's DO is high while it is dark. */
+export function sensorInputs(circuit: Circuit, controls: Record<string, number> = {}): Record<number, boolean> {
+  const netOf = new Map<string, Net>()
+  for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
+  const inputs: Record<number, boolean> = {}
+  for (const [id, { kind, supply, reading }] of Object.entries(sensorSupplies(circuit, controls))) {
+    if (kind !== 'light') continue
+    for (const terminal of netOf.get(`${id}:DO`)?.terminals || []) { const n = digitalPin(terminal); if (n !== null) inputs[n] = lightDark(reading, supply) }
+  }
+  return inputs
+}
+
+/** Every digital input the circuit drives: push buttons, then sensor outputs. */
+export function digitalInputs(circuit: Circuit, pressed: Set<string>, controls: Record<string, number> = {}): Record<number, boolean> {
+  return { ...buttonInputs(circuit, pressed), ...sensorInputs(circuit, controls) }
 }
 
 export interface LedDrive { pin: string; activeLow: boolean; resistor: boolean }

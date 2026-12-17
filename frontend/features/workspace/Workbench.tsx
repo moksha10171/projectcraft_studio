@@ -10,7 +10,7 @@ import type { editor } from 'monaco-editor'
 import { request, contentOf, type Board, type Circuit, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
 import { CircuitCanvas } from '../circuit/CircuitCanvas'
 import { WiringCheck } from '../circuit/WiringCheck'
-import { analogInputs, buttonInputs, displaySpecs } from '../circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs } from '../circuit/graph'
 import type { DisplayState } from '../execution/i2c'
 import { Plotter } from '../execution/Plotter'
 import { Signals } from '../execution/Signals'
@@ -287,19 +287,20 @@ export default function Workbench() {
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
-    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: buttonInputs(content.circuit, pressed.current), analog: analogInputs(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
+    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: digitalInputs(content.circuit, pressed.current, potsRef.current), analog: analogInputs(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
   }
 
   const button = (id: string, down: boolean) => {
     if (!draftRef.current) return
     if (down) pressed.current.add(id); else pressed.current.delete(id)
-    for (const [pin, high] of Object.entries(buttonInputs(draftRef.current.circuit, pressed.current))) worker.current?.postMessage({ type: 'input', pin: Number(pin), high })
+    for (const [pin, high] of Object.entries(digitalInputs(draftRef.current.circuit, pressed.current, potsRef.current))) worker.current?.postMessage({ type: 'input', pin: Number(pin), high })
   }
 
   const pot = (id: string, position: number) => {
     potsRef.current = { ...potsRef.current, [id]: position }; setPots(potsRef.current)
     if (!draftRef.current) return
     for (const [channel, volts] of Object.entries(analogInputs(draftRef.current.circuit, potsRef.current))) worker.current?.postMessage({ type: 'analog', channel: Number(channel), volts })
+    for (const [pin, high] of Object.entries(digitalInputs(draftRef.current.circuit, pressed.current, potsRef.current))) worker.current?.postMessage({ type: 'input', pin: Number(pin), high })
   }
 
   const removeProject = async () => {
@@ -468,7 +469,7 @@ export default function Workbench() {
               <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
-            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} positions={pots} onPot={pot} onChange={editCircuit} />}</section>
+            <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit</span><span className={running ? 'execution-label' : 'muted'}>{running ? '● Simulating' : 'Terminal View'}</span></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} controls={pots} onControl={pot} onChange={editCircuit} />}</section>
           </div>
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
