@@ -12,6 +12,9 @@ frontend/build/
 out/
 build/
 
+# ── Tools ./run.sh downloads into this checkout (Arduino CLI) ─────────────────
+.tools/
+
 # ── Python backend ────────────────────────────────────────────────────────────
 backend/.venv/
 backend/venv/

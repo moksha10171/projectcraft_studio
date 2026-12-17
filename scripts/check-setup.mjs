@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 
 // Reports what works on this machine and the exact command for anything missing. It changes nothing.
 const root = new URL('../', import.meta.url)
@@ -9,6 +10,9 @@ const read = (command, args) => {
   const result = spawnSync(command, args, { encoding: 'utf8', timeout: 60_000 })
   return result.status === 0 ? result.stdout : null
 }
+// ./run.sh keeps its Arduino compiler in .tools/arduino-cli; the backend puts it on PATH the same way.
+const tools = file('.tools/arduino-cli')
+if (existsSync(tools)) process.env.PATH = `${tools}${path.delimiter}${process.env.PATH}`
 const json = text => { try { return JSON.parse(text) } catch { return null } }
 
 let blocked = false
@@ -43,5 +47,6 @@ report(!!environment, 'frontend/.env.local', 'Run: pnpm env:init')
 const hasKey = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'].some(name => process.env[name] || new RegExp(`^${name}=\\S+`, 'm').test(environment))
 report(hasKey, 'Server AI key', 'Not required. Add a provider in Studio > Assistant, or set GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY in frontend/.env.local.')
 
-console.log(blocked ? '\nFix the MISSING items, then run: pnpm dev' : '\nReady. Start with: pnpm dev, then open http://localhost:3000/studio')
+// ./run.sh starts the Studio itself after this report, so it needs no closing hint.
+if (!process.env.PROJECTCRAFT_LAUNCHER) console.log(blocked ? '\nFix the MISSING items, then run: pnpm dev' : '\nReady. Start with: pnpm dev, then open http://localhost:3000/studio')
 process.exit(blocked ? 1 : 0)
