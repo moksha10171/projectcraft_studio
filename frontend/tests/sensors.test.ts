@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analogInputs, digitalInputs, drivenPins, sensorSupplies } from '../features/circuit/graph'
+import { analogInputs, digitalInputs, drivenPins, rangers, sensorSupplies } from '../features/circuit/graph'
 import { lightDark, lightVolts, readingOf, sensorReading, sliderOf, temperatureVolts } from '../features/circuit/sensors'
 import { fromWokwiDiagram, toWokwiDiagram } from '../features/project/wokwi'
 import type { Circuit, ProjectContent } from '../features/project/types'
@@ -104,4 +104,26 @@ test('a motion sensor drives its pin high while it sees motion, and is a Wokwi P
   const back = fromWokwiDiagram(diagram, { uno: ['D3', 'A2', '5V', 'GND'], nano: [], mega: [] })
   assert.deepEqual(back.circuit.parts.map(p => p.kind), ['motion'])
   assert.deepEqual(back.skipped, [])
+})
+
+test('a distance sensor needs power and TRIG and ECHO on digital pins, and is a Wokwi HC-SR04', () => {
+  const circuit: Circuit = { parts: [{ id: 'sonar', kind: 'distance', label: 'Distance Sensor', x: 0, y: 0, value: '120 cm' }], nets: [
+    { id: 'v', label: '', terminals: ['board:5V', 'sonar:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'sonar:GND'] },
+    { id: 't', label: '', terminals: ['board:D9', 'sonar:TRIG'] }, { id: 'e', label: '', terminals: ['board:D8', 'sonar:ECHO'] }] }
+  assert.deepEqual(rangers(circuit), [{ trig: 9, echo: 8, cm: 120 }])
+  assert.deepEqual(rangers(circuit, { sonar: 900 }), [{ trig: 9, echo: 8, cm: 400 }], 'kept to the 2 to 400 cm range')
+  assert.deepEqual(drivenPins(circuit), [8])
+  assert.deepEqual(digitalInputs(circuit, new Set()), {}, 'ECHO is a timed pulse from the engine, not a level')
+  assert.deepEqual(analogInputs(circuit), {})
+  assert.deepEqual(rangers({ ...circuit, nets: circuit.nets.filter(n => n.id !== 'v') }), [], 'unpowered')
+  assert.deepEqual(rangers({ ...circuit, nets: circuit.nets.filter(n => n.id !== 'e') }), [], 'ECHO not wired')
+  assert.equal(readingOf('distance', sliderOf('distance', 120)), 120)
+  const content = { boardId: 'uno', files: [], dependencies: [], circuit } as unknown as ProjectContent
+  const diagram = toWokwiDiagram(content)
+  const part = diagram.parts.find(p => p.id === 'sonar')!
+  assert.equal(part.type, 'wokwi-hc-sr04')
+  assert.equal(part.attrs?.distance, '120')
+  const back = fromWokwiDiagram(diagram, { uno: ['D8', 'D9', '5V', 'GND'], nano: [], mega: [] })
+  assert.deepEqual(back.circuit.parts.map(p => [p.kind, p.value]), [['distance', '120 cm']])
+  assert.deepEqual(rangers(back.circuit), [{ trig: 9, echo: 8, cm: 120 }])
 })

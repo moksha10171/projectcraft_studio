@@ -4,8 +4,10 @@
  * is deterministic, and the script's pin activity is recorded as a trace. Nothing here talks to hardware.
  *
  * Modelled: GPIO modes, outputs, inputs with pull-ups, software PWM, edge callbacks, LED/PWMLED/Buzzer/
- * Button/MotionSensor/Servo/AngularServo/TonalBuzzer, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
+ * Button/MotionSensor/DistanceSensor/Servo/AngularServo/TonalBuzzer, HC-SR04 pings by hand on TRIG and ECHO, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
  */
+import { ECHO_DELAY_US } from '../circuit/sensors'
+
 export const PI_SHIM = String.raw`
 import sys, types, json, heapq, traceback, math, builtins
 
@@ -15,10 +17,11 @@ class _TimeLimit(BaseException):
 _BOARD_TO_BCM = {3: 2, 5: 3, 7: 4, 8: 14, 10: 15, 11: 17, 12: 18, 13: 27, 15: 22, 16: 23, 18: 24, 19: 10, 21: 9,
                  22: 25, 23: 11, 24: 8, 26: 7, 29: 5, 31: 6, 32: 12, 33: 13, 35: 19, 36: 16, 37: 26, 38: 20, 40: 21}
 _VALID_BCM = set(range(2, 28))
+_ECHO_DELAY_US = ${ECHO_DELAY_US}  # An HC-SR04's burst of sound before ECHO rises.
 _EDGE_BUDGET = 40000  # Enough for 30 s of a 50 Hz servo, or about 20 s of a 1 kHz tone.
 
 class _Sim:
-    def __init__(self, limit_us, inputs, typed):
+    def __init__(self, limit_us, inputs, typed, rangers=()):
         self.now = 0
         self.limit = limit_us
         self.events = []
@@ -36,10 +39,42 @@ class _Sim:
         self.truncated = False
         self.numbering = None
         self.typed = []       # text from the serial monitor that the script has not read yet
+        self.rangers = {}     # trigger bcm -> [echo bcm, cm, when TRIG rose, ping under way]: HC-SR04 distance sensors
         for item in inputs:
             self.at(item[0], (lambda pin, level: lambda: self.drive(pin, level > 0, level > 1))(item[1], item[2]))
         for item in typed:
             self.at(item[0], (lambda text: lambda: self.typed.append(text))(item[1]))
+        for item in rangers:
+            if item[0] <= 0:
+                self.ranger(item[1], item[2], item[3])  # wired from the start, before the script's first line
+            else:
+                self.at(item[0], (lambda trig, echo, cm: lambda: self.ranger(trig, echo, cm))(item[1], item[2], item[3]))
+
+    # ---- ultrasonic distance sensors -------------------------------------------
+    def ranger(self, trig, echo, cm):
+        known = self.rangers.get(trig)
+        if known and known[0] == echo:
+            known[1] = cm
+            return
+        self.rangers[trig] = [echo, cm, None, False]
+        self.drive(echo, False, True)
+
+    def _trigger(self, pin, high):
+        """TRIG held high for at least 10 us, then let fall: ECHO goes high after the 200 us burst, for 58 us per cm."""
+        ranger = self.rangers[pin]
+        if high:
+            ranger[2] = self.now
+            return
+        if ranger[3] or ranger[2] is None or self.now - ranger[2] < 10:
+            return
+        ranger[3] = True
+        rise = self.now + _ECHO_DELAY_US
+        fall = rise + int(round(ranger[1] * 58))
+        def done():
+            ranger[3] = False
+            self.drive(ranger[0], False, True)
+        self.at(rise, lambda: self.drive(ranger[0], True, True))
+        self.at(fall, done)
 
     # ---- scheduler -------------------------------------------------------
     def at(self, t, fn):
@@ -181,8 +216,11 @@ class _Sim:
     def write(self, pin, value):
         if self.mode.get(pin) != 'out':
             raise RuntimeError('The GPIO channel has not been set up as an OUTPUT')
+        before = self.level.get(pin, 0)
         self.level[pin] = 1 if value else 0
         self.emit_pin(pin, self.level[pin])
+        if pin in self.rangers and before != self.level[pin]:
+            self._trigger(pin, self.level[pin])
 
 _sim = None
 def _s():
@@ -528,6 +566,81 @@ class MotionSensor:
     def close(self):
         _s().mode.pop(self.pin, None)
 
+class DistanceSensor:
+    """HC-SR04 ultrasonic ranger. gpiozero pings in the background, so reading distance costs no time here either;
+    it reports the distance set on the sensor, capped at max_distance (metres)."""
+    def __init__(self, echo=None, trigger=None, queue_len=9, max_distance=1, threshold_distance=0.3, partial=True, pin_factory=None):
+        if echo is None or trigger is None:
+            raise ValueError('DistanceSensor needs both echo and trigger pins')
+        if max_distance <= 0:
+            raise ValueError('invalid maximum distance (must be positive)')
+        self.echo = _bcm(echo)
+        self.trigger = _bcm(trigger)
+        self.max_distance = max_distance
+        self.threshold_distance = threshold_distance
+        self._handlers = {'in': None, 'out': None}
+        self._inside = None
+        self._warned = False
+        sim = _s()
+        sim.numbering = sim.numbering or 'BCM'
+        sim.setup_out(self.trigger, 0)
+        sim.setup_in(self.echo, None)
+    @property
+    def distance(self):
+        ranger = _s().rangers.get(self.trigger)
+        if not ranger or ranger[0] != self.echo:
+            if not self._warned:
+                self._warned = True
+                _s().text('DistanceSensorNoEcho: no echo received\n')
+            return self.max_distance
+        return min(self.max_distance, ranger[1] / 100.0)
+    @property
+    def value(self): return self.distance / self.max_distance
+    @property
+    def in_range(self): return self.distance < self.threshold_distance
+    is_active = in_range
+    def _sample(self):
+        inside = self.in_range
+        if inside != self._inside:
+            fn = self._handlers['in' if inside else 'out'] if self._inside is not None else None
+            self._inside = inside
+            if fn:
+                fn()
+        sim = _s()
+        sim.at(sim.now + 60000, self._sample)
+    def _listen(self, which, fn):
+        start = self._handlers['in'] is None and self._handlers['out'] is None and fn is not None
+        self._handlers[which] = fn
+        if start:
+            self._inside = self.in_range
+            sim = _s()
+            sim.at(sim.now + 60000, self._sample)
+    @property
+    def when_in_range(self): return self._handlers['in']
+    @when_in_range.setter
+    def when_in_range(self, fn): self._listen('in', fn)
+    @property
+    def when_out_of_range(self): return self._handlers['out']
+    @when_out_of_range.setter
+    def when_out_of_range(self, fn): self._listen('out', fn)
+    def _wait(self, inside, timeout):
+        sim = _s()
+        deadline = None if timeout is None else sim.now + int(timeout * 1e6)
+        while self.in_range != inside:
+            if deadline is not None and sim.now >= deadline:
+                return False
+            sim.sleep(0.06 if deadline is None else min(0.06, (deadline - sim.now) / 1e6))
+        return True
+    def wait_for_in_range(self, timeout=None): return self._wait(True, timeout)
+    def wait_for_out_of_range(self, timeout=None): return self._wait(False, timeout)
+    def close(self):
+        sim = _s()
+        self._handlers = {'in': None, 'out': None}
+        sim.mode.pop(self.trigger, None)
+        sim.mode.pop(self.echo, None)
+    def __enter__(self): return self
+    def __exit__(self, *exc): self.close()
+
 class Servo:
     """Hobby servo: a 50 Hz pulse whose width sets the position (value -1..1, None to stop pulsing)."""
     def __init__(self, pin=None, initial_value=0.0, min_pulse_width=1/1000, max_pulse_width=2/1000, frame_width=20/1000, pin_factory=None):
@@ -638,7 +751,7 @@ Button.__enter__ = _enter; Button.__exit__ = _exit
 MotionSensor.__enter__ = _enter; MotionSensor.__exit__ = _exit
 
 _gz = types.ModuleType('gpiozero')
-_gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button; _gz.MotionSensor = MotionSensor
+_gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button; _gz.MotionSensor = MotionSensor; _gz.DistanceSensor = DistanceSensor
 _gz.Servo = Servo; _gz.AngularServo = AngularServo; _gz.TonalBuzzer = TonalBuzzer
 
 class _Out:
@@ -669,7 +782,9 @@ def _install(sim):
     for name in ('sleep', 'time', 'monotonic', 'perf_counter', 'time_ns'):
         _real.setdefault(name, getattr(time, name))
     def tick():
-        sim.now = min(sim.now + 10, sim.limit)  # every clock read costs 10 microseconds, so busy-waits terminate
+        # Every clock read costs 10 microseconds, so busy-waits terminate, and lets due events happen: a
+        # "while GPIO.input(ECHO) == 0: start = time.time()" loop sees the echo arrive.
+        sim.sleep(0.00001)
         if sim.now >= sim.limit:
             raise _TimeLimit()
         return sim.now
@@ -685,7 +800,7 @@ def _install(sim):
 
 def __run(args_json):
     args = json.loads(args_json)
-    sim = _Sim(int(args['limitUs']), args['inputs'], args.get('typed', []))
+    sim = _Sim(int(args['limitUs']), args['inputs'], args.get('typed', []), args.get('rangers', []))
     _install(sim)
     old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin
     sys.stdout = sys.stderr = _Out()

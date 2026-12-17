@@ -99,7 +99,7 @@ test('--sensor sets a sensor reading and is checked against the circuit', async 
   const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { ldr: 10 } }, deps)
   assert.ok(report.events.some(e => e.pin === 'A0' && e.volts === 4.167), 'the reading reaches A0')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { ldr: 1e6 } }, deps), /--sensor ldr must be between 0.1 and 100000 lux/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature or motion sensor with that id/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion or distance sensor with that id/)
 })
 
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {

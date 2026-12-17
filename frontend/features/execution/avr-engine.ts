@@ -3,6 +3,7 @@ import { avrInstruction, CPU, AVRADC, adcConfig, AVRIOPort, AVRTimer, AVRTWI, AV
 import type { TraceEvent } from '../project/types'
 import type { Engine } from './engine'
 import { I2CBus, type Display, type DisplayState } from './i2c'
+import { ECHO_DELAY_US, echoMicros } from '../circuit/sensors'
 
 export function decodeHex(hex: string): Uint16Array {
   const bytes = new Uint8Array(32768)
@@ -54,6 +55,8 @@ export class UnoEngine implements Engine {
   private feeding = false
   /** Input pins something in the circuit drives (a button), as `${port}${bit}`. The rest follow their pull-up. */
   private driven = new Set<string>()
+  /** Ultrasonic distance sensors by TRIG pin name: their ECHO pin, distance, when TRIG last rose, and whether a ping is under way. */
+  private rangers = new Map<string, { echo: number; cm: number; rose: number; busy: boolean }>()
 
   constructor(hex: string, displays: Display[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
@@ -89,6 +92,7 @@ export class UnoEngine implements Engine {
           const value = state === PinState.High ? 1 : 0
           if (this.states[pin] === value) continue
           this.track(pin, value); this.states[pin] = value
+          if (this.rangers.has(pin)) this.trigger(pin, value)
           // Counted without building an event once the buffer is full, as push() would.
           if (this.pending.length < PENDING_LIMIT) this.pending.push({ timeUs: this.timeUs, pin, value })
           else this.dropped++
@@ -120,7 +124,7 @@ export class UnoEngine implements Engine {
     if (this.pending.length < PENDING_LIMIT) this.pending.push(event)
     else this.dropped++
   }
-  input(pin: number, high: boolean) {
+  input(pin: number, high: boolean, _driven = false) {
     if (pin < 0 || pin > 13) throw new Error('Unsupported digital input')
     const port = pin >= 8 ? this.ports.B : this.ports.D
     this.driven.add(`${pin >= 8 ? 'B' : 'D'}${pin >= 8 ? pin - 8 : pin}`)
@@ -128,6 +132,25 @@ export class UnoEngine implements Engine {
     if (this.states[`D${pin}`] !== (high ? 1 : 0)) this.track(`D${pin}`, high ? 1 : 0)
     this.states[`D${pin}`] = high ? 1 : 0
     this.push({ timeUs: this.timeUs, pin: `D${pin}`, value: high ? 1 : 0 })
+  }
+  /** Connect an ultrasonic distance sensor, or move its object: TRIG on D<trig>, ECHO on D<echo>, `cm` away. */
+  ranger(trig: number, echo: number, cm: number) {
+    for (const pin of [trig, echo]) if (!Number.isInteger(pin) || pin < 0 || pin > 13) throw new Error('A distance sensor needs TRIG and ECHO on D0–D13')
+    const known = this.rangers.get(`D${trig}`)
+    if (known && known.echo === echo) { known.cm = cm; return }
+    this.rangers.set(`D${trig}`, { echo, cm, rose: -1, busy: false })
+    this.input(echo, false, true)
+  }
+  /** TRIG held high for at least 10 µs, then let fall, starts a ping: ECHO goes high after the burst, for as long as sound takes there and back. */
+  private trigger(pin: string, value: number) {
+    const ranger = this.rangers.get(pin)!
+    if (value) { ranger.rose = this.cpu.cycles; return }
+    if (ranger.busy || ranger.rose < 0 || this.cpu.cycles - ranger.rose < 10 * 16) return
+    ranger.busy = true
+    this.cpu.addClockEvent(() => {
+      this.input(ranger.echo, true, true)
+      this.cpu.addClockEvent(() => { this.input(ranger.echo, false, true); ranger.busy = false }, echoMicros(ranger.cm) * 16)
+    }, ECHO_DELAY_US * 16)
   }
   /** Apply a voltage (0–5 V) to analog input A<channel>; the stimulus is recorded in the trace. */
   analog(channel: number, volts: number) {

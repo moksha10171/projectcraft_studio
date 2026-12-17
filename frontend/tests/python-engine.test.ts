@@ -15,8 +15,8 @@ const load: PyodideLoader = async () => {
   return (await shared) as Awaited<ReturnType<PyodideLoader>>
 }
 
-async function simulate(source: string, seconds: number, inputs: Record<number, boolean> = {}, maxSeconds = 30) {
-  const engine = await PythonEngine.create([{ name: 'main.py', content: source }], load, inputs, maxSeconds)
+async function simulate(source: string, seconds: number, inputs: Record<number, boolean> = {}, maxSeconds = 30, rangers: { trig: number; echo: number; cm: number }[] = []) {
+  const engine = await PythonEngine.create([{ name: 'main.py', content: source }], load, inputs, maxSeconds, [], rangers)
   const events: TraceEvent[] = []
   for (let t = 0; t < seconds * 1e6; t += 10_000) { engine.run(10_000); events.push(...engine.drain()) }
   return { engine, events, serial: events.map(e => e.serial || '').join('') }
@@ -84,6 +84,47 @@ pause()
   engine.input(4, false, true)
   engine.run(10_000)
   assert.equal(engine.states.GPIO18, 0, 'when_no_motion turned it off')
+})
+
+test('an HC-SR04 answers a hand-made RPi.GPIO ping, timed with time.time()', { timeout: 120_000 }, async () => {
+  const { serial, events } = await simulate(`
+import RPi.GPIO as GPIO, time
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(23, GPIO.OUT); GPIO.setup(24, GPIO.IN)
+for _ in range(2):
+    GPIO.output(23, True); time.sleep(0.00001); GPIO.output(23, False)
+    while GPIO.input(24) == 0:
+        start = time.time()
+    while GPIO.input(24) == 1:
+        end = time.time()
+    print(round((end - start) * 1e6 / 58))
+    time.sleep(0.1)
+`, 0.5, {}, 30, [{ trig: 23, echo: 24, cm: 150 }])
+  assert.equal(serial, '150\n150\n')
+  const echo = channelsOf(events).GPIO24
+  assert.ok(echo.some(e => e.value === 1), 'the ECHO pulse is in the trace')
+})
+
+test('gpiozero DistanceSensor reports the distance in metres, capped at max_distance, and fires its range callbacks', { timeout: 120_000 }, async () => {
+  const { engine, serial } = await simulate(`
+from gpiozero import DistanceSensor, LED
+from signal import pause
+near = LED(18)
+sensor = DistanceSensor(echo=24, trigger=23, threshold_distance=0.5)
+print(round(sensor.distance, 2), sensor.in_range)
+far = DistanceSensor(echo=6, trigger=5, max_distance=2)
+print(far.distance)
+sensor.when_in_range = near.on
+sensor.when_out_of_range = near.off
+pause()
+`, 0.2, {}, 30, [{ trig: 23, echo: 24, cm: 80 }, { trig: 5, echo: 6, cm: 400 }])
+  assert.equal(serial, '0.8 False\n2\n')
+  engine.ranger(23, 24, 30)
+  engine.run(100_000)
+  assert.equal(engine.states.GPIO18, 1, 'when_in_range lit the LED')
+  engine.ranger(23, 24, 90)
+  engine.run(100_000)
+  assert.equal(engine.states.GPIO18, 0, 'when_out_of_range turned it off')
 })
 
 test('software PWM reports duty and edges at the requested frequency', { timeout: 120_000 }, async () => {

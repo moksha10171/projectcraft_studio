@@ -269,3 +269,15 @@ def test_an_unpowered_motion_sensor_is_reported():
     assert check_wiring(project(code, [motion], powered))['findings'] == []
     result = check_wiring(project(code, [motion], powered[:1]))
     assert codes(result) == ['sensor-unpowered'] and 'Motion Sensor (pir) is read on D3' in result['findings'][0]['message']
+
+
+def test_a_distance_sensor_needs_power_and_digital_pins():
+    sonar = {'id': 'sonar', 'kind': 'distance', 'label': 'Distance Sensor', 'value': '100 cm'}
+    code = 'void setup(){ pinMode(9, OUTPUT); pinMode(8, INPUT); }\nvoid loop(){ digitalWrite(9, HIGH); delayMicroseconds(10); digitalWrite(9, LOW); pulseIn(8, HIGH); }\n'
+    wired = [net('t', 'board:D9', 'sonar:TRIG'), net('e', 'board:D8', 'sonar:ECHO'), net('v', 'board:5V', 'sonar:VCC'), net('g', 'board:GND', 'sonar:GND')]
+    assert check_wiring(project(code, [sonar], wired))['findings'] == []
+    result = check_wiring(project(code, [sonar], wired[:2]))
+    assert codes(result) == ['sensor-unpowered'] and 'Distance Sensor (sonar) is read on D8, D9' in result['findings'][0]['message']
+    analog = [net('t', 'board:A0', 'sonar:TRIG'), *wired[1:]]
+    result = check_wiring(project(code.replace('9', '14'), [sonar], analog))
+    assert 'distance-not-digital' in codes(result) and 'TRIG or ECHO on A0' in next(f for f in result['findings'] if f['code'] == 'distance-not-digital')['message']

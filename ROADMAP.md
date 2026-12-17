@@ -93,7 +93,7 @@ Items move when a sprint closes, not when they are started.
 ### Sprint 2: More of the circuit
 - I2C (done): a 16x2 character LCD and an SSD1306 OLED, shown in the circuit view, checked by the wiring check and reported by the runner.
 - I2C sensors next: a BME280-style temperature sensor and an MPU-6050 IMU with values set from the circuit, like the potentiometer.
-- More parts: RGB LED, 7-segment display, ultrasonic distance sensor, temperature sensor.
+- More parts: RGB LED, 7-segment display. Starter-kit sensors done: light, temperature (NTC), motion (PIR) and ultrasonic distance (HC-SR04), following Wokwi's modules.
 - Wiring check understands the new parts.
 
 ### Sprint 3: Teaching

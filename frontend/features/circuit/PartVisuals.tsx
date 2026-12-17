@@ -86,7 +86,7 @@ export function DisplayScreen({ x, y, kind, state, height }: { x: number; y: num
 /** A sensor's reading on the part, or why it gives none. Shown whether or not the simulation runs, since the reading is an input. */
 export function sensorStatus(part: Part, supply: SensorSupply | undefined, controls: Record<string, number>): PartStatus {
   const kind = part.kind as SensorKind, reading = SENSORS[kind].describe(sensorReading(part, controls))
-  const output = kind === 'light' ? 'AO' : 'OUT'
+  const output = kind === 'light' ? 'AO' : kind === 'distance' ? 'ECHO' : 'OUT'
   if (!supply) return { text: `${reading} · unpowered`, description: `Set to ${reading}, but ${output} gives no reading until VCC is on 5V or 3V3 and GND is on GND` }
   return { text: reading, description: `Set to ${reading}, read on ${output}` }
 }

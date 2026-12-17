@@ -37,6 +37,8 @@ export class PythonEngine implements Engine {
   /** Input changes as [time µs, pin, level]: 0 pulled low, 1 let go (the pull decides), 2 driven high by a sensor. */
   private timeline: [number, number, number][] = []
   private typed: [number, string][] = []
+  /** Distance sensors as [time µs, TRIG pin, ECHO pin, cm]: connected at 0, then each change of distance. */
+  private rangerTimeline: [number, number, number, number][] = []
   waitingForInput = false
   private duty: Record<string, number> = {}
   private pending: TraceEvent[] = []
@@ -46,7 +48,7 @@ export class PythonEngine implements Engine {
 
   private constructor(private pyodide: PyodideLike, private main: string, private maxUs: number) {}
 
-  static async create(files: PythonFile[], load: PyodideLoader, inputs: Record<number, boolean> = {}, maxSeconds = MAX_SIM_SECONDS, driven: number[] = []): Promise<PythonEngine> {
+  static async create(files: PythonFile[], load: PyodideLoader, inputs: Record<number, boolean> = {}, maxSeconds = MAX_SIM_SECONDS, driven: number[] = [], rangers: { trig: number; echo: number; cm: number }[] = []): Promise<PythonEngine> {
     const py = files.filter(f => f.name.endsWith('.py'))
     if (!py.length) throw new Error('No Python file to run')
     const pyodide = await load()
@@ -59,15 +61,16 @@ export class PythonEngine implements Engine {
     pyodide.runPython(PI_SHIM)
     const engine = new PythonEngine(pyodide, main, maxSeconds * 1e6)
     for (const [pin, high] of Object.entries(inputs)) engine.timeline.push([0, Number(pin), high ? driven.includes(Number(pin)) ? 2 : 1 : 0])
+    for (const { trig, echo, cm } of rangers) engine.rangerTimeline.push([0, trig, echo, cm])
     engine.simulate()
     engine.deliver(0) // Events at t = 0 (initial pin levels) are part of the first frame.
     return engine
   }
 
   private simulate() {
-    const lastInput = Math.max(0, ...this.timeline.map(item => item[0]), ...this.typed.map(item => item[0]))
+    const lastInput = Math.max(0, ...this.timeline.map(item => item[0]), ...this.typed.map(item => item[0]), ...this.rangerTimeline.map(item => item[0]))
     const limitUs = Math.max(this.maxUs, Math.min(MAX_HORIZON_US, lastInput + this.maxUs))
-    const args = JSON.stringify({ main: this.main, limitUs, inputs: this.timeline, typed: this.typed })
+    const args = JSON.stringify({ main: this.main, limitUs, inputs: this.timeline, typed: this.typed, rangers: this.rangerTimeline })
     const text = this.pyodide.globals.get('__run')(args)
     this.outcome = JSON.parse(text) as Outcome
     this.events = this.outcome.events
@@ -139,6 +142,14 @@ export class PythonEngine implements Engine {
     if (last ? last[2] === level : level === 1) return // No change from what the script already saw.
     // Applied 1 µs after the playhead so every event up to the playhead is identical in the new run.
     this.timeline.push([Math.round(this.timeUs) + 1, pin, level])
+    this.replay()
+  }
+
+  ranger(trig: number, echo: number, cm: number) {
+    for (const pin of [trig, echo]) if (!Number.isInteger(pin) || pin < 2 || pin > 27) throw new Error('A distance sensor needs TRIG and ECHO on GPIO2–GPIO27')
+    const last = this.rangerTimeline.filter(item => item[1] === trig).at(-1)
+    if (last && last[2] === echo && last[3] === cm) return
+    this.rangerTimeline.push([Math.round(this.timeUs) + 1, trig, echo, cm])
     this.replay()
   }
 

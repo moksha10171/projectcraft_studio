@@ -23,6 +23,8 @@ export interface Engine {
    * `driven` marks a sensor output that holds the pin high; a released button only lets go, so a pull-down still wins.
    */
   input(pin: number, high: boolean, driven?: boolean): void
+  /** Optional: connect an ultrasonic distance sensor (TRIG and ECHO pins) or change how far its object is. */
+  ranger?(trig: number, echo: number, cm: number): void
   /** Optional: apply a voltage (0–5 V) to an analog input. Engines without an ADC leave this undefined. */
   analog?(channel: number, volts: number): void
   /** Text typed into the serial monitor. Returns false when the program is too far behind to take more. */

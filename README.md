@@ -21,9 +21,9 @@ before you review them. Designed for students, educators and makers.
   (`analogRead`), UART output and the I2C bus (`Wire`), with a 16x2 character LCD
   (I2C backpack, as `LiquidCrystal_I2C` drives it) and an SSD1306 OLED that show
   what the sketch draws. Press a wired push button, turn a potentiometer or set a
-  light, temperature or motion sensor's reading while the firmware runs.
+  light, temperature, motion or distance sensor's reading while the firmware runs.
 - **Raspberry Pi Python simulation:** scripts run in the browser ([Pyodide](https://pyodide.org))
-  against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button, MotionSensor,
+  against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button, MotionSensor, DistanceSensor,
   Servo, AngularServo, TonalBuzzer) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
   Pin activity feeds the same analyzer, plotter and circuit view; hold a button in
   the circuit and callbacks fire. Errors show a Python traceback. This is not a
@@ -41,13 +41,15 @@ before you review them. Designed for students, educators and makers.
   its pitch and can play it. An LCD or OLED on A4 and A5 shows its text or pixels. Wires are coloured by role and the view fits the
   circuit.
 - **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
-  passive buzzer, I2C LCD and OLED, light, temperature and motion sensors) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
+  passive buzzer, I2C LCD and OLED, light, temperature, motion and ultrasonic distance sensors) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
   without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
   pins, displays off the I2C pins or at a different address from the sketch, unpowered sensors, an analog sensor
-  read on a digital-only pin, and more. The light, temperature and motion sensors follow Wokwi's photoresistor, NTC
-  and PIR modules, so a sketch written for Wokwi reads the same values here. A motion sensor's output stays high
-  while its Motion switch is on, rather than for the module's delay time.
+  read on a digital-only pin, and more. The light, temperature, motion and distance sensors follow Wokwi's photoresistor, NTC,
+  PIR and HC-SR04 modules, so a sketch written for Wokwi reads the same values here. A motion sensor's output stays high
+  while its Motion switch is on, rather than for the module's delay time. The distance sensor answers a TRIG pulse of
+  10 µs or more with an ECHO pulse 58 µs long per centimetre, on the Uno and on the Pi, where gpiozero's
+  `DistanceSensor` reads it in metres. On a real Pi, an HC-SR04 powered from 5V needs a voltage divider on ECHO.
 - **Optional assistant:** explains, debugs and drafts edits, compiles and
   wiring-checks its own draft, and hands over one proposal with a line diff and
   its verification results. Nothing changes until you apply it. Works with Gemini,
@@ -70,7 +72,7 @@ before you review them. Designed for students, educators and makers.
 **Current limits:** the Uno (AVR8js) and Raspberry Pi Python (GPIO simulation) are
 the only executed targets. The Uno models two I2C devices (the LCD and OLED
 above) and no SPI devices; the Raspberry Pi models neither. Other devices are
-limited to the parts above (buttons, potentiometers and light, temperature and motion sensors as inputs; LED, servo
+limited to the parts above (buttons, potentiometers and light, temperature, motion and distance sensors as inputs; LED, servo
 and buzzer behaviour read from pin timing, with no motor load, current or
 acoustic model). Nano and Mega compile only.
 ESP32/Pico execution, flashing and physical serial capture are not implemented. The circuit is a logical connection view, not
@@ -285,8 +287,8 @@ pnpm projectcraft run dimmer.json --press btn1 --pot pot1=0.8 --json
 `--expect-serial` fails the run unless the program prints that text, and `--challenge` checks one
 of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`; the Night Light challenge needs
 the light slider moved while it runs, so it is checked in Studio only). `--sensor ldr=20` sets a light sensor to
-20 lux, `--sensor ntc=30` a temperature sensor to 30 °C and `--sensor pir=1` a motion sensor to motion, for the
-whole run. Uno projects need
+20 lux, `--sensor ntc=30` a temperature sensor to 30 °C `--sensor pir=1` a motion sensor to motion and `--sensor sonar=12` a distance
+sensor's object to 12 cm, for the whole run. Uno projects need
 `arduino-cli` and its AVR core, as in Studio; Nano and Mega projects are built but not simulated.
 `--expect-display lcd1` fails unless that LCD or OLED shows something at the end of the run. Every report says
 how fast the simulation ran (simulated seconds per real second) and how much memory it used; `--min-speed 1` and

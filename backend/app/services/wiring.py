@@ -403,18 +403,19 @@ def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
     return findings
 
 
-SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT'), 'motion': ('motion sensor', None)}
+SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT'), 'motion': ('motion sensor', None), 'distance': ('distance sensor', None)}
 
 
 def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
-    """Sensor modules: power wired to the rails, and a light or temperature module's analog output on an analog input."""
+    """Sensor modules: power wired to the rails, a light or temperature module's analog output on an analog input, and a
+    distance sensor's TRIG and ECHO on digital pins."""
     findings = []
     for part in content.circuit.parts:
         if part.kind not in SENSOR_NAMES:
             continue
         noun, analog_port = SENSOR_NAMES[part.kind]
         name = f'{part.label} ({part.id})'
-        outputs = [port for port in ('AO', 'DO', 'OUT') if port in PORT_NAMES[part.kind]]
+        outputs = [port for port in ('AO', 'DO', 'OUT', 'TRIG', 'ECHO') if port in PORT_NAMES[part.kind]]
         read_at = sorted({t[6:] for port in outputs for t in graph.reach(f'{part.id}:{port}', False) if is_gpio(t)})
         if not read_at:
             continue
@@ -427,6 +428,10 @@ def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
         if digital_only:
             findings.append(finding('sensor-not-analog', 'warning', f'{name} gives a voltage on {analog_port}, but {analog_port} goes to {", ".join(digital_only)}, which reads only HIGH or LOW. Connect {analog_port} to an analog input (A0-A5 on an Uno) and read it with analogRead().',
                                     terminals=[f'{part.id}:{analog_port}', *(f'board:{pin}' for pin in digital_only)]))
+        on_analog = [] if part.kind != 'distance' else sorted({t[6:] for port in ('TRIG', 'ECHO') for t in graph.reach(f'{part.id}:{port}', False) if re.fullmatch(r'board:A\d+', t)})
+        if on_analog:
+            findings.append(finding('distance-not-digital', 'warning', f'{name} has TRIG or ECHO on {", ".join(on_analog)}. The simulator times the ping only on digital pins, so connect TRIG and ECHO to D2-D13.',
+                                    terminals=[f'{part.id}:TRIG', f'{part.id}:ECHO', *(f'board:{pin}' for pin in on_analog)]))
     return findings
 
 

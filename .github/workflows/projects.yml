@@ -28,6 +28,8 @@ jobs:
             examples/arduino-oled-hello --seconds 2 --expect-serial "OLED ready" --expect-display oled1 --min-speed 1 --max-memory 512
             examples/arduino-light-and-temperature --seconds 1 --expect-serial "Bright. Temperature: 24.0 C" --min-speed 1 --max-memory 512
             examples/arduino-light-and-temperature --seconds 1 --sensor ldr=20 --sensor ntc=30 --expect-serial "Light: 20 lux, Dark. Temperature: 30.0 C" --min-speed 1 --max-memory 512
+            examples/arduino-distance --seconds 1 --expect-serial "Distance: 400 cm, Clear" --min-speed 1 --max-memory 512
+            examples/arduino-distance --seconds 1 --sensor sonar=12 --expect-serial "Distance: 12 cm, Too close" --min-speed 1 --max-memory 512
           # The display examples are built against the real libraries, so the LCD and OLED models are checked against them.
           libraries: |
             LiquidCrystal I2C@1.1.2

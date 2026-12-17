@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, digitalInputs, displaySpecs, displayWiring, drivenPins } from '../features/circuit/graph'
+import { analogInputs, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
 import { isSensor, SENSORS } from '../features/circuit/sensors'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
@@ -151,6 +151,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
     const engine = new UnoEngine(build.artifact.content, screens)
     for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
     for (const [channel, volts] of Object.entries(analogInputs(circuit, controls))) engine.analog(Number(channel), volts)
+    for (const { trig, echo, cm } of rangers(circuit, controls)) engine.ranger(trig, echo, cm)
     const result = runBatch(engine, options.seconds)
     const details = [result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
     const wiring = displayWiring(circuit, 'uno'), labels = new Map(circuit.parts.map(p => [p.id, p.label]))
@@ -162,7 +163,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
     const cost = performanceOf(result.durationUs, result.wallMs, megabytes(process.memoryUsage().rss))
     return { events: result.events, durationUs: result.durationUs, displays, performance: cost, check: { name: 'Simulation', status: 'passed', summary: `Ran ${(result.durationUs / 1e6).toFixed(1)} s of simulated time on the AVR8js Uno emulator`, details } }
   }
-  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs, driven: drivenPins(circuit, controls) })
+  const result = await deps.runPython({ files: project.files.filter(f => f.name.endsWith('.py')), seconds: options.seconds, inputs, driven: drivenPins(circuit, controls), rangers: rangers(circuit, controls) })
   if ('failure' in result) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: result.failure, details: [] } }
   const details = [result.notice || '', result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
   // The traceback is in the serial output already; the summary carries its last line.
@@ -188,7 +189,7 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
   for (const id of Object.keys(options.pots)) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'potentiometer')) throw new UsageError(`--pot ${id}: the circuit has no potentiometer with that id`)
   for (const [id, reading] of Object.entries(options.sensors || {})) {
     const part = project.circuit?.parts.find(p => p.id === id)
-    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature or motion sensor with that id`)
+    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion or distance sensor with that id`)
     const { min, max, unit } = SENSORS[part.kind]
     if (!(reading >= min && reading <= max)) throw new UsageError(`--sensor ${id} must be between ${min} and ${max} ${unit}`)
   }
