@@ -3,7 +3,8 @@ import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, Github } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { GithubIcon } from "@/components/github-icon"
 import Link from "next/link"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { generatePageMetadata, generateBreadcrumbs } from "@/lib/metadata-utils"
@@ -96,7 +97,7 @@ export default function AboutPage() {
                 </Button>
                 <Button asChild variant="outline">
                   <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">
-                    <Github className="mr-2 h-4 w-4" aria-hidden="true" />
+                    <GithubIcon className="mr-2 h-4 w-4" aria-hidden="true" />
                     View Source
                   </a>
                 </Button>

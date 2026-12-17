@@ -1,4 +1,5 @@
-import { Github, FolderOpen, Cpu, Key } from "lucide-react"
+import { FolderOpen, Cpu, Key } from "lucide-react"
+import { GithubIcon } from "@/components/github-icon"
 import { Button } from "@/components/ui/button"
 import { APP_CONFIG } from "@/lib/config"
 import { ENV_SETUP_STEPS } from "@/lib/env"
@@ -17,7 +18,7 @@ export function SetupSection() {
         <div className="mx-auto max-w-5xl space-y-8">
           <header className="space-y-3 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-              <Github className="h-3.5 w-3.5" aria-hidden="true" />
+              <GithubIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Open Source and Self-Hosted
             </div>
             <h2 id="setup-heading" className="text-2xl font-bold md:text-3xl">Run It on Your Machine</h2>
@@ -56,7 +57,7 @@ export function SetupSection() {
           <div className="flex justify-center">
             <Button asChild variant="outline">
               <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">
-                <Github className="h-4 w-4" aria-hidden="true" />
+                <GithubIcon className="h-4 w-4" aria-hidden="true" />
                 View on GitHub<span className="sr-only"> (opens in new tab)</span>
               </a>
             </Button>
