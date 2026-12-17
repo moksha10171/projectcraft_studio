@@ -9,6 +9,7 @@ import { BuzzerBadge, DisplayScreen, ServoBadge, displayStatus, sensorStatus, si
 import type { DisplayState } from '../execution/i2c'
 import { useBuzzerSound } from './useBuzzerSound'
 import type { Timing } from '../execution/pulses'
+import { Select } from '../ui/Select'
 
 interface Props { circuit: Circuit; board: Board; states: Record<string, number>; levels: Record<string, number>; timing: Timing; timeUs: number; onChange: (circuit: Circuit) => void; onButton: (id: string, pressed: boolean) => void; /** Each part's live control by id: a potentiometer's position (0–1), a sensor's reading (lux, °C). */ controls: Record<string, number>; onControl: (id: string, value: number) => void; running: boolean; displays?: Record<string, DisplayState> }
 const NEW_PARTS: Record<Part['kind'], { label: string; value: string }> = { button: { label: 'Push Button', value: '' }, resistor: { label: 'Resistor', value: '330 Ω' }, led: { label: 'LED', value: '' }, potentiometer: { label: 'Potentiometer', value: '10 kΩ' }, servo: { label: 'Servo', value: 'SG90' }, buzzer: { label: 'Passive Buzzer', value: '' }, lcd: { label: 'LCD 16x2', value: '0x27' }, oled: { label: 'OLED 128x64', value: '0x3C' }, light: { label: 'Light Sensor', value: '500 lux' }, temperature: { label: 'Temperature Sensor', value: '24 °C' }, motion: { label: 'Motion Sensor', value: '' }, distance: { label: 'Distance Sensor', value: '400 cm' } }
@@ -41,6 +42,8 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
   if (!dragging && fitted.key !== viewKey) setFitted({ key: viewKey, view: fitView(pinNames.length, circuit) })
   const view = fitted.view
   const terminals = Object.keys(terminalPositions)
+  const partNames = Object.fromEntries(circuit.parts.map(part => [part.id, part.label]))
+  const terminalOptions = terminals.map(t => { const [owner, pin] = t.split(':'); return owner === 'board' ? { value: t, label: pin, group: board.name } : { value: t, label: `${partNames[owner] ?? owner} · ${pin}`, group: partNames[owner] ?? owner } })
   const selectedNet = circuit.nets.find(n => n.terminals.includes(selected))
   const connected = new Set(selectedNet?.terminals || [selected])
   const addPart = (kind: Part['kind']) => {
@@ -109,8 +112,8 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
     <div className="terminal-inspector"><div><Cable size={15} /><strong>{selected}</strong><span>{selectedNet ? selectedNet.label || selectedNet.id : 'Not connected'}</span></div>
       {selectedNet && <p>{selectedNet.terminals.join(' ↔ ')}</p>}
       <form className="connect-form" onSubmit={event => { event.preventDefault(); onChange(connect(circuit, from, to)) }}>
-        <label className="sr-only" htmlFor="from-terminal">From Terminal</label><select id="from-terminal" value={from} onChange={e => setFrom(e.target.value)}>{terminals.map(t => <option key={t}>{t}</option>)}</select>
-        <span>→</span><label className="sr-only" htmlFor="to-terminal">To Terminal</label><select id="to-terminal" value={to} onChange={e => setTo(e.target.value)}>{terminals.map(t => <option key={t}>{t}</option>)}</select><button className="small-button" disabled={!terminals.includes(from) || !terminals.includes(to) || from === to}>Connect</button>
+        <Select id="from-terminal" aria-label="From Terminal" value={from} options={terminalOptions} onChange={setFrom} />
+        <span aria-hidden="true">→</span><Select id="to-terminal" aria-label="To Terminal" value={to} options={terminalOptions} onChange={setTo} /><button className="small-button" disabled={!terminals.includes(from) || !terminals.includes(to) || from === to}>Connect</button>
       </form>
       {circuit.nets.length > 0 && <details><summary>Connection Table · {circuit.nets.length} Nets</summary><ul className="net-list">{circuit.nets.map(net => <li key={net.id}><button onClick={() => setSelected(net.terminals[0])}>{net.label || net.id}: {net.terminals.join(' ↔ ')}</button><button aria-label={`Delete connection ${net.label || net.id}`} onClick={() => onChange({ ...circuit, nets: circuit.nets.filter(n => n.id !== net.id) })}><Trash2 size={13} /></button></li>)}</ul></details>}
       <p className="muted-note">Logical terminal diagram, not physical header placement. Servo angle and buzzer pitch come from the driving pin&apos;s pulse timing; motor load and loudness are not modelled. Emulated inputs: push buttons and potentiometers whose ends are tied to 5V/GND (an ideal voltage divider; 0 % = terminal 1, 100 % = terminal 2). Light, temperature and motion sensors follow Wokwi&apos;s photoresistor, NTC and PIR modules: set the reading with the slider or the Motion switch, and wire VCC to 5V or 3V3 and GND to GND for the output to read. A motion sensor&apos;s OUT stays high while Motion is on; a real module holds it for its delay time after the last movement. A distance sensor follows Wokwi&apos;s HC-SR04: a pulse of at least 10 µs on TRIG makes ECHO go high for 58 µs per centimetre set on its slider; wire TRIG and ECHO to digital pins. A connected LED lights by the share of time its pin is on (PWM duty, measured each frame); current, forward voltage and loading are not calculated. LCD and OLED modules on A4 (SDA) and A5 (SCL) show what the Uno sends them over I2C; put the module&apos;s address in its value if it is not 0x27 (LCD) or 0x3C (OLED).</p>

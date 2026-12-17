@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import type { Board, ProjectContent } from '../project/types'
 import { DEFAULT_SETTINGS, SHORTCUTS, type StudioSettings } from './settings'
 import { SetupSection, type SetupReport } from './SetupSection'
+import { Select } from '../ui/Select'
 
 /** What this machine can build, then preferences for this browser: appearance, the code editor and new projects, plus the keyboard shortcuts. */
 export function SettingsDialog({ settings, boards, onChange, onClose, onSetup }: { settings: StudioSettings; boards: Board[]; onChange: (patch: Partial<StudioSettings> | null) => void; onClose: () => void; onSetup?: (report: SetupReport) => void }) {
@@ -21,14 +22,14 @@ export function SettingsDialog({ settings, boards, onChange, onClose, onSetup }:
 
     <section aria-labelledby="settings-appearance"><h3 id="settings-appearance">Appearance</h3>
       <label className="setting-row"><span>Color Theme<small>System follows your operating system.</small></span>
-        <select aria-label="Color theme" value={theme || 'system'} onChange={event => setTheme(event.target.value)}><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+        <Select aria-label="Color Theme" value={theme || 'system'} options={[{ value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} onChange={setTheme} /></label>
     </section>
 
     <section aria-labelledby="settings-editor"><h3 id="settings-editor">Editor</h3>
       <label className="setting-row"><span>Font Size<small>{settings.fontSize} px</small></span>
         <input type="range" aria-label="Editor font size" min={11} max={24} step={1} value={settings.fontSize} aria-valuetext={`${settings.fontSize} pixels`} onChange={event => onChange({ fontSize: Number(event.target.value) })} /></label>
       <label className="setting-row"><span>Tab Size<small>Spaces inserted by Tab.</small></span>
-        <select aria-label="Tab size" value={settings.tabSize} onChange={event => onChange({ tabSize: Number(event.target.value) as 2 | 4 })}><option value={2}>2 Spaces</option><option value={4}>4 Spaces</option></select></label>
+        <Select aria-label="Tab Size" value={String(settings.tabSize) as '2' | '4'} options={[{ value: '2', label: '2 Spaces' }, { value: '4', label: '4 Spaces' }]} onChange={size => onChange({ tabSize: Number(size) as 2 | 4 })} /></label>
       <label className="setting-row"><span>Word Wrap<small>Wrap long lines instead of scrolling sideways.</small></span>
         <input type="checkbox" aria-label="Word wrap" checked={settings.wordWrap} onChange={event => onChange({ wordWrap: event.target.checked })} /></label>
       <label className="setting-row"><span>Minimap<small>A code overview beside the scroll bar.</small></span>
@@ -37,7 +38,7 @@ export function SettingsDialog({ settings, boards, onChange, onClose, onSetup }:
 
     <section aria-labelledby="settings-projects"><h3 id="settings-projects">New Projects</h3>
       <label className="setting-row"><span>Default Board<small>Automatic picks the Uno, or the Raspberry Pi when no Arduino compiler is installed.</small></span>
-        <select aria-label="Default board" value={settings.defaultBoard ?? ''} onChange={event => onChange({ defaultBoard: (event.target.value || null) as ProjectContent['boardId'] | null })}><option value="">Automatic</option>{boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}</select></label>
+        <Select aria-label="Default Board" value={settings.defaultBoard ?? 'auto'} options={[{ value: 'auto', label: 'Automatic' }, ...boards.map(board => ({ value: board.id, label: board.name }))]} onChange={id => onChange({ defaultBoard: id === 'auto' ? null : id as ProjectContent['boardId'] })} /></label>
     </section>
 
     <section aria-labelledby="settings-keys"><h3 id="settings-keys">Keyboard Shortcuts</h3>
