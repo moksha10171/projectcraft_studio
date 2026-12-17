@@ -152,7 +152,7 @@ try {
   await starter.locator('.template-card', { hasText: 'Servo Control' }).click()
   assert.match(await starter.getByLabel('Project name', { exact: true }).inputValue(), /^Servo Control( \d+)?$/, 'default name follows the template')
   // Without a compiler, a board that can run here is chosen; picking an Arduino explains and offers a way back.
-  await fresh.waitForFunction(() => document.querySelector('dialog select[aria-label="Target board"]')?.value === 'pi4')
+  await fresh.waitForFunction(() => [...document.querySelectorAll('dialog [role=combobox]')].some(el => /^target board$/i.test(el.getAttribute('aria-label') || '') && el.getAttribute('data-value') === 'pi4'))
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
   await pick(starter.getByLabel('Target board'), 'uno')
   await starter.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).waitFor()

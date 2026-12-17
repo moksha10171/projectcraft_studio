@@ -317,8 +317,11 @@ try {
     await pick(page.locator('#project-switcher'), doomed)
     await page.locator('.code-surface .surface-title', { hasText: 'greeter.py' }).waitFor()
     await page.getByRole('button', { name: 'Delete Project' }).click()
+    // Studio's Select keeps its options out of the page until it opens, so wait for the delete itself and for the switcher to move on.
+    const deleted = page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith(`/api/workbench/projects/${doomed}`), { timeout: 15_000 })
     await page.getByRole('button', { name: 'Confirm Delete' }).click()
-    await page.waitForFunction(id => ![...document.querySelectorAll('#project-switcher option')].some(o => o.value === id), doomed, { timeout: 15_000 })
+    assert.equal((await deleted).ok(), true, 'Studio deletes the project')
+    await page.waitForFunction(id => document.querySelector('#project-switcher')?.getAttribute('data-value') !== id, doomed, { timeout: 15_000 })
     assert.equal((await page.request.get(`${origin}/api/workbench/projects/${doomed}`)).status(), 404)
   }
 
