@@ -52,8 +52,8 @@ function inspect({ checkTitles }) {
   if (checkTitles) selectors.push('h1', 'h2', 'h3', 'nav a')
   else selectors.push('.workbench h1', '.workbench h2', '.workbench h3')
   for (const el of document.querySelectorAll(selectors.join(','))) {
-    // Connection rows, saved runs and accordion questions are content, not labels.
-    if (skip(el) || !visible(el) || el.closest('.wire-list, .pin-list, .tray-grid, .run-list, .assistant-starters, .assistant-message, [data-slot=accordion-trigger], h3[data-orientation], .md, .tool-activity') || el.querySelector('p, code')) continue
+    // Connection rows, saved runs, accordion questions and the value a Select shows (a project or model name) are content, not labels.
+    if (skip(el) || !visible(el) || (el.matches('.select-trigger') && el.getAttribute('data-value')) || el.closest('.wire-list, .pin-list, .tray-grid, .run-list, .assistant-starters, .assistant-message, [data-slot=accordion-trigger], h3[data-orientation], .md, .tool-activity') || el.querySelector('p, code')) continue
     const clone = el.cloneNode(true)
     clone.querySelectorAll('.count, .sr-only, small, svg, .plot-latest').forEach(node => node.remove())
     const text = clone.textContent.replace(/\s+/g, ' ').trim()
