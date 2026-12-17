@@ -144,7 +144,7 @@ export function Select<V extends string>({ value, options, onChange, id, placeho
   const activeId = highlight >= 0 ? `${listId}-${highlight}` : undefined
 
   return <div className={`select${className ? ` ${className}` : ''}`}>
-    <button ref={trigger} type="button" id={triggerId} className="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={rest['aria-label']} disabled={disabled} onClick={() => open ? close() : openList()} onKeyDown={onTriggerKey}>
+    <button ref={trigger} type="button" id={triggerId} className="select-trigger" data-value={value ?? ''} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={rest['aria-label']} disabled={disabled} onClick={() => open ? close() : openList()} onKeyDown={onTriggerKey}>
       {icon}
       <span className={selected ? 'select-value' : 'select-value placeholder'}>{selected?.label ?? placeholder}</span>
       <ChevronDown size={15} aria-hidden="true" className="select-chevron" />
@@ -154,7 +154,7 @@ export function Select<V extends string>({ value, options, onChange, id, placeho
         {withSearch && <label className="select-search"><Search size={14} aria-hidden="true" /><input ref={search} role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={activeId} aria-autocomplete="list" aria-label={`Search ${rest['aria-label'] ?? 'Options'}`} placeholder="Search" value={query} spellCheck={false} autoComplete="off" onChange={event => setQuery(event.target.value.replace(/^\s+/, '').replace(/\s{2,}/g, ' '))} onKeyDown={onListKey} /></label>}
         <div ref={list} id={listId} role="listbox" className="select-list" aria-label={rest['aria-label']} tabIndex={withSearch ? -1 : 0} aria-activedescendant={withSearch ? undefined : activeId} onKeyDown={withSearch ? undefined : onListKey}>
           {groups.map(({ group, items }, groupIndex) => {
-            const body = items.map(({ option, index }) => <div key={option.value} id={`${listId}-${index}`} data-index={index} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={`select-option${index === highlight ? ' active' : ''}`} onPointerMove={() => !option.disabled && setHighlight(index)} onClick={() => choose(index)}>
+            const body = items.map(({ option, index }) => <div key={option.value} id={`${listId}-${index}`} data-index={index} data-value={option.value} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={`select-option${index === highlight ? ' active' : ''}`} onPointerMove={() => !option.disabled && setHighlight(index)} onClick={() => choose(index)}>
               <span>{option.label}</span>{option.value === value && <Check size={14} aria-hidden="true" />}
             </div>)
             return group ? <div key={group} role="group" aria-labelledby={`${listId}-g${groupIndex}`}><div id={`${listId}-g${groupIndex}`} className="select-group" role="presentation">{group}</div>{body}</div> : <div key="" role="presentation">{body}</div>

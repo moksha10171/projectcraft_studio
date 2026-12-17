@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { browserName, launchBrowser } from './launch-browser.mjs'
+import { pick, valueOf } from './select-option.mjs'
 
 // Use a disposable instance. These checks create projects and run local tools.
 const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
@@ -53,7 +54,7 @@ try {
   if (!await page.getByRole('dialog').count()) await page.getByRole('button', { name: 'New Project', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Project name', { exact: true }).fill('Browser blink experiment')
-  await dialog.getByLabel('Target board').selectOption('uno')
+  await pick(dialog.getByLabel('Target board'), 'uno')
   const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
   const project = await (await created).json()
@@ -235,10 +236,14 @@ try {
     await page.getByText(/Simulation stopped because the code or wiring changed/).waitFor()
     await page.getByRole('button', { name: 'Run', exact: true }).waitFor()
     // Removing a part says what went and puts it back in one click.
-    await page.getByRole('button', { name: 'Remove LED', exact: true }).click()
+    // Parts are removed from their side panel, which Enter on the part opens.
+    const led = page.locator('.circuit-part[aria-label^="LED "]')
+    await led.focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.circuit-drawer').getByRole('button', { name: 'Remove Part', exact: true }).click()
     await page.getByText('Removed LED and its connections.').waitFor()
     await page.getByRole('button', { name: 'Restore', exact: true }).click()
-    await page.getByRole('button', { name: 'Remove LED', exact: true }).waitFor()
+    await led.waitFor()
   }
 
   // Raspberry Pi Python: simulated RPi.GPIO/gpiozero on a virtual clock, with the same analyzer and circuit view.
@@ -247,7 +252,7 @@ try {
       await page.getByRole('button', { name: 'New Project', exact: true }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel('Project name', { exact: true }).fill(name)
-      await dialog.getByLabel('Target board').selectOption('pi4')
+      await pick(dialog.getByLabel('Target board'), 'pi4')
       await dialog.locator('.template-card', { hasText: template }).click()
       const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
       await dialog.getByRole('button', { name: 'Create Project' }).click()
@@ -306,10 +311,10 @@ try {
     assert.equal(await typed.inputValue(), '')
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     // Switching projects opens the one chosen, not the one that was already open.
-    const doomed = await page.locator('#project-switcher').inputValue()
-    await page.locator('#project-switcher').selectOption({ label: 'Browser Pi blink' })
+    const doomed = await valueOf(page.locator('#project-switcher'))
+    await pick(page.locator('#project-switcher'), { label: 'Browser Pi blink' })
     await page.locator('.code-surface .surface-title', { hasText: 'main.py' }).waitFor()
-    await page.locator('#project-switcher').selectOption(doomed)
+    await pick(page.locator('#project-switcher'), doomed)
     await page.locator('.code-surface .surface-title', { hasText: 'greeter.py' }).waitFor()
     await page.getByRole('button', { name: 'Delete Project' }).click()
     await page.getByRole('button', { name: 'Confirm Delete' }).click()
@@ -323,7 +328,7 @@ try {
       await page.getByRole('button', { name: 'New Project', exact: true }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel('Project name', { exact: true }).fill(name)
-      await dialog.getByLabel('Target board').selectOption(board)
+      await pick(dialog.getByLabel('Target board'), board)
       await dialog.locator('.template-card', { hasText: template }).click()
       const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
       await dialog.getByRole('button', { name: 'Create Project' }).click()

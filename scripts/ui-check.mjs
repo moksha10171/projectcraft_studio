@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { browserName, launchBrowser } from './launch-browser.mjs'
+import { pick, valueOf } from './select-option.mjs'
 
 // UI quality checks over the website and Studio. Use a disposable instance: they create projects.
 // Covers input spacing and validation, Title Case labels, cursors, corner radius, minimum text size,
@@ -52,7 +53,7 @@ function inspect({ checkTitles }) {
   else selectors.push('.workbench h1', '.workbench h2', '.workbench h3')
   for (const el of document.querySelectorAll(selectors.join(','))) {
     // Connection rows, saved runs and accordion questions are content, not labels.
-    if (skip(el) || !visible(el) || el.closest('.net-list, .run-list, .assistant-starters, .assistant-message, [data-slot=accordion-trigger], h3[data-orientation], .md, .tool-activity') || el.querySelector('p, code')) continue
+    if (skip(el) || !visible(el) || el.closest('.wire-list, .pin-list, .tray-grid, .run-list, .assistant-starters, .assistant-message, [data-slot=accordion-trigger], h3[data-orientation], .md, .tool-activity') || el.querySelector('p, code')) continue
     const clone = el.cloneNode(true)
     clone.querySelectorAll('.count, .sr-only, small, svg, .plot-latest').forEach(node => node.remove())
     const text = clone.textContent.replace(/\s+/g, ' ').trim()
@@ -133,7 +134,7 @@ try {
   await newName.pressSequentially('Spacing   test  ')
   assert.equal(await newName.inputValue(), 'Spacing test ')
   // Explicit, because the default board depends on whether this machine has the Arduino compiler.
-  await dialog.getByLabel('Target board').selectOption('uno')
+  await pick(dialog.getByLabel('Target board'), 'uno')
   const created = page.waitForResponse(r => r.url().endsWith('/api/workbench/projects') && r.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Create Project' }).click()
   const project = await (await created).json()
@@ -153,11 +154,11 @@ try {
   // Without a compiler, a board that can run here is chosen; picking an Arduino explains and offers a way back.
   await fresh.waitForFunction(() => document.querySelector('dialog select[aria-label="Target board"]')?.value === 'pi4')
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
-  await starter.getByLabel('Target board').selectOption('uno')
+  await pick(starter.getByLabel('Target board'), 'uno')
   await starter.getByRole('note').filter({ hasText: 'Arduino compiler not found' }).waitFor()
   assert.equal(await starter.evaluate(el => el.scrollHeight - el.clientHeight), 0, 'the dialog fits a 1366 x 768 laptop without scrolling')
   await starter.getByRole('button', { name: 'Use Raspberry Pi Instead' }).click()
-  assert.equal(await starter.getByLabel('Target board').inputValue(), 'pi4')
+  assert.equal(await valueOf(starter.getByLabel('Target board')), 'pi4')
   assert.equal(await starter.getByRole('note').count(), 0, 'Raspberry Pi needs no Arduino compiler')
   await fresh.close()
 
@@ -191,11 +192,16 @@ try {
   await displayPage.goto(origin + '/studio', { waitUntil: 'domcontentloaded' })
   await displayPage.evaluate(id => localStorage.setItem('projectcraft:last-project', id), displayProject.id)
   await displayPage.reload({ waitUntil: 'networkidle' })
-  await displayPage.locator('.part-palette').getByRole('button', { name: 'LCD' }).click()
-  await displayPage.locator('.part-palette').getByRole('button', { name: 'OLED' }).click()
+  const addPart = async name => {
+    await displayPage.getByRole('button', { name: 'Add a Part', exact: true }).click()
+    await displayPage.getByRole('dialog', { name: 'Add a Part' }).getByRole('button', { name }).click()
+  }
+  await addPart('LCD')
+  await addPart('OLED')
   await displayPage.locator('.display-glass.lcd').waitFor()
   await displayPage.locator('.display-glass.oled').waitFor()
-  assert.equal(await displayPage.locator('.part-note').filter({ hasText: 'Connect SDA to A4, SCL to A5, VCC to 5V, GND to GND' }).count(), 2, 'each unwired display says how to wire it')
+  // A new part opens its side panel, which says how to wire an unwired display.
+  await displayPage.locator('.circuit-drawer .sim-status.warn').filter({ hasText: 'Connect SDA to A4, SCL to A5, VCC to 5V, GND to GND' }).waitFor()
   await check(displayPage, 'circuit with displays', { checkTitles: false })
   await displayPage.close()
   await page.request.delete(`${origin}/api/workbench/projects/${displayProject.id}`)
@@ -289,7 +295,7 @@ try {
 
   await page.getByRole('button', { name: 'Assistant', exact: true }).click()
   await page.getByRole('button', { name: 'Configure AI Providers' }).click()
-  await page.getByRole('combobox', { name: 'New Provider' }).selectOption('custom')
+  await pick(page.getByRole('combobox', { name: 'New Provider' }), 'custom')
   await page.getByRole('button', { name: 'Add Provider' }).click()
   const key = page.getByLabel('API Key', { exact: true })
   await key.fill('  sk-test 123  ')
@@ -306,7 +312,7 @@ try {
   await page.route('**/api/agent/models', route => route.fulfill({ json: { models: ['qwen-test:7b', 'llama-test:8b'] } }))
   await page.getByRole('button', { name: 'Load Models' }).click()
   await page.getByText('2 models available to this account.').waitFor()
-  await page.getByRole('combobox', { name: 'Available Models' }).selectOption('llama-test:8b')
+  await pick(page.getByRole('combobox', { name: 'Available Models' }), 'llama-test:8b')
   assert.equal(await page.getByLabel('Model ID', { exact: true }).inputValue(), 'llama-test:8b')
   await context.close()
 } finally {
