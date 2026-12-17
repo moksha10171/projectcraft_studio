@@ -82,6 +82,33 @@ emulator run is not hardware validation. AI features need a configured provider.
 
 ## Quick start
 
+Install [Node.js](https://nodejs.org/) 22 or newer and [Python](https://www.python.org/downloads/) 3.12 to 3.14,
+then run one command in the project folder:
+
+```bash
+git clone https://github.com/moksha10171/projectcraft_studio.git
+cd projectcraft_studio
+./run.sh          # Linux and macOS
+run.cmd           # Windows (or double-click run.cmd)
+```
+
+The first run installs the Studio's packages, sets up the Python backend, creates `frontend/.env.local`, downloads
+the Arduino compiler into `.tools/` inside this folder with the Uno board support and the Servo library, then opens
+[Studio](http://localhost:3000/studio). Nothing is installed system-wide and no admin rights are needed. Later runs
+skip what is done and just start. Press Ctrl+C to stop.
+
+| Option | What it does |
+| --- | --- |
+| `--production` | Builds the Studio and serves it without auto-reload, for faster pages |
+| `--skip-arduino` | Leaves out the Arduino compiler; Raspberry Pi projects still work |
+| `--setup-only` | Sets everything up without starting |
+| `--no-open` | Doesn't open the browser |
+
+If Node.js or Python is missing, the command says how to install it for your system. It uses an
+`arduino-cli` already on your `PATH` instead of downloading one.
+
+### Manual setup
+
 Use Node.js 22 LTS, pnpm 10.13.1 and Python 3.12 to 3.14 (the setup script finds a
 suitable one, or use `PROJECTCRAFT_PYTHON`). Native development works on Linux,
 macOS and Windows with these installed. Docker is an alternative.
@@ -106,7 +133,7 @@ Open [Studio](http://localhost:3000/studio). Configure **Studio â†’ Assistant â†
 Editing, examples and Python syntax checks work without AI credentials. Cloud
 providers may charge for usage. Local models need their model files downloaded first.
 
-For real Arduino compilation, install [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/),
+For real Arduino compilation without `./run.sh`, install [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/),
 put `arduino-cli` on the backend process's `PATH`, then run:
 
 ```bash
