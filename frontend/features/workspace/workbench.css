@@ -16,7 +16,7 @@
   --header-h:56px;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   color-scheme:dark;color:var(--wb-text);background:var(--wb-bg);font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:var(--t);line-height:1.5;
-  height:100dvh;min-height:560px;display:flex;flex-direction:column;overflow:hidden
+  height:var(--vv-h,100dvh);min-height:560px;display:flex;flex-direction:column;overflow:hidden
 }
 .workbench[data-theme=light]{
   --wb-bg:#f4f5f1;--wb-panel:#fcfcf8;--wb-raised:#eaece5;--wb-border:#d5dace;--wb-text:#223027;--wb-muted:#525e55;
@@ -30,7 +30,7 @@
 
 /* ---- Controls ---------------------------------------------------------- */
 .workbench button,.workbench input,.workbench select,.workbench textarea{font:inherit}
-.workbench button{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--h-sm);padding:var(--s1) var(--s3);border-radius:var(--r);border:1px solid transparent;color:inherit;background:transparent;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.workbench button{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--h-sm);padding:var(--s1) var(--s3);border-radius:var(--r);border:1px solid transparent;color:inherit;background:transparent;cursor:pointer;transition:background-color 150ms ease-out,border-color 150ms ease-out,color 150ms ease-out}
 .workbench button:hover:not(:disabled){background:var(--wb-raised)}
 .workbench button:disabled{opacity:.45;cursor:not-allowed}
 .workbench button svg{flex-shrink:0}
@@ -43,9 +43,9 @@
 .workbench button.danger.confirming{background:var(--wb-error);border-color:var(--wb-error);color:var(--wb-bg);font-weight:600}
 .workbench button.link-button{display:inline;min-height:24px;padding:0;border:0;border-radius:var(--r-sm);color:var(--wb-accent);text-decoration:underline;text-underline-offset:2px;font-size:inherit}
 .workbench button.link-button:hover{background:none}
-.workbench input:not([type=range]):not([type=checkbox]):not([type=file]),.workbench select,.workbench textarea{min-width:0;min-height:var(--h);padding:var(--s2) var(--s3);border:1px solid var(--wb-border);border-radius:var(--r);background:var(--wb-bg);color:var(--wb-text);line-height:1.4}
-.workbench input::placeholder,.workbench textarea::placeholder{color:var(--wb-muted);opacity:1}
-.workbench input:hover:not(:disabled),.workbench select:hover:not(:disabled),.workbench textarea:hover:not(:disabled){border-color:var(--wb-scroll)}
+.workbench input:not([type=range]):not([type=checkbox]):not([type=file]):not(.monaco-editor *),.workbench select,.workbench textarea:not(.monaco-editor *){min-width:0;min-height:var(--h);padding:var(--s2) var(--s3);border:1px solid var(--wb-border);border-radius:var(--r);background:var(--wb-bg);color:var(--wb-text);line-height:1.4}
+.workbench input:not(.monaco-editor *)::placeholder,.workbench textarea:not(.monaco-editor *)::placeholder{color:var(--wb-muted);opacity:1}
+.workbench input:hover:not(:disabled):not(.monaco-editor *),.workbench select:hover:not(:disabled),.workbench textarea:hover:not(:disabled):not(.monaco-editor *){border-color:var(--wb-scroll)}
 .workbench input:disabled,.workbench select:disabled,.workbench textarea:disabled{cursor:not-allowed;opacity:.55}
 .workbench [aria-invalid=true]{border-color:var(--wb-error)!important}
 .workbench select:not(:disabled),.workbench summary,.workbench input[type=range],.workbench input[type=checkbox]{cursor:pointer}
@@ -395,7 +395,7 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .workbench .signal-controls button[aria-pressed=true]{border-color:var(--wb-accent)}
 .signal-summary,.signal-readout{margin:var(--s2) 0!important;font-size:var(--t-sm);color:var(--wb-muted)}
 .signal-readout{color:var(--wb-text);font-variant-numeric:tabular-nums}
-.signal-scroll{overflow-x:auto;border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-canvas)}
+.signal-scroll{overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-canvas)}
 .signal-svg{width:100%;min-width:640px;display:block;cursor:crosshair}
 .signal-label{fill:var(--wb-text);font:12px var(--mono)}
 .signal-tick{fill:var(--wb-muted);font-size:10px}
@@ -474,6 +474,7 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .assistant-drawer>header>div{flex:1;display:flex;align-items:center;gap:var(--s2)}
 .assistant-drawer>header strong{font-size:var(--t)}
 .assistant-drawer>header svg{color:var(--wb-accent)}
+.assistant-drawer .close-back{display:none}
 .assistant-intents{display:flex;gap:var(--s1);margin:var(--s3) var(--s4) 0;padding:var(--s1);border:1px solid var(--wb-border);border-radius:var(--r-lg)}
 .workbench .assistant-intents>button{flex:1;font-size:var(--t-sm)}
 .workbench .assistant-intents>button[aria-pressed=true]{background:var(--wb-raised);font-weight:600}
@@ -645,7 +646,17 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .results-bar{padding:0 var(--s1)}
   .workbench-status{padding:0 var(--s2)}
   .editor-hint{display:none}
-  .assistant-drawer{width:100%;border-left:0}
+  .assistant-drawer{top:0;bottom:auto;height:var(--vv-h,100dvh);z-index:70;width:100%;border-left:0;box-shadow:none}
+  .assistant-drawer>header{min-height:52px;padding:0 var(--s1)}
+  .assistant-drawer .close-x{display:none}
+  .assistant-drawer .close-back{display:block}
+  .assistant-composer{display:flex;align-items:flex-end;gap:var(--s2);padding:var(--s2) var(--s3)}
+  .workbench .assistant-composer textarea{flex:1;min-height:44px;max-height:132px;resize:none;border-radius:var(--r-lg)}
+  .assistant-composer>div{margin-top:0}
+  .assistant-composer>div>span{display:none}
+  .workbench .assistant-composer button{width:44px;min-height:44px;border-radius:var(--r-lg)}
+  .assistant-starters{flex-direction:column;align-items:flex-start}
+  .workbench.is-typing .workbench-status{display:none}
   .new-project-dialog{padding:var(--s4)}
   .new-project-dialog h1{font-size:var(--t-xl)}
   .template-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -655,9 +666,12 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .run-list>button>span:nth-child(3){display:none}
 }
 
-/* Touch screens get taller controls. */
+/* Touch screens get taller controls, and 16px fields so iPhone does not zoom in on tap. */
 @media(pointer:coarse){
   .workbench{--h-sm:40px;--h:44px}
+  .workbench input:not([type=range]):not([type=checkbox]):not([type=file]),.workbench select,.workbench textarea{font-size:16px}
+  .workbench .monaco-editor textarea{font-size:16px!important}
+  .shortcut-hint{display:none}
   .workbench button.small-button,.workbench .editor-footer button,.workbench button.link-button{min-height:32px}
   .workbench input[type=range]{min-height:32px}
 }
@@ -688,3 +702,14 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .select-empty{padding:var(--s2);color:var(--wb-muted);font-size:var(--t-sm)}
 .select-list:focus-visible .select-option.active,.select-search:focus-within~.select-list .select-option.active{box-shadow:inset 0 0 0 1px var(--wb-focus)}
 @media (pointer:coarse){.workbench .select-trigger{min-height:44px}.select-option{min-height:44px}}
+
+/* ---- Code keys above a phone keyboard ---------------------------------- */
+.code-keys{display:none}
+@media(max-width:800px) and (pointer:coarse){
+  .workbench.is-typing .code-keys{display:flex;flex-shrink:0;align-items:center;gap:var(--s2);height:48px;padding:0 var(--s1) 0 var(--s2);border-top:1px solid var(--wb-border);background:var(--wb-panel)}
+  .code-keys>div{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+  .code-keys>div::-webkit-scrollbar{display:none}
+  .workbench .code-keys>div>button{flex-shrink:0;min-width:40px;min-height:36px;padding:0 var(--s3);border:1px solid var(--wb-border);background:var(--wb-raised);font:500 15px var(--mono)}
+  .workbench .code-keys>button{flex-shrink:0;min-height:36px;color:var(--wb-accent);font-weight:600}
+  .workbench.is-typing .editor-footer{display:none}
+}

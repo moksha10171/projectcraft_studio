@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { Bot, ArrowUp, Square, Settings2, X, Check, FileDiff, Loader2, AlertTriangle, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquarePlus } from 'lucide-react'
+import { Bot, ArrowUp, Square, Settings2, X, ChevronLeft, Check, FileDiff, Loader2, AlertTriangle, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquarePlus } from 'lucide-react'
 import { useAgentEngine, type ChatMessage, type ToolCallEntry } from '@/hooks/useAgentEngine'
 import type { ModelConfig } from '@/hooks/useAgentEngine'
 import type { ModelSection } from '@/lib/arduino-studio/agent-types'
@@ -142,7 +142,7 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
     try { setError(''); await beforeSend(); const text = input.trim(); setInput(''); await agent.sendMessage(text) } catch (e) { setError(e instanceof Error ? e.message : 'Could not sync project') }
   }
   return <aside className="assistant-drawer" aria-label="Project assistant" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { agent.stopGeneration(); onClose() } }}>
-    <header><div><Bot size={18} /><strong>Project Assistant</strong></div><button type="button" className="icon-button" title="Configure AI Providers" aria-label="Configure AI Providers" aria-pressed={settings} onClick={() => setSettings(s => !s)}><Settings2 size={17} /></button><button type="button" className="icon-button" title="Close Assistant (Esc)" aria-label="Close Assistant" onClick={() => { agent.stopGeneration(); onClose() }}><X size={18} /></button></header>
+    <header><div><Bot size={18} /><strong>Project Assistant</strong></div><button type="button" className="icon-button" title="Configure AI Providers" aria-label="Configure AI Providers" aria-pressed={settings} onClick={() => setSettings(s => !s)}><Settings2 size={17} /></button><button type="button" className="icon-button" title="Close Assistant (Esc)" aria-label="Close Assistant" onClick={() => { agent.stopGeneration(); onClose() }}><X size={18} className="close-x" /><ChevronLeft size={20} className="close-back" /></button></header>
     {settings ? <ModelSettings models={models} onChange={setModels} /> : <>
       <div className="assistant-intents" role="group" aria-label="Assistant intent">{(['explain', 'debug', 'modify'] as const).map(value => <button aria-pressed={intent === value} key={value} disabled={busy} onClick={() => setIntent(value)}>{INTENT_LABELS[value]}</button>)}</div>
       {agent.messages.length <= 1 && !busy && <div className="assistant-starters" role="group" aria-label="Suggested questions">{STARTERS[intent].map(text => <button type="button" key={text} onClick={() => setInput(text)}>{text}</button>)}</div>}
@@ -155,7 +155,7 @@ export function Assistant({ project, patches, beforeSend, onPatch, onDecision, o
       {error && <p role="alert" className="error-note">{error}</p>}
       <form className="assistant-composer" onSubmit={event => { event.preventDefault(); void send() }}>
         <label className="sr-only" htmlFor="assistant-input">Ask the project assistant</label><textarea ref={composer} id="assistant-input" maxLength={20_000} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() } }} placeholder={intent === 'explain' ? 'Explain why this pin needs a pull-up…' : intent === 'debug' ? 'Help me understand the build error…' : 'Describe the change you want…'} rows={3} />
-        <div><span>{intent === 'explain' ? 'Read-only' : 'Edits are drafted, checked, then reviewed by you'} · Ctrl+Enter sends</span>{busy ? <button type="button" aria-label="Stop Assistant" onClick={agent.stopGeneration}><Square size={15} /></button> : <button className="primary" aria-label="Send Message" disabled={!input.trim()}><ArrowUp size={17} /></button>}</div>
+        <div><span>{intent === 'explain' ? 'Read-only' : 'Edits are drafted, checked, then reviewed by you'}<span className="shortcut-hint"> · Ctrl+Enter sends</span></span>{busy ? <button type="button" aria-label="Stop Assistant" onClick={agent.stopGeneration}><Square size={15} /></button> : <button className="primary" aria-label="Send Message" disabled={!input.trim()}><ArrowUp size={17} /></button>}</div>
       </form>
     </>}
   </aside>
