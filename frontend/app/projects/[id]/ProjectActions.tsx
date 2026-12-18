@@ -13,6 +13,8 @@ interface ProjectActionsProps {
     downloadUrl: string
     categorySlug?: string
     categoryName?: string
+    /** The example keeps its circuit in a Wokwi diagram.json. */
+    diagram?: boolean
 }
 
 export function ProjectActions({
@@ -22,11 +24,12 @@ export function ProjectActions({
     downloadUrl,
     categorySlug,
     categoryName,
+    diagram,
 }: ProjectActionsProps) {
     return (
         <>
             <div className="flex flex-wrap gap-3">
-                <OpenInStudio slug={projectSlug} size="lg" className="h-12 px-6 touch-action-manipulation active:scale-[0.98]" />
+                <OpenInStudio slug={projectSlug} diagram={diagram} size="lg" className="h-12 px-6 touch-action-manipulation active:scale-[0.98]" />
 
                 <Button variant="outline" size="lg" asChild className="h-12 px-6 bg-transparent touch-action-manipulation active:scale-[0.98] border-primary/20 hover:bg-primary/5 hover:border-primary/50 text-foreground">
                     <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download Source</a>

@@ -52,7 +52,7 @@ project catalog. They have no invented ratings, views or download counts.
 
 The two display examples and the sensor examples other than the BME280 are Wokwi project folders: each has a `diagram.json` with its circuit, which
 Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
-They are not in the Studio catalog yet.
+All of them are in the Studio catalog: Open in Studio reads the diagram with the same code as Import, and the BME280 opens from its bundle.
 
 The Python example is not for Raspberry Pi Pico/MicroPython. Compilation or
 syntax checks do not verify physical wiring or GPIO library availability.

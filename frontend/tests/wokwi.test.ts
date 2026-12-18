@@ -122,3 +122,18 @@ test('I2C displays convert with their address, and a parallel LCD is reported as
   assert.deepEqual(parallel.circuit.parts, [])
   assert.match(parallel.skipped[0], /wired in parallel/)
 })
+
+test('every catalog example with a Wokwi diagram opens in Studio with its whole circuit', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const root = join(import.meta.dirname, '..', '..')
+  const catalog = JSON.parse(readFileSync(join(root, 'data/projects/projects.json'), 'utf8')) as { slug: string; diagramPath?: string; wiring?: unknown[] }[]
+  const withDiagram = catalog.filter(entry => entry.diagramPath)
+  assert.equal(withDiagram.length, 6)
+  for (const entry of withDiagram) {
+    const imported = fromWokwiDiagram(JSON.parse(readFileSync(join(root, entry.diagramPath!), 'utf8')), pins)
+    assert.equal(imported.boardId, 'uno', entry.slug)
+    assert.deepEqual(imported.skipped, [], `${entry.slug} imports every part and connection`)
+    assert.ok(imported.circuit.parts.length > 0 && imported.circuit.nets.length > 0, entry.slug)
+  }
+})

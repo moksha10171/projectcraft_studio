@@ -3,14 +3,14 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import ExperimentProject, ExperimentPatch, ExperimentRun, Workspace
 from app.config import PROJECTS_DIR
 from app.db import repo
-from app.domain.project import Name, Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, BOARDS
+from app.domain.project import Name, Source, Contract, ProjectContent, SaveProject, ProposedFiles, Diagnostic, Dependency, Circuit, BOARDS
 from app.routes.projects import _get_projects
 from app.routes.studio import get_db
 from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch, step_history, delete_project
@@ -332,20 +332,55 @@ EXAMPLE_TEMPLATES = {'arduino-led-blink': ('uno', 'blink'), 'arduino-button-inpu
                      'arduino-potentiometer-dimmer': ('uno', 'dimmer'), 'raspberry-pi-led-blink': ('pi4', 'blink')}
 
 
-@router.post('/examples/{slug}')
-def open_example(slug: str, db: Session = Depends(get_db)):
-    """Create a Studio project from a catalog example's source file."""
-    entry = next((p for p in _get_projects() if p.get('slug') == slug), None)
+def _example_file(entry: dict | None, key: str):
+    """A file named by a catalog entry, only if it lies inside the examples folder."""
     root = PROJECTS_DIR.parent.parent
     examples = (root / 'examples').resolve()
-    source = (root / str((entry or {}).get('downloadPath', '')).lstrip('/')).resolve()
-    if not entry or not source.is_file() or not source.is_relative_to(examples):
+    path = (root / str((entry or {}).get(key) or '').lstrip('/')).resolve()
+    return path if entry and entry.get(key) and path.is_file() and path.is_relative_to(examples) else None
+
+
+class OpenExample(BaseModel):
+    # Studio turns an example's Wokwi diagram.json into a circuit in the browser, with the same code as its Import.
+    circuit: Circuit | None = None
+
+
+@router.post('/examples/{slug}')
+def open_example(slug: str, body: OpenExample | None = None, db: Session = Depends(get_db)):
+    """Create a Studio project from a catalog example's source file."""
+    entry = next((p for p in _get_projects() if p.get('slug') == slug), None)
+    source = _example_file(entry, 'downloadPath')
+    if not source:
         raise HTTPException(404, 'Example not found')
-    board, name = EXAMPLE_TEMPLATES.get(slug, ('pi4' if source.suffix == '.py' else 'uno', 'empty'))
-    content = template(NewProject(name=entry['title'][:100], boardId=board, template=name))
-    content.files = [Source(name=source.name, content=source.read_text(encoding='utf-8'))]
+    if source.name.endswith('.projectcraft.json'):
+        # A ProjectCraft bundle already carries its circuit and notes.
+        content = Bundle.model_validate_json(source.read_text(encoding='utf-8')).project
+        content.name = entry['title'][:100]
+    else:
+        board, name = EXAMPLE_TEMPLATES.get(slug, ('pi4' if source.suffix == '.py' else 'uno', 'empty'))
+        content = template(NewProject(name=entry['title'][:100], boardId=board, template=name))
+        content.files = [Source(name=source.name, content=source.read_text(encoding='utf-8'))]
+        if body and body.circuit and _example_file(entry, 'diagramPath'):
+            content.circuit = body.circuit
+    if not content.dependencies:
+        content.dependencies = [Dependency(name=lib['name'], version=lib['version']) for lib in entry.get('libraries') or []]
     content.notes = f'Opened from the catalog example "{entry["title"]}".\n{content.notes}'
+    # Validate the whole project again: the circuit came from the browser.
+    try:
+        content = ProjectContent.model_validate(content.model_dump())
+    except ValidationError as exc:
+        raise HTTPException(422, exc.errors(include_url=False, include_context=False)) from None
     return create_project(db, content)
+
+
+@router.get('/examples/{slug}/diagram')
+def example_diagram(slug: str):
+    """The Wokwi diagram.json of a catalog example, for Studio to turn into a circuit."""
+    entry = next((p for p in _get_projects() if p.get('slug') == slug), None)
+    diagram = _example_file(entry, 'diagramPath')
+    if not diagram:
+        raise HTTPException(404, 'This example has no diagram')
+    return json.loads(diagram.read_text(encoding='utf-8'))
 
 
 @router.post('/import')

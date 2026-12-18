@@ -50,6 +50,14 @@ export interface APIProject {
     content_type: string
     order_index: number
   }[]
+  /** Source file of the example, relative to the repository root. */
+  downloadPath?: string
+  /** A Wokwi diagram.json with the example's circuit, which Studio reads when it opens the example. */
+  diagramPath?: string
+  board?: string
+  parts?: string[]
+  wiring?: { part: string; pin: string }[]
+  libraries?: { name: string; version: string }[]
 }
 
 export interface ProjectListResponse {
