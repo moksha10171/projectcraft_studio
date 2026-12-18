@@ -235,18 +235,18 @@ def test_every_catalog_example_opens_as_a_project_with_its_source(client):
     for entry in catalog:
         source = root / entry['downloadPath']
         if 'diagramPath' in entry:
-            assert client.get(f'/api/workbench/examples/{entry["slug"]}/diagram').json() == json.loads((root / entry['diagramPath']).read_text())
+            assert client.get(f'/api/workbench/examples/{entry["slug"]}/diagram').json() == json.loads((root / entry['diagramPath']).read_text(encoding='utf-8'))
         else:
             assert client.get(f'/api/workbench/examples/{entry["slug"]}/diagram').status_code == 404
         response = client.post(f'/api/workbench/examples/{entry["slug"]}', json={'circuit': sent})
         assert response.status_code == 200, response.text
         project = response.json()
         if source.name.endswith('.projectcraft.json'):
-            bundle = json.loads(source.read_text())['project']
+            bundle = json.loads(source.read_text(encoding='utf-8'))['project']
             assert [(f['name'], f['content']) for f in project['files']] == [(f['name'], f['content']) for f in bundle['files']]
             assert project['circuit'] == bundle['circuit']
         else:
-            assert [(f['name'], f['content']) for f in project['files']] == [(source.name, source.read_text())]
+            assert [(f['name'], f['content']) for f in project['files']] == [(source.name, source.read_text(encoding='utf-8'))]
             if 'diagramPath' in entry:
                 assert project['circuit'] == sent
                 assert client.post(f'/api/workbench/examples/{entry["slug"]}').json()['circuit']['parts'] == []
