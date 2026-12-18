@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
+import { BottomNavigation } from "@/components/bottom-navigation"
 import { Button } from "@/components/ui/button"
 import { Home } from "lucide-react"
 import { Logo } from "@/components/logo"
@@ -9,7 +10,7 @@ export default function NotFound() {
     return (
         <div className="flex min-h-screen flex-col">
             <Header />
-            <main className="flex flex-1 items-center justify-center p-4">
+            <main className="flex flex-1 items-center justify-center p-4 pb-24 md:pb-4">
                 <div className="mx-auto max-w-md text-center">
                     <div className="mb-8 flex justify-center">
                         <Logo width={96} height={96} showText={false} className="opacity-50 grayscale" />
@@ -35,6 +36,7 @@ export default function NotFound() {
                 </div>
             </main>
             <Footer />
+            <BottomNavigation />
         </div>
     )
 }
