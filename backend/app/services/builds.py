@@ -15,6 +15,20 @@ from app.routes.compile import CompileRequest, compile_code
 from app.services.experiments import get_project, timestamp
 
 
+class MissingLibrary(Exception):
+    """A library the project declares is not installed where the compiler runs, so the code was never compiled."""
+
+    def __init__(self, name: str, version: str):
+        self.name, self.version = name, version
+        self.message = f'The {name} {version} library is not installed on this server, so the code was not compiled.'
+        super().__init__(self.message)
+
+    def diagnostic(self) -> dict:
+        return {'severity': 'error', 'message': self.message,
+                'fix': {'summary': 'Install the library where the compiler runs, then build again.',
+                        'command': f'arduino-cli lib install "{self.name}@{self.version}"', 'library': self.name}}
+
+
 async def toolchain_info():
     cli = shutil.which('arduino-cli')
     if not cli:
@@ -54,13 +68,15 @@ async def compile_content(content: ProjectContent, environment: dict | None = No
                 if dependency.source != 'arduino-library':
                     raise HTTPException(503, f'Unsupported dependency source: {dependency.source}. Configure this toolchain externally.')
                 if not any(lib.get('name') == dependency.name and lib.get('version') == dependency.version for lib in (environment.get('libraries') or [])):
-                    raise HTTPException(503, f'Install the declared library explicitly: arduino-cli lib install "{dependency.name}@{dependency.version}"')
+                    raise MissingLibrary(dependency.name, dependency.version)
         result = await compile_code(CompileRequest(files=[{'name': f.name, 'content': f.content} for f in content.files],
                                    deviceMode=board['mode'], board=board['fqbn'] or 'arduino:avr:uno', includeArtifact=True))
         run.update(result)
         if result.get('artifact'):
             run['artifactHash'] = result['artifact']['sha256']
         run['status'] = 'passed' if result['valid'] else 'failed'
+    except MissingLibrary as missing:
+        run.update(status='unavailable', valid=False, output=missing.message, errors=[missing.message], diagnostics=[missing.diagnostic()])
     except HTTPException as exc:
         run.update(status='unavailable' if exc.status_code == 503 else 'failed', valid=False, output=str(exc.detail),
                    errors=[str(exc.detail)], diagnostics=[{'severity': 'error', 'message': str(exc.detail)}])

@@ -94,6 +94,21 @@ def test_core_mismatch_does_not_claim_a_reproducible_build(client):
     assert '1.8.8' in run['output']
 
 
+def test_missing_declared_library_is_a_server_problem_with_a_fix(client):
+    project = create(client)
+    changed = content(project)
+    changed['dependencies'] = [{'source': 'arduino-library', 'name': 'Adafruit SSD1306', 'version': '2.5.18'}]
+    saved = client.put('/api/workbench/projects/' + project['id'], json={'baseRevision': 1, 'content': changed}).json()
+    toolchain = {'arduinoCli': 'test', 'cores': [{'id': 'arduino:avr', 'version': '1.8.8'}], 'libraries': []}
+    with patch('app.services.builds.toolchain_info', AsyncMock(return_value=toolchain)), patch('app.services.builds.compile_code', AsyncMock(side_effect=AssertionError('must not compile'))):
+        run = client.post('/api/workbench/projects/' + project['id'] + '/build', json={'revision': saved['revision']}).json()
+    assert run['status'] == 'unavailable' and not run['valid']
+    [diagnostic] = run['diagnostics']
+    assert 'not installed on this server' in diagnostic['message']
+    assert diagnostic['fix'] == {'summary': 'Install the library where the compiler runs, then build again.',
+                                 'command': 'arduino-cli lib install "Adafruit SSD1306@2.5.18"', 'library': 'Adafruit SSD1306'}
+
+
 @pytest.mark.asyncio
 async def test_workbench_agent_stages_changes_and_explain_intent_is_read_only(client):
     import json
