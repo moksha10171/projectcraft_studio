@@ -18,6 +18,16 @@ export function disconnect(circuit: Circuit, terminal: string): Circuit {
   return { ...circuit, nets: circuit.nets.map(net => ({ ...net, terminals: net.terminals.filter(t => t !== terminal) })).filter(net => net.terminals.length >= 2) }
 }
 
+/** Takes a part off the circuit with every wire end on its pins, dropping wires left with fewer than two ends. */
+export function removePart(circuit: Circuit, id: string): Circuit {
+  return { parts: circuit.parts.filter(p => p.id !== id), nets: circuit.nets.map(net => ({ ...net, terminals: net.terminals.filter(t => !t.startsWith(id + ':')) })).filter(net => net.terminals.length >= 2) }
+}
+
+/** Takes one wire off the circuit. */
+export function removeWire(circuit: Circuit, netId: string): Circuit {
+  return { ...circuit, nets: circuit.nets.filter(net => net.id !== netId) }
+}
+
 /** Every terminal the given one is wired to. */
 export function wiredTo(circuit: Circuit, terminal: string): string[] {
   return circuit.nets.find(net => net.terminals.includes(terminal))?.terminals.filter(t => t !== terminal) ?? []

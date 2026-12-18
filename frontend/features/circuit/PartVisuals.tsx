@@ -1,8 +1,9 @@
 /** Live behaviour of parts driven by pulse timing. Each status is derived from the trace, never invented. */
 import type { Part } from '../project/types'
-import type { BusSensorWiring, SensorSupply, SignalDrive } from './graph'
+import { relayActiveLow, type BusSensorWiring, type SensorSupply, type SignalDrive } from './graph'
 import { busReadings, describeBus } from './bus-sensors'
-import { describeHumidity, humidityReading, isClimate, SENSORS, sensorReading, type SensorKind } from './sensors'
+import { describeHumidity, humidityReading, isClimate, isModule, SENSORS, sensorReading, type SensorKind } from './sensors'
+import { describeSteps, describeStick, encoderSteps, stickOf } from './controls'
 import { servoReading, toneFrequency, type Timing } from '../execution/pulses'
 import { lcdCharacter, litPixels, oledPath, type DisplayState } from '../execution/i2c'
 
@@ -31,6 +32,21 @@ export function signalStatus(part: Part, drive: SignalDrive | undefined, timing:
       ? { text: `${drive.pin} · silent`, description: `Buzzer silent, driven by ${drive.pin}`, frequency }
       : { text: `${drive.pin} · ${Math.round(frequency)} Hz`, description: `Buzzer sounding ${Math.round(frequency)} hertz, driven by ${drive.pin}`, frequency }
   }
+  return null
+}
+
+/** A relay module is on while its IN pin is high most of the time, or low for an active-low module. Its level is the pin's measured share of time high. */
+export function relayStatus(part: Pick<Part, 'value'>, drive: SignalDrive | undefined, level: number | undefined, running: boolean): PartStatus | null {
+  if (!running || !drive) return null
+  if (!drive.powered) return { text: `${drive.pin} · unpowered`, description: `Relay input on ${drive.pin}, but it cannot switch until VCC is on 5V and GND on GND` }
+  const on = ((level ?? 0) >= 0.5) !== relayActiveLow(part.value)
+  return { text: `${drive.pin} · ${on ? 'On' : 'Off'}`, description: `Relay ${on ? 'switched on' : 'off'}, driven by ${drive.pin}` }
+}
+
+/** Where a joystick points, or how far an encoder has turned. Both are inputs, so they show whether or not the sketch runs. */
+export function handStatus(part: Part, controls: Record<string, number>): PartStatus | null {
+  if (part.kind === 'joystick') { const text = describeStick(stickOf(part, controls)); return { text, description: `Stick ${text.toLowerCase()}` } }
+  if (part.kind === 'encoder') { const text = describeSteps(encoderSteps(part, controls)); return { text, description: `Turned ${text} from the start` } }
   return null
 }
 
@@ -95,7 +111,7 @@ export function busStatus(part: Part, wiring: BusSensorWiring, controls: Record<
 export function sensorStatus(part: Part, supply: SensorSupply | undefined, controls: Record<string, number>): PartStatus {
   const kind = part.kind as SensorKind, celsius = SENSORS[kind].describe(sensorReading(part, controls))
   const reading = isClimate(kind) ? `${celsius}, ${describeHumidity(humidityReading(part, controls))}` : celsius
-  const output = kind === 'light' ? 'AO' : kind === 'distance' ? 'ECHO' : isClimate(kind) ? 'SDA' : 'OUT'
+  const output = kind === 'light' || isModule(kind) ? 'AO' : kind === 'distance' ? 'ECHO' : isClimate(kind) ? 'SDA' : 'OUT'
   if (!supply) return { text: `${reading} · unpowered`, description: `Set to ${reading}, but ${output} gives no reading until VCC is on 5V or 3V3 and GND is on GND` }
   return { text: reading, description: `Set to ${reading}, read on ${output}` }
 }

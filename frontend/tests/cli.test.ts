@@ -100,7 +100,7 @@ test('--sensor sets a sensor reading and is checked against the circuit', async 
   const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { ldr: 10 } }, deps)
   assert.ok(report.events.some(e => e.pin === 'A0' && e.volts === 4.167), 'the reading reaches A0')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { ldr: 1e6 } }, deps), /--sensor ldr must be between 0.1 and 100000 lux/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance, DHT, BME280 or MPU-6050 sensor with that id/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance, gas, flame, sound, soil moisture, rain, DHT, BME280 or MPU-6050 sensor with that id/)
 })
 
 test('--sensor <part>:humidity sets a DHT sensor\'s second reading, and only a DHT takes one', async () => {

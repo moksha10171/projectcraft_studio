@@ -62,4 +62,6 @@ export const SHORTCUTS: [string, string][] = [
   ['Ctrl/⌘ + F', 'Find in the open file'],
   ['F1', 'Editor command palette'],
   ['Escape', 'Close a dialog or the project drawer'],
+  ['Delete', 'Remove the selected part or wire'],
+  ['Ctrl/⌘ + Scroll', 'Zoom the circuit about the pointer'],
 ]

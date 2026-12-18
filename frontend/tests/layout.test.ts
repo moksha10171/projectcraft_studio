@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, boardBottom, fitView, netRoles, terminalPositions, wirePath } from '../features/circuit/layout'
+import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, boardBottom, fitView, netRoles, terminalPositions, wirePath, zoomAbout } from '../features/circuit/layout'
 import type { Part } from '../features/project/types'
 
 const pins = [...Array.from({ length: 14 }, (_, i) => `D${i}`), ...Array.from({ length: 6 }, (_, i) => `A${i}`), '5V', '3V3', 'GND']
@@ -60,4 +60,17 @@ test('wires between stacked parts go round the side instead of through a part', 
       assert.ok(!crosses, `${from} → ${to}: ${JSON.stringify([p, q])} crosses ${part.id}`)
     }
   }
+})
+
+test('zooming keeps the diagram point under the anchor in place, within 40 to 200 %', () => {
+  const shown = (zoom: number, offset: { x: number; y: number }, at: { x: number; y: number }) => ({ x: at.x / zoom - offset.x, y: at.y / zoom - offset.y })
+  const anchor = { x: 520, y: 300 }, before = { zoom: 1.15, offset: { x: -30, y: 12 } }
+  for (const next of [1.3, 0.85, 2]) {
+    const after = zoomAbout(before.zoom, before.offset, anchor, next)
+    const a = shown(before.zoom, before.offset, anchor), b = shown(after.zoom, after.offset, anchor)
+    assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9, `at ${next}`)
+  }
+  assert.equal(zoomAbout(1, { x: 0, y: 0 }, anchor, 5).zoom, 2)
+  assert.equal(zoomAbout(1, { x: 0, y: 0 }, anchor, 0.1).zoom, 0.4)
+  assert.equal(zoomAbout(1, { x: 0, y: 0 }, anchor, 1 + 0.15).zoom, 1.15, 'steps land on whole percents')
 })

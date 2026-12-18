@@ -23,12 +23,13 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
   const { id } = await params
   const projectRes = await fetchProject(id)
   if (!projectRes || !projectRes.success) {
-    return { title: "Example Not Found | ProjectCraft", description: "The requested example could not be found." }
+    return { title: { absolute: "Example Not Found | ProjectCraft" }, description: "The requested example could not be found." }
   }
   const project = projectRes.data
   const description = `${project.shortDescription || project.description} Open it in ProjectCraft Studio to build, run and inspect it before wiring real hardware.`
   return {
-    title: `${project.title} | ProjectCraft`,
+    // Absolute, because the Examples layout sets a plain title and so the root "| ProjectCraft" template does not reach this page.
+    title: { absolute: `${project.title} | ProjectCraft` },
     description,
     keywords: [...(project.tags || []), ...(project.technologies || []), "example source"],
     openGraph: { title: project.title, description, type: "article" },

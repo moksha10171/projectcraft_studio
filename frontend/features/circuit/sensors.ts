@@ -12,17 +12,40 @@
  * - dht11 and dht22: temperature and humidity sensors on one data pin (wokwi-dht22 for the DHT22; Wokwi has no DHT11).
  *   The board holds the line low to ask for a reading, lets go, and the sensor answers with 40 bits as the datasheets
  *   describe: humidity, temperature and a checksum.
+ * - gas, flame, sound, soil and rain: the common sensor modules with an LM393 comparator. The slider sets how much the
+ *   module senses, from 0 to 100 %. AO is that share of the supply for gas and sound, and the rest of it for flame, soil
+ *   and rain, whose AO falls as they sense more. DO switches at 50 %, where a module's trimmer is set halfway: it goes low
+ *   when gas, a flame or rain is sensed, high when it is loud, and high while the soil is dry. Gas follows
+ *   wokwi-gas-sensor (AOUT rises with gas, DOUT goes low past its threshold); Wokwi has no flame, sound, soil or rain module.
  */
 import type { Part } from '../project/types'
 
-export type SensorKind = 'light' | 'temperature' | 'motion' | 'distance' | 'dht11' | 'dht22'
+export type SensorKind = 'light' | 'temperature' | 'motion' | 'distance' | 'dht11' | 'dht22' | ModuleKind
 /** Sensors set with a slider; motion has an on/off switch instead. A DHT sensor's slider sets its temperature. */
 export type SliderSensor = Exclude<SensorKind, 'motion'>
-const SENSOR_KINDS = new Set<Part['kind']>(['light', 'temperature', 'motion', 'distance', 'dht11', 'dht22'])
+const SENSOR_KINDS = new Set<Part['kind']>(['light', 'temperature', 'motion', 'distance', 'dht11', 'dht22', 'gas', 'flame', 'sound', 'soil', 'rain'])
 export const isSensor = (kind: Part['kind']): kind is SensorKind => SENSOR_KINDS.has(kind)
 /** Temperature and humidity sensors that answer on one data pin. */
 export type ClimateKind = 'dht11' | 'dht22'
 export const isClimate = (kind: Part['kind']): kind is ClimateKind => kind === 'dht11' || kind === 'dht22'
+/** Sensor modules with an analog output (AO) and a comparator output (DO), set in percent. */
+export type ModuleKind = 'gas' | 'flame' | 'sound' | 'soil' | 'rain'
+export const isModule = (kind: Part['kind']): kind is ModuleKind => kind in MODULES
+/** What each module senses, and whether its AO falls as it senses more. */
+export const MODULES: Record<ModuleKind, { senses: string; falls: boolean }> = {
+  gas: { senses: 'gas level', falls: false },
+  flame: { senses: 'flame strength', falls: true },
+  sound: { senses: 'loudness', falls: false },
+  soil: { senses: 'soil moisture', falls: true },
+  rain: { senses: 'wetness', falls: true },
+}
+/** A module's AO: its share of the supply, rising or falling with what it senses. */
+export function moduleVolts(kind: ModuleKind, percent: number, supply = 5): number {
+  const share = Math.min(100, Math.max(0, percent)) / 100
+  return supply * (MODULES[kind].falls ? 1 - share : share)
+}
+/** A module's DO: its comparator pulls it low once the reading passes 50 %, as on the part pages' LM393 modules. */
+export const moduleHigh = (percent: number) => percent < 50
 
 interface SensorSpec { unit: string; min: number; max: number; fallback: number; describe: (reading: number) => string }
 export const SENSORS: Record<SensorKind, SensorSpec> = {
@@ -33,7 +56,13 @@ export const SENSORS: Record<SensorKind, SensorSpec> = {
   // The datasheets' measuring ranges: DHT11 0 to 50 °C, DHT22 (AM2302) −40 to 80 °C.
   dht11: { unit: '°C', min: 0, max: 50, fallback: 24, describe: celsius => `${Number(celsius.toFixed(1))} °C` },
   dht22: { unit: '°C', min: -40, max: 80, fallback: 24, describe: celsius => `${Number(celsius.toFixed(1))} °C` },
+  gas: { unit: '%', min: 0, max: 100, fallback: 0, describe: percent },
+  flame: { unit: '%', min: 0, max: 100, fallback: 0, describe: percent },
+  sound: { unit: '%', min: 0, max: 100, fallback: 10, describe: percent },
+  soil: { unit: '%', min: 0, max: 100, fallback: 60, describe: percent },
+  rain: { unit: '%', min: 0, max: 100, fallback: 0, describe: percent },
 }
+function percent(share: number) { return `${Math.round(share)} %` }
 
 /** Relative humidity ranges from the datasheets: DHT11 20 to 90 %, DHT22 0 to 100 %. */
 export const HUMIDITY: Record<ClimateKind, { min: number; max: number; fallback: number }> = { dht11: { min: 20, max: 90, fallback: 40 }, dht22: { min: 0, max: 100, fallback: 40 } }
@@ -154,5 +183,5 @@ export function readingOf(kind: SliderSensor, slider: number): number {
   const { min, max } = SENSORS[kind], t = Math.min(1000, Math.max(0, slider)) / 1000
   if (kind === 'light') { const lux = min * Math.pow(max / min, t); return Number(lux.toPrecision(lux >= 100 ? 3 : 2)) }
   const reading = min + (max - min) * t
-  return kind === 'distance' ? Math.round(reading) : Math.round(reading * 2) / 2
+  return kind === 'distance' || isModule(kind) ? Math.round(reading) : Math.round(reading * 2) / 2
 }

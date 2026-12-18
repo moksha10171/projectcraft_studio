@@ -6,6 +6,7 @@ import { I2CBus, type Display, type DisplayState } from './i2c'
 import type { BusSensor } from './i2c-sensors'
 import { DHT_START_US, dhtBytes, dhtWaveform, ECHO_DELAY_US, echoMicros, type ClimateKind } from '../circuit/sensors'
 import { uartText } from './uart-text'
+import { CLICK_LEVELS, CLICK_STEP_US, MAX_CLICKS } from '../circuit/controls'
 
 export function decodeHex(hex: string): Uint16Array {
   const bytes = new Uint8Array(32768)
@@ -61,6 +62,8 @@ export class UnoEngine implements Engine {
   private rangers = new Map<string, { echo: number; cm: number; rose: number; busy: boolean }>()
   /** DHT sensors by data pin name: the pin, model, reading, when the board started holding the line low, and whether a reply is under way. */
   private climates = new Map<string, { pin: number; kind: ClimateKind; celsius: number; humidity: number; lowSince: number; busy: boolean }>()
+  /** Rotary encoders by CLK pin: their DT pin, the clicks turned so far, clicks still to play out (signed) and whether one is playing. */
+  private encoders = new Map<number, { dt: number; steps: number; owed: number; busy: boolean }>()
 
   constructor(hex: string, private readonly screens: Display[] = [], sensors: BusSensor[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
@@ -186,6 +189,34 @@ export class UnoEngine implements Engine {
       this.input(sensor.pin, high, true)
       if (i === steps.length - 1) sensor.busy = false
     }, atUs * 16))
+  }
+  /** Connect a rotary encoder with CLK on D<clk> and DT on D<dt>, or turn it to `steps` clicks. Its pull-ups hold both high at rest. */
+  encoder(clk: number, dt: number, steps: number) {
+    for (const pin of [clk, dt]) if (!Number.isInteger(pin) || pin < 0 || pin > 13) throw new Error('A rotary encoder needs CLK and DT on D0–D13')
+    const known = this.encoders.get(clk)
+    if (!known || known.dt !== dt) {
+      this.encoders.set(clk, { dt, steps, owed: 0, busy: false })
+      this.input(clk, true, true); this.input(dt, true, true)
+      return
+    }
+    known.owed = Math.max(-MAX_CLICKS, Math.min(MAX_CLICKS, known.owed + steps - known.steps))
+    known.steps = steps
+    this.click(clk)
+  }
+  /** Play out the next owed click as CLK and DT levels, a millisecond apart, then the one after it. */
+  private click(clk: number) {
+    const encoder = this.encoders.get(clk)
+    if (!encoder || encoder.busy || !encoder.owed) return
+    const levels = CLICK_LEVELS[encoder.owed > 0 ? 'clockwise' : 'anticlockwise']
+    encoder.owed -= Math.sign(encoder.owed)
+    encoder.busy = true
+    levels.forEach(([clkHigh, dtHigh], i) => this.cpu.addClockEvent(() => {
+      // Only the line that changes at this step is written, so the trace shows one edge per step.
+      const [wasClk, wasDt] = i ? levels[i - 1] : [1, 1]
+      if (clkHigh !== wasClk) this.input(clk, Boolean(clkHigh), true)
+      if (dtHigh !== wasDt) this.input(encoder.dt, Boolean(dtHigh), true)
+      if (i === levels.length - 1) { encoder.busy = false; this.click(clk) }
+    }, (i + 1) * CLICK_STEP_US * 16))
   }
   /** Apply a voltage (0–5 V) to analog input A<channel>; the stimulus is recorded in the trace. */
   analog(channel: number, volts: number) {

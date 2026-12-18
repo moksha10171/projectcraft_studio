@@ -21,10 +21,11 @@ before you review them. Designed for students, educators and makers.
   (`analogRead`), UART output and the I2C bus (`Wire`), with a 16x2 character LCD
   (I2C backpack, as `LiquidCrystal_I2C` drives it) and an SSD1306 OLED that show
   what the sketch draws. Press a wired push button, turn a potentiometer or set a
-  light, temperature, motion, distance, DHT, BME280 or MPU-6050 sensor's reading while the firmware runs.
+  light, temperature, motion, distance, DHT, BME280, MPU-6050, gas, flame, sound, soil moisture or rain sensor's reading,
+  move a joystick or turn a rotary encoder while the firmware runs.
 - **Raspberry Pi Python simulation:** scripts run in the browser ([Pyodide](https://pyodide.org))
   against a simulated `RPi.GPIO` and `gpiozero` (LED, PWMLED, Buzzer, Button, MotionSensor, DistanceSensor,
-  Servo, AngularServo, TonalBuzzer) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
+  Servo, AngularServo, TonalBuzzer, OutputDevice, DigitalOutputDevice, DigitalInputDevice) on a virtual clock, so `time.sleep(1)` costs no real time and runs are deterministic.
   Pin activity feeds the same analyzer, plotter and circuit view; hold a button in
   the circuit and callbacks fire. Errors show a Python traceback. This is not a
   Raspberry Pi: no Linux, threads, I2C/SPI or other libraries' hardware access, and
@@ -41,7 +42,7 @@ before you review them. Designed for students, educators and makers.
   its pitch and can play it. An LCD or OLED on A4 and A5 shows its text or pixels. Wires are coloured by role and the view fits the
   circuit.
 - **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
-  passive buzzer, I2C LCD and OLED, light, temperature, motion and ultrasonic distance sensors, DHT11 and DHT22, and the I2C BME280 and MPU-6050) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
+  passive buzzer, relay module, joystick, rotary encoder, I2C LCD and OLED, light, temperature, motion and ultrasonic distance sensors, DHT11 and DHT22, the I2C BME280 and MPU-6050, and gas, flame, sound, soil moisture and rain modules) joined by named nets, with a keyboard-accessible inspector. Each part card shows its icon; Delete or Backspace removes the selected part or wire (Restore brings it back), and the zoom buttons, the + and − keys and Ctrl/⌘ with the wheel or a pinch zoom without losing your place. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
   without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
   pins, displays off the I2C pins or at a different address from the sketch, unpowered sensors, an analog sensor
@@ -57,6 +58,12 @@ before you review them. Designed for students, educators and makers.
   with AD0 on 5V) answer on the I2C bus with the registers the Adafruit libraries read, so those libraries work
   unchanged; each reading has its own slider. They run on the Uno only. Wokwi import and export carry the MPU-6050
   (Wokwi has no BME280).
+  The gas, flame, sound, soil moisture and rain modules are set from 0 to 100 %. AO rises with gas and loudness and
+  falls with flame, moisture and wetness; DO is high at rest and goes low past 50 %, as on common LM393 modules. The
+  joystick follows Wokwi's analog joystick (about half the supply at rest, SEL to GND when pressed). The rotary encoder
+  follows Wokwi's KY-040: each click plays CLK and DT edges 1 ms apart, CLK first when turned right; it turns on the Uno
+  only. The relay module shows whether it is on; set its Value to Active Low for a module that switches on with LOW.
+  Wokwi import and export carry the relay, joystick, encoder and gas module (Wokwi has no flame, sound, soil or rain module).
 - **Optional assistant:** explains, debugs and drafts edits, compiles and
   wiring-checks its own draft, and hands over one proposal with a line diff and
   its verification results. Nothing changes until you apply it. Works with Gemini,
@@ -322,7 +329,7 @@ pnpm projectcraft run dimmer.json --press btn1 --pot pot1=0.8 --json
 of Studio's challenges (`uno-faster`, `uno-flash`, `uno-count`, `pi-faster`; the Night Light and Humidity Alarm challenges need
 a slider moved while they run, so they are checked in Studio only). `--sensor ldr=20` sets a light sensor to
 20 lux, `--sensor ntc=30` a temperature sensor to 30 °C `--sensor pir=1` a motion sensor to motion and `--sensor sonar=12` a distance
-sensor's object to 12 cm, for the whole run. A DHT11 or DHT22 takes its temperature the same way and its humidity as
+sensor's object to 12 cm, for the whole run. A gas, flame, sound, soil moisture or rain module takes a percentage, such as `--sensor mq1=80`, and `--press` also holds a joystick or an encoder's knob. A DHT11 or DHT22 takes its temperature the same way and its humidity as
 `--sensor air:humidity=65`. A BME280 takes `--sensor env=<°C>`, `--sensor env:humidity=<%>` and
 `--sensor env:pressure=<hPa>`; an MPU-6050 takes its pitch as `--sensor imu=<degrees>` and its roll as
 `--sensor imu:roll=<degrees>`. Uno projects need

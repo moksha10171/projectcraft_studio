@@ -27,6 +27,8 @@ export interface Engine {
   ranger?(trig: number, echo: number, cm: number): void
   /** Optional: connect a DHT11 or DHT22 on a data pin, or change the temperature and humidity it reports. */
   climate?(pin: number, kind: 'dht11' | 'dht22', celsius: number, humidity: number): void
+  /** Optional: connect a rotary encoder (CLK and DT pins) or turn it to a number of clicks from the start. */
+  encoder?(clk: number, dt: number, steps: number): void
   /** Optional: apply a voltage (0–5 V) to an analog input. Engines without an ADC leave this undefined. */
   analog?(channel: number, volts: number): void
   /** Text typed into the serial monitor. Returns false when the program is too far behind to take more. */

@@ -26,6 +26,8 @@ pnpm check     # type-check, lint, frontend tests and backend tests
 pnpm build
 ```
 
+[TESTING.md](TESTING.md) lists what each suite covers and the manual scenarios to walk through before a release.
+
 Lint reports existing warnings while blocking errors; the ESLint config documents
 the incremental adoption of newer React compiler rules. Do not add broad ignores
 to hide new correctness failures. ESLint 9 is retained for compatibility with the

@@ -7,7 +7,7 @@ import { Select, type SelectOption } from '../ui/Select'
 import { connect, partPorts } from './graph'
 import { partSimulation } from './parts'
 import { PartIcon } from './PartIcon'
-import { disconnect, terminalName, wiredTo } from './wiring'
+import { disconnect, removePart, removeWire, terminalName, wiredTo } from './wiring'
 
 /** What the side panel shows: a part (and maybe one of its pins), a board pin, the list of wires, or how the simulation works. */
 export type DrawerView = { kind: 'part'; id: string; pin?: string } | { kind: 'pin'; terminal: string } | { kind: 'wires' } | { kind: 'info' }
@@ -34,7 +34,7 @@ export function CircuitDrawer({ view, circuit, board, terminals, problems, onCha
     <header><Cable size={16} aria-hidden="true" /><h3>Wires</h3>{close}</header>
     {circuit.nets.length ? <ul className="wire-list">{circuit.nets.map(net => <li key={net.id}>
       <button type="button" className="wire-row" onClick={() => onView(viewFor(net.terminals[0]))}>{net.terminals.map(name).join('  ↔  ')}</button>
-      <button type="button" className="icon-button" aria-label={`Delete wire ${net.terminals.map(name).join(' to ')}`} onClick={() => { onChange({ ...circuit, nets: circuit.nets.filter(n => n.id !== net.id) }); onAnnounce('Wire deleted') }}><Trash2 size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Delete wire ${net.terminals.map(name).join(' to ')}`} onClick={() => { onChange(removeWire(circuit, net.id)); onAnnounce('Wire deleted') }}><Trash2 size={14} /></button>
     </li>)}</ul> : <p className="drawer-empty">No wires yet. Drag from one pin to another to connect them.</p>}
   </aside>
 
@@ -76,7 +76,7 @@ export function CircuitDrawer({ view, circuit, board, terminals, problems, onCha
       })}</ul>
     </section>
     <ConnectForm key={`${part.id}:${view.pin ?? ''}`} fixed={pins} start={view.pin ? `${part.id}:${view.pin}` : pins.find(t => !wiredTo(circuit, t).length)} terminals={terminals} name={name} circuit={circuit} onChange={onChange} onAnnounce={onAnnounce} />
-    <button type="button" className="danger drawer-remove" onClick={() => { onChange({ parts: circuit.parts.filter(p => p.id !== part.id), nets: circuit.nets.map(n => ({ ...n, terminals: n.terminals.filter(t => !t.startsWith(part.id + ':')) })).filter(n => n.terminals.length >= 2) }); onView(null); onAnnounce(`${part.label} removed`) }}><Trash2 size={14} />Remove Part</button>
+    <button type="button" className="danger drawer-remove" onClick={() => { onChange(removePart(circuit, part.id)); onView(null); onAnnounce(`${part.label} removed`) }}><Trash2 size={14} />Remove Part</button>
   </aside>
 }
 
@@ -111,7 +111,7 @@ function ConnectForm({ fixed, start, terminals, name, circuit, onChange, onAnnou
 }
 
 /** Parts whose Value is read by people or by the simulation (a screen's I2C address). A sensor's reading is set with its slider instead. */
-const VALUE_KINDS = new Set<Part['kind']>(['resistor', 'potentiometer', 'servo', 'lcd', 'oled', 'bme280'])
+const VALUE_KINDS = new Set<Part['kind']>(['resistor', 'potentiometer', 'servo', 'lcd', 'oled', 'bme280', 'relay'])
 
 /** Name and value, cleaned as you type: no leading or doubled spaces, trimmed when you leave the field. */
 function PartFields({ part, onRename }: { part: Part; onRename: (patch: Partial<Pick<Part, 'label' | 'value'>>) => void }) {

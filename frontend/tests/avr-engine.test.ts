@@ -184,3 +184,18 @@ test('a DHT sensor answers a long enough low on its data line with its 40 bits, 
   assert.equal(ask(4000, 'dht11').edges.length, 1, 'a DHT11 needs 18 ms')
   assert.throws(() => ask(4000, 'dht22').edges.length && new UnoEngine(program([0xcfff])).climate(14, 'dht22', 20, 40), /D0–D13/)
 })
+
+test('a rotary encoder plays each click as CLK and DT edges, CLK first when turned clockwise', () => {
+  const engine = new UnoEngine(program([0xcfff]))
+  const edges = () => engine.drain().filter(e => e.pin === 'D2' || e.pin === 'D3').map(e => `${e.pin}=${e.value}`)
+  engine.encoder(2, 3, 0)
+  engine.run(100)
+  edges()
+  engine.encoder(2, 3, 1)
+  engine.run(10_000)
+  assert.deepEqual(edges(), ['D2=0', 'D3=0', 'D2=1', 'D3=1'])
+  engine.encoder(2, 3, -1)
+  engine.run(20_000)
+  assert.deepEqual(edges(), ['D3=0', 'D2=0', 'D3=1', 'D2=1', 'D3=0', 'D2=0', 'D3=1', 'D2=1'], 'turning back two clicks plays two anticlockwise clicks')
+  assert.throws(() => engine.encoder(14, 3, 0), /D0–D13/)
+})

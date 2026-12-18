@@ -919,6 +919,799 @@
           "fix": "That is gravity, as expected. It moves to X or Y as you tilt the sensor."
         }
       ]
+    },
+    "arduino/relay-module-5v": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "relay1",
+          "kind": "relay",
+          "label": "Relay Module",
+          "value": "Active Low",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "relay1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "relay1:GND"
+          ]
+        },
+        {
+          "id": "signal",
+          "label": "D7 / IN",
+          "terminals": [
+            "board:D7",
+            "relay1:IN"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "The relay switches on for 2 seconds, then off for 2 seconds, again and again. This module is active low, so it is on while D7 is LOW.",
+      "runs": [
+        {
+          "label": "As Wired",
+          "seconds": 5,
+          "set": {}
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The relay is on when the code says off",
+          "fix": "Some modules switch on with HIGH, not LOW. Swap HIGH and LOW in the sketch, or set the jumper on the module if it has one."
+        },
+        {
+          "problem": "The relay clicks but the load does not run",
+          "fix": "Check the load wiring: COM to the supply and NO to the load, so the load runs only while the relay is on."
+        },
+        {
+          "problem": "The Uno resets when the relay switches",
+          "fix": "The coil draws about 70 mA. Power the module from 5V, not a pin, and give a motor load its own supply."
+        }
+      ]
+    },
+    "arduino/joystick-module": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "stick1",
+          "kind": "joystick",
+          "label": "Joystick",
+          "value": "",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "stick1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "stick1:GND"
+          ]
+        },
+        {
+          "id": "x",
+          "label": "A0 / X",
+          "terminals": [
+            "board:A0",
+            "stick1:HORZ"
+          ]
+        },
+        {
+          "id": "y",
+          "label": "A1 / Y",
+          "terminals": [
+            "board:A1",
+            "stick1:VERT"
+          ]
+        },
+        {
+          "id": "press",
+          "label": "D2 / Button",
+          "terminals": [
+            "board:D2",
+            "stick1:SEL"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Five times a second it prints X and Y, about 512 each at rest, and whether the stick is pressed. Move or press the stick in Studio to see them change.",
+      "runs": [
+        {
+          "label": "At Rest",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "X: 512 | Y: 512 | Button: Released"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The button always reads Pressed",
+          "fix": "Use INPUT_PULLUP for the SW pin, as the sketch does. Without it the pin floats."
+        },
+        {
+          "problem": "X and Y do not sit at 512 at rest",
+          "fix": "Real sticks rest a little off centre. Treat anything within about 30 of 512 as centred."
+        },
+        {
+          "problem": "X and Y seem swapped or reversed",
+          "fix": "Check that VRx goes to A0 and VRy to A1. A stick turned on its side swaps them, so swap the pins in the sketch."
+        }
+      ]
+    },
+    "arduino/rotary-encoder-ky040": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "knob1",
+          "kind": "encoder",
+          "label": "Rotary Encoder",
+          "value": "",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "knob1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "knob1:GND"
+          ]
+        },
+        {
+          "id": "clk",
+          "label": "D2 / CLK",
+          "terminals": [
+            "board:D2",
+            "knob1:CLK"
+          ]
+        },
+        {
+          "id": "dt",
+          "label": "D3 / DT",
+          "terminals": [
+            "board:D3",
+            "knob1:DT"
+          ]
+        },
+        {
+          "id": "press",
+          "label": "D4 / Button",
+          "terminals": [
+            "board:D4",
+            "knob1:SW"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Each click of the knob prints the new position, one higher when turned right and one lower when turned left. Pressing the knob prints a Button Pressed! line.",
+      "runs": [
+        {
+          "label": "As Wired",
+          "seconds": 1,
+          "set": {}
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The position jumps by 2 or skips",
+          "fix": "Cheap encoders bounce. Add a 100 nF capacitor from CLK and from DT to GND, or read the encoder with a library such as Encoder."
+        },
+        {
+          "problem": "Turning right counts down",
+          "fix": "Swap the CLK and DT wires, or swap the two pins in the sketch."
+        },
+        {
+          "problem": "Nothing prints when I turn it",
+          "fix": "CLK must be on D2 or D3, the Uno pins that take an interrupt. Check that VCC is on 5V."
+        }
+      ]
+    },
+    "arduino/mq2-gas-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "mq1",
+          "kind": "gas",
+          "label": "Gas Sensor",
+          "value": "0 %",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "bz1",
+          "kind": "buzzer",
+          "label": "Passive Buzzer",
+          "value": "",
+          "x": 500,
+          "y": 300
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "mq1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "mq1:GND",
+            "bz1:-"
+          ]
+        },
+        {
+          "id": "level",
+          "label": "A0 / Gas Level",
+          "terminals": [
+            "board:A0",
+            "mq1:AO"
+          ]
+        },
+        {
+          "id": "alarm",
+          "label": "D8 / Gas Alarm",
+          "terminals": [
+            "board:D8",
+            "mq1:DO"
+          ]
+        },
+        {
+          "id": "buzz",
+          "label": "D9 / Buzzer",
+          "terminals": [
+            "board:D9",
+            "bz1:+"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "After a 20 second warm-up it prints the gas level every second. Past the module threshold DO goes LOW, it prints GAS DETECTED! and the buzzer sounds.",
+      "runs": [
+        {
+          "label": "Clean Air (0 %)",
+          "seconds": 22,
+          "set": {},
+          "serial": [
+            "MQ-2 warming up...",
+            "Ready!",
+            "Gas Level: 0 - Normal"
+          ]
+        },
+        {
+          "label": "Gas Present (80 %)",
+          "seconds": 22,
+          "set": {
+            "mq1": 80
+          },
+          "serial": [
+            "Gas Level: 819 - GAS DETECTED!"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The readings drift for the first minutes",
+          "fix": "The heater needs time. Wait the 20 second warm-up at least, and longer the first time a new sensor is used."
+        },
+        {
+          "problem": "It never detects gas",
+          "fix": "DO switches at the module threshold. Turn its blue knob until the DO light just goes off in clean air."
+        },
+        {
+          "problem": "The module gets hot",
+          "fix": "That is normal. The heater draws about 150 mA, so power it from 5V and keep it away from anything that melts."
+        }
+      ]
+    },
+    "arduino/soil-moisture-yl69": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "soil1",
+          "kind": "soil",
+          "label": "Soil Moisture Sensor",
+          "value": "60 %",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "pump1",
+          "kind": "relay",
+          "label": "Pump Relay",
+          "value": "Active High",
+          "x": 500,
+          "y": 300
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "soil1:VCC",
+            "pump1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "soil1:GND",
+            "pump1:GND"
+          ]
+        },
+        {
+          "id": "moisture",
+          "label": "A0 / Moisture",
+          "terminals": [
+            "board:A0",
+            "soil1:AO"
+          ]
+        },
+        {
+          "id": "pump",
+          "label": "D8 / Pump",
+          "terminals": [
+            "board:D8",
+            "pump1:IN"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Every 2 seconds it prints the moisture level. The number rises as the soil dries, and above 700 it turns the pump relay on.",
+      "runs": [
+        {
+          "label": "Moist Soil (60 %)",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Moisture Level: 409 - Soil is WET enough"
+          ]
+        },
+        {
+          "label": "Dry Soil (20 %)",
+          "seconds": 1,
+          "set": {
+            "soil1": 20
+          },
+          "serial": [
+            "Moisture Level: 819 - Soil is DRY, watering..."
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The pump turns on in wet soil",
+          "fix": "Read the level in wet and dry soil, then set DRY_THRESHOLD between the two."
+        },
+        {
+          "problem": "The probe corrodes after a few weeks",
+          "fix": "Current through the probe eats it away. Power VCC from a pin and turn it on only to read, or use a capacitive sensor."
+        },
+        {
+          "problem": "The pump is not powered",
+          "fix": "Run the pump from its own supply through the relay contacts. A pin cannot drive a pump directly."
+        }
+      ]
+    },
+    "arduino/sound-sensor-ky-037": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "mic1",
+          "kind": "sound",
+          "label": "Sound Sensor",
+          "value": "10 %",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "mic1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "mic1:GND",
+            "led1:K"
+          ]
+        },
+        {
+          "id": "level",
+          "label": "A0 / Sound Level",
+          "terminals": [
+            "board:A0",
+            "mic1:AO"
+          ]
+        },
+        {
+          "id": "clap",
+          "label": "D7 / Clap",
+          "terminals": [
+            "board:D7",
+            "mic1:DO"
+          ]
+        },
+        {
+          "id": "drive",
+          "label": "D13 / LED",
+          "terminals": [
+            "board:D13",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Ten times a second it prints the sound level. A sound past the module threshold pulls DO LOW, which turns the LED on or off.",
+      "runs": [
+        {
+          "label": "Quiet Room (10 %)",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Sound Sensor Ready - Clap to toggle LED",
+            "Sound Level: 102"
+          ]
+        },
+        {
+          "label": "Loud Clap (80 %)",
+          "seconds": 1,
+          "set": {
+            "mic1": 80
+          },
+          "serial": [
+            "Sound Level: 819",
+            "LED ON"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The LED keeps toggling on its own",
+          "fix": "The threshold is too low. Turn the blue knob until the DO light is off in a quiet room."
+        },
+        {
+          "problem": "The sound level hardly changes",
+          "fix": "AO shows small changes around a middle level. Watch DO for claps, and turn the knob to set when it trips."
+        },
+        {
+          "problem": "A clap toggles the LED twice",
+          "fix": "One clap can trip DO more than once. Keep the 500 ms wait after each toggle, as the sketch does."
+        }
+      ]
+    },
+    "arduino/rain-sensor-module": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "rain1",
+          "kind": "rain",
+          "label": "Rain Sensor",
+          "value": "0 %",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "Alert LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "rain1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "rain1:GND",
+            "led1:K"
+          ]
+        },
+        {
+          "id": "wet",
+          "label": "A0 / Wetness",
+          "terminals": [
+            "board:A0",
+            "rain1:AO"
+          ]
+        },
+        {
+          "id": "rain",
+          "label": "D3 / Rain",
+          "terminals": [
+            "board:D3",
+            "rain1:DO"
+          ]
+        },
+        {
+          "id": "drive",
+          "label": "D8 / Alert",
+          "terminals": [
+            "board:D8",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Every second it prints the rain intensity from 0 to 100 %. When the board is wet enough DO goes LOW, it prints RAIN DETECTED! and the alert LED turns on.",
+      "runs": [
+        {
+          "label": "Dry (0 %)",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Rain Detection System Active",
+            "Rain Intensity: 0% - DRY"
+          ]
+        },
+        {
+          "label": "Raining (80 %)",
+          "seconds": 1,
+          "set": {
+            "rain1": 80
+          },
+          "serial": [
+            "Rain Intensity: 80% - RAIN DETECTED!"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "It says RAIN DETECTED! when dry",
+          "fix": "Turn the blue knob until the DO light is off with the board dry."
+        },
+        {
+          "problem": "The board corrodes outdoors",
+          "fix": "Power VCC from a pin and turn it on only while you read, so less current flows through the board."
+        },
+        {
+          "problem": "The intensity never reaches 100 %",
+          "fix": "A wet board rarely reads 0. Measure the level when it is soaked and use that in place of 0 in map()."
+        }
+      ]
+    },
+    "arduino/flame-sensor-module": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "fire1",
+          "kind": "flame",
+          "label": "Flame Sensor",
+          "value": "0 %",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "bz1",
+          "kind": "buzzer",
+          "label": "Passive Buzzer",
+          "value": "",
+          "x": 650,
+          "y": 260
+        },
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "fire1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "fire1:GND",
+            "bz1:-",
+            "led1:K"
+          ]
+        },
+        {
+          "id": "level",
+          "label": "A0 / Flame",
+          "terminals": [
+            "board:A0",
+            "fire1:AO"
+          ]
+        },
+        {
+          "id": "fire",
+          "label": "D4 / Fire",
+          "terminals": [
+            "board:D4",
+            "fire1:DO"
+          ]
+        },
+        {
+          "id": "buzz",
+          "label": "D9 / Buzzer",
+          "terminals": [
+            "board:D9",
+            "bz1:+"
+          ]
+        },
+        {
+          "id": "drive",
+          "label": "D13 / LED",
+          "terminals": [
+            "board:D13",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null,
+      "see": "Twice a second it prints the flame intensity, which falls as a flame gets closer. When DO goes LOW it prints FIRE DETECTED! and flashes the LED and buzzer for 2 seconds.",
+      "runs": [
+        {
+          "label": "No Flame (0 %)",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Fire Alarm System Active",
+            "Flame Intensity: 1023 - Normal"
+          ]
+        },
+        {
+          "label": "Flame Nearby (80 %)",
+          "seconds": 1,
+          "set": {
+            "fire1": 80
+          },
+          "serial": [
+            "Flame Intensity: 204 - FIRE DETECTED!"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Sunlight sets off the alarm",
+          "fix": "The sensor sees infrared, and sunlight has plenty. Shade it, or turn the blue knob to raise the threshold."
+        },
+        {
+          "problem": "It does not see a flame across the room",
+          "fix": "It sees about 1 m ahead in a 60 degree cone. Point it at where a flame would be."
+        },
+        {
+          "problem": "The buzzer is silent",
+          "fix": "Check that the buzzer + leg goes to D9 and the other leg to GND."
+        }
+      ]
     }
   }
 }

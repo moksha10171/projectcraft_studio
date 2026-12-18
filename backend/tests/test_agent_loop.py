@@ -265,9 +265,9 @@ async def test_run_simulation_validates_inputs_and_reports_failures_precisely(cl
     assert 'between 0.1 and 10' in results[0]
     assert 'nope is not a potentiometer' in results[1] and 'pot1' in results[1]
     assert 'from 0 to 1' in results[2]
-    assert 'pot1 is not a button' in results[3] and 'Buttons: none' in results[3]
+    assert 'pot1 is not a button, joystick or rotary encoder' in results[3] and 'Ones to hold: none' in results[3]
     assert 'must be a number' in results[4]
-    assert 'pot1 is not a light, temperature, motion, distance, DHT11, DHT22, BME280 or MPU-6050 sensor' in results[5] and 'Sensors: none' in results[5]
+    assert 'pot1 is not a light, temperature, motion, distance, DHT11, DHT22, BME280, MPU-6050, gas, flame, sound, soil moisture or rain sensor' in results[5] and 'Sensors: none' in results[5]
     assert 'list of {part, reading}' in results[6]
 
 

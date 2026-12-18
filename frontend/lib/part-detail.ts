@@ -198,11 +198,13 @@ export function getPartDetail(family: PartFamily, slug: string): PartDetail | nu
 
 export function partMetadata(family: PartFamily, slug: string): Metadata {
   const part = getPartDetail(family, slug)
-  if (!part) return { title: "Part Not Found | ProjectCraft" }
-  const description = part.studio ? `${part.shortDesc} Wiring, code and specs, and its code runs in ProjectCraft Studio.` : `${part.shortDesc} Wiring, code and specs.`
+  if (!part) return { title: "Part Not Found" }
+  // The layout adds "| ProjectCraft" to every title; the short description may end without a full stop.
+  const lead = /[.!?]$/.test(part.shortDesc.trim()) ? part.shortDesc.trim() : `${part.shortDesc.trim()}.`
+  const description = part.studio ? `${lead} Wiring, code and specs, and its code runs in ProjectCraft Studio.` : `${lead} Wiring, code and specs.`
   const path = `/resources/${family}/${slug}`
   return {
-    title: `${part.name} | ${part.familyLabel} Parts | ProjectCraft`,
+    title: `${part.name} | ${part.familyLabel} Parts`,
     description,
     alternates: { canonical: path },
     openGraph: { title: part.name, description, type: "article", url: path },

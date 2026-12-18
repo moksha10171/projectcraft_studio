@@ -6,6 +6,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 ## Unreleased
 
 ### Added
+- Eight new circuit parts: a relay module, an analog joystick, a rotary encoder, and gas (MQ-2), flame, sound, soil moisture and rain sensor modules. Each module has a 0 to 100 % slider that sets its AO voltage and its DO pin. The joystick has Horizontal and Vertical sliders and Press Stick; the encoder has Turn Left, Turn Right and Press Knob, and each click plays real CLK and DT edges, so interrupt-driven encoder code counts it. The relay shows On or Off, with an Active Low value for modules that switch on with LOW. The wiring check knows their pins, the assistant and command-line runner can set them, Wokwi import and export carry the relay, joystick, encoder and gas sensor, and the Raspberry Pi simulation adds gpiozero's `OutputDevice`, `DigitalOutputDevice` and `DigitalInputDevice` for the relay and the modules' DO. Their eight part pages now have Run in Studio, with what each sample shows checked in CI.
 - One-command local start: `./run.sh` on Linux and macOS, `run.cmd` on Windows. The first run installs the packages, sets up the Python backend and `.env.local`, downloads Arduino CLI 1.5.1 (checksum-pinned) into `.tools/` with the AVR core 1.8.8 and Servo 1.3.0, then starts the Studio and opens it; later runs skip what is done. `--production` serves a built Studio without auto-reload, `--skip-arduino`, `--setup-only` and `--no-open` are the other options. Nothing is installed system-wide.
 - Studio Settings: color theme, editor font size, tab size, word wrap, minimap, default board and a shortcut reference.
 - Export menu with three choices: ProjectCraft bundle, Wokwi `diagram.json` (Arduino boards) or the open file.
@@ -28,6 +29,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - All 11 examples are in the catalog: the LCD, OLED, light and temperature, distance, DHT22, BME280 and MPU-6050 examples join the first four. Open in Studio brings each one's circuit along (read from its Wokwi `diagram.json` with the same code as Import, or from the BME280's bundle) and declares the libraries it needs, so Compile names any that are missing.
 
 ### Changed
+- Circuit builder: Zoom In and Zoom Out keep the middle of the view in place instead of zooming towards the top left. Ctrl/⌘ with the scroll wheel, or a trackpad pinch, zooms about the pointer, and + and − zoom while the canvas has focus. Delete or Backspace removes the selected part with its wires, or the selected wire, with the same Restore notice as Remove Part. Part cards show their icon above the name; cards keep their size, so saved layouts are unchanged.
 - The Studio sidebar ends with the project files, without the source-code link block, and the missing-compiler notice no longer points to it.
 - The public pages no longer link to GitHub or call ProjectCraft open source: the footer, home page, example pages and Docs drop those links and sections. The license is still stated on the Terms page.
 - Removed the unused `react-syntax-highlighter` package and pinned `next-themes` to an exact version.
@@ -55,6 +57,11 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- The sitemap lists every part page and every example. It asked the projects API for 1,000 examples, which the API refuses above 100, so examples were never listed, and it was built once at build time.
+- Page titles no longer repeat "ProjectCraft" ("Examples - ProjectCraft | ProjectCraft"), and example pages keep the "| ProjectCraft" ending. A part page's description gets the full stop its summary was missing.
+- Signal analyzer and search buttons use Title Case names (Zoom In, Pan Earlier, Go Back), like the rest of Studio.
+- Search ignores stray spaces, never shows an older query's results over a newer one's, and shows nothing (not the last results) when a search fails. Removing a recent search works with browser storage blocked.
+- The Bookmark button works when browser storage is full or blocked, and arrow keys keep a part inside the circuit area, as dragging does.
 - The Serial Monitor, Serial Plotter, command-line runner and MCP server show text a sketch prints in UTF-8, such as °, é or an emoji, as the Arduino IDE does. Each byte used to show as its own character.
 - Uno simulation: a pin set to `INPUT_PULLUP` with nothing connected now reads HIGH, as on the chip. Before, it read LOW, so a button sketch with no button wired saw it as pressed.
 - A Uno sketch that uses `Wire` (I2C) no longer stops forever at its first transfer in the simulator: the TWI peripheral is now emulated, and an address with no device is not acknowledged, as on real hardware.

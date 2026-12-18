@@ -1,7 +1,11 @@
 import type { Circuit, Net } from '../project/types'
-import { humidityReading, isClimate, isSensor, lightDark, lightVolts, motionSeen, sensorReading, temperatureVolts, type ClimateKind, type SensorKind } from './sensors'
+import { humidityReading, isClimate, isModule, isSensor, lightDark, lightVolts, moduleHigh, moduleVolts, motionSeen, sensorReading, temperatureVolts, type ClimateKind, type SensorKind } from './sensors'
+import { encoderSteps, stickOf, stickVolts } from './controls'
 import { busAddress, busReadings, isBusSensor, type BusSensorKind } from './bus-sensors'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'], dht11: ['VCC', 'SDA', 'NC', 'GND'], dht22: ['VCC', 'SDA', 'NC', 'GND'], bme280: ['VCC', 'GND', 'SCL', 'SDA'], mpu6050: ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT'] }
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'], dht11: ['VCC', 'SDA', 'NC', 'GND'], dht22: ['VCC', 'SDA', 'NC', 'GND'], bme280: ['VCC', 'GND', 'SCL', 'SDA'], mpu6050: ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT'], relay: ['VCC', 'GND', 'IN'], joystick: ['VCC', 'VERT', 'HORZ', 'SEL', 'GND'], encoder: ['CLK', 'DT', 'SW', 'VCC', 'GND'], gas: ['VCC', 'GND', 'DO', 'AO'], flame: ['VCC', 'GND', 'DO', 'AO'], sound: ['VCC', 'GND', 'DO', 'AO'], soil: ['VCC', 'GND', 'DO', 'AO'], rain: ['VCC', 'GND', 'DO', 'AO'] }
+
+/** Parts with a push switch: pressing it joins the first port to the second. A push button's pins both read as released. */
+const SWITCHES: Partial<Record<Circuit['parts'][number]['kind'], [string, string]>> = { button: ['1', '2'], joystick: ['SEL', 'GND'], encoder: ['SW', 'GND'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -15,17 +19,20 @@ export function connect(circuit: Circuit, from: string, to: string): Circuit {
 /** Pin number of a digital board terminal: D13 on Arduino boards, GPIO17 (BCM) on a Raspberry Pi. */
 const digitalPin = (terminal: string): number | null => { const m = /^board:(?:D|GPIO)(\d+)$/.exec(terminal); return m ? Number(m[1]) : null }
 
-/** Digital push-button model: closing the switch joins its two terminal nets. */
+/** Push-switch model: closing a switch joins its two terminals, so a pin it reaches reads low when that reaches GND. */
 export function buttonInputs(circuit: Circuit, pressed: Set<string>): Record<number, boolean> {
   const links = new Map<string, Set<string>>()
   const join = (a: string, b: string) => { if (!links.has(a)) links.set(a, new Set()); links.get(a)!.add(b); if (!links.has(b)) links.set(b, new Set()); links.get(b)!.add(a) }
   for (const net of circuit.nets) for (const terminal of net.terminals) join(net.terminals[0], terminal)
   const inputs: Record<number, boolean> = {}
-  for (const part of circuit.parts.filter(p => p.kind === 'button')) {
-    for (const net of circuit.nets.filter(n => n.terminals.some(t => t.startsWith(`${part.id}:`)))) {
+  for (const part of circuit.parts) {
+    const ports = SWITCHES[part.kind]
+    if (!ports) continue
+    const watched = part.kind === 'button' ? ports : [ports[0]]
+    for (const net of circuit.nets.filter(n => watched.some(port => n.terminals.includes(`${part.id}:${port}`)))) {
       for (const t of net.terminals) { const n = digitalPin(t); if (n !== null) inputs[n] = true }
     }
-    if (pressed.has(part.id)) join(`${part.id}:1`, `${part.id}:2`)
+    if (pressed.has(part.id)) join(`${part.id}:${ports[0]}`, `${part.id}:${ports[1]}`)
   }
   const seen = new Set<string>(), queue = ['board:GND']
   while (queue.length) { const t = queue.pop()!; if (seen.has(t)) continue; seen.add(t); queue.push(...(links.get(t) || [])) }
@@ -68,10 +75,21 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
   for (const [id, { supply, reading, kind }] of Object.entries(sensorSupplies(circuit, positions))) {
     if (kind === 'distance' || isClimate(kind)) continue // Timed pulses, made by the engine (see rangers() and climates()).
     // A motion sensor's OUT is digital, but an analog pin still reads it: the full supply while it sees motion.
-    const port = kind === 'light' ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : kind === 'temperature' ? temperatureVolts(reading, supply) : motionSeen(reading) ? supply : 0
+    const port = kind === 'light' || isModule(kind) ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : isModule(kind) ? moduleVolts(kind, reading, supply) : kind === 'temperature' ? temperatureVolts(reading, supply) : motionSeen(reading) ? supply : 0
     for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) {
       const channel = channelOf(terminal)
       if (channel !== null) volts[channel] = Math.round(level * 1000) / 1000
+    }
+  }
+  const { railOn } = connectivity(circuit)
+  for (const part of circuit.parts.filter(p => p.kind === 'joystick')) {
+    const vcc = railOn(`${part.id}:VCC`, ['board:5V', 'board:3V3']), ground = railOn(`${part.id}:GND`, ['board:GND'])
+    if (!vcc || vcc.resistor || !ground || ground.resistor) continue
+    for (const [port, level] of Object.entries(stickVolts(stickOf(part, positions), RAILS[vcc.terminal]))) {
+      for (const terminal of netOf.get(`${part.id}:${port}`)?.terminals || []) {
+        const channel = channelOf(terminal)
+        if (channel !== null) volts[channel] = Math.round(level * 1000) / 1000
+      }
     }
   }
   return volts
@@ -94,14 +112,14 @@ export function sensorSupplies(circuit: Circuit, controls: Record<string, number
   return supplies
 }
 
-/** Digital levels from sensors: the light module's DO is high while it is dark, a motion sensor's OUT while it sees motion. */
+/** Digital levels from sensors: the light module's DO is high while it is dark, a motion sensor's OUT while it sees motion, and each other module's DO as its kind says. */
 export function sensorInputs(circuit: Circuit, controls: Record<string, number> = {}): Record<number, boolean> {
   const netOf = new Map<string, Net>()
   for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
   const inputs: Record<number, boolean> = {}
   for (const [id, { kind, supply, reading }] of Object.entries(sensorSupplies(circuit, controls))) {
     if (kind === 'temperature' || kind === 'distance' || isClimate(kind)) continue
-    const [port, high] = kind === 'light' ? ['DO', lightDark(reading, supply)] : ['OUT', motionSeen(reading)]
+    const [port, high] = kind === 'light' ? ['DO', lightDark(reading, supply)] : isModule(kind) ? ['DO', moduleHigh(reading)] : ['OUT', motionSeen(reading)]
     for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) { const n = digitalPin(terminal); if (n !== null) inputs[n] = high }
   }
   return inputs
@@ -136,9 +154,26 @@ export function climates(circuit: Circuit, controls: Record<string, number> = {}
   return found
 }
 
+/**
+ * A rotary encoder with CLK and DT on two digital pins, and how many clicks it has turned. Its own pull-ups hold both
+ * high, as on Wokwi's KY-040, so it works with VCC left open; the engine plays out each click (see CLICK_LEVELS).
+ */
+export interface Encoder { clk: number; dt: number; steps: number }
+export function encoders(circuit: Circuit, controls: Record<string, number> = {}): Encoder[] {
+  const netOf = new Map<string, Net>()
+  for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
+  const pinOf = (terminal: string) => (netOf.get(terminal)?.terminals || []).map(digitalPin).find(n => n !== null) ?? null
+  const found: Encoder[] = []
+  for (const part of circuit.parts.filter(p => p.kind === 'encoder')) {
+    const clk = pinOf(`${part.id}:CLK`), dt = pinOf(`${part.id}:DT`)
+    if (clk !== null && dt !== null && clk !== dt && !found.some(e => [e.clk, e.dt].includes(clk) || [e.clk, e.dt].includes(dt))) found.push({ clk, dt, steps: encoderSteps(part, controls) })
+  }
+  return found
+}
+
 /** Pins a sensor output drives (high or low), as opposed to a button that only pulls low or lets go. */
 export const drivenPins = (circuit: Circuit, controls: Record<string, number> = {}): number[] =>
-  [...Object.keys(sensorInputs(circuit, controls)).map(Number), ...rangers(circuit, controls).map(r => r.echo), ...climates(circuit, controls).map(c => c.pin)]
+  [...Object.keys(sensorInputs(circuit, controls)).map(Number), ...rangers(circuit, controls).map(r => r.echo), ...climates(circuit, controls).map(c => c.pin), ...encoders(circuit, controls).flatMap(e => [e.clk, e.dt])]
 
 /** Every digital input the circuit drives: push buttons, then sensor outputs. */
 export function digitalInputs(circuit: Circuit, pressed: Set<string>, controls: Record<string, number> = {}): Record<number, boolean> {
@@ -190,8 +225,11 @@ export function ledDrives(circuit: Circuit): Record<string, LedDrive> {
 
 export interface SignalDrive { pin: string; powered: boolean }
 
+/** A relay module whose Value says Active Low switches on while IN is low, like most real modules with an optocoupler; any other Value is active high, as in Wokwi. */
+export const relayActiveLow = (value: string) => /\blow\b/i.test(value)
+
 /**
- * The pin that drives each servo or passive buzzer. A servo also needs 5 V on VCC and GND on GND before it
+ * The pin that drives each servo, relay module or passive buzzer. A relay module needs VCC and GND too. A servo also needs 5 V on VCC and GND on GND before it
  * can move; a buzzer needs its other leg on GND. Parts without a driving pin are left out.
  */
 export function signalDrives(circuit: Circuit): Record<string, SignalDrive> {
@@ -205,6 +243,12 @@ export function signalDrives(circuit: Circuit): Record<string, SignalDrive> {
       const direct = (port: string, rail: string) => railOn(`${part.id}:${port}`, [rail])?.resistor === false
       const powered = direct('VCC', 'board:5V') && direct('GND', 'board:GND')
       drives[part.id] = { pin: signal.terminal.slice(6), powered }
+    } else if (part.kind === 'relay') {
+      // A relay module's coil needs its own supply; IN only switches the transistor that drives it.
+      const signal = pinOn(`${part.id}:IN`)
+      if (!signal) continue
+      const vcc = railOn(`${part.id}:VCC`, ['board:5V', 'board:3V3']), ground = railOn(`${part.id}:GND`, ['board:GND'])
+      drives[part.id] = { pin: signal.terminal.slice(6), powered: vcc?.resistor === false && ground?.resistor === false }
     } else if (part.kind === 'buzzer') {
       for (const [live, other] of [['+', '-'], ['-', '+']]) {
         const signal = pinOn(`${part.id}:${live}`)

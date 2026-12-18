@@ -6,13 +6,13 @@ import { runBatch } from './batch'
 import { BLOCKED_NAVIGATOR, lockdown } from './lockdown'
 import { createDisplay, type Display, type DisplayState } from './i2c'
 import { createBusSensor, setReadings, type BusSensor } from './i2c-sensors'
-import type { BusSensorSpec, Climate, DisplaySpec, Ranger } from '../circuit/graph'
+import type { BusSensorSpec, Climate, DisplaySpec, Ranger, Encoder } from '../circuit/graph'
 
 let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
-const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>(), waitingRangers = new Map<number, Ranger>(), waitingClimates = new Map<number, Climate>()
+const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>(), waitingRangers = new Map<number, Ranger>(), waitingClimates = new Map<number, Climate>(), waitingEncoders = new Map<number, Encoder>()
 const waitingText: string[] = []
 // I2C sensors in the circuit by part id; a slider change before the engine starts waits in waitingBus.
 let probes = new Map<string, BusSensor>()
@@ -46,7 +46,7 @@ async function loadInterpreter(): Promise<PyodideLike> {
   lockdown(self.navigator, BLOCKED_NAVIGATOR)
   return interpreter
 }
-async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[]; climates?: Climate[]; sensors?: BusSensorSpec[] }): Promise<Engine> {
+async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[]; climates?: Climate[]; encoders?: Encoder[]; sensors?: BusSensorSpec[] }): Promise<Engine> {
   if (data.board === 'pi4') {
     postMessage({ type: 'status', message: 'Starting the Python interpreter…' })
     const inputs = Object.fromEntries(Object.entries(data.inputs || {}).map(([pin, high]) => [pin, Boolean(high)]))
@@ -58,6 +58,7 @@ async function create(data: { board?: string; hex?: string; displays?: DisplaySp
   for (const [pin, high] of Object.entries(data.inputs || {})) uno.input(Number(pin), Boolean(high))
   for (const { trig, echo, cm } of data.rangers || []) uno.ranger(trig, echo, cm)
   for (const { pin, kind, celsius, humidity } of data.climates || []) uno.climate(pin, kind, celsius, humidity)
+  for (const { clk, dt, steps } of data.encoders || []) uno.encoder(clk, dt, steps)
   return uno
 }
 function type(text: string) {
@@ -66,7 +67,7 @@ function type(text: string) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingClimates.clear(); waitingBus.clear(); probes = new Map(); waitingText.length = 0; const mine = generation
+      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingClimates.clear(); waitingEncoders.clear(); waitingBus.clear(); probes = new Map(); waitingText.length = 0; const mine = generation
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
@@ -79,6 +80,8 @@ self.onmessage = async ({ data }) => {
       waitingRangers.clear()
       for (const { pin, kind, celsius, humidity } of waitingClimates.values()) engine.climate?.(pin, kind, celsius, humidity)
       waitingClimates.clear()
+      for (const { clk, dt, steps } of waitingEncoders.values()) engine.encoder?.(clk, dt, steps)
+      waitingEncoders.clear()
       for (const [id, readings] of waitingBus) { const probe = probes.get(id); if (probe) setReadings(probe, readings) }
       waitingBus.clear()
       waitingText.splice(0).forEach(type)
@@ -90,6 +93,7 @@ self.onmessage = async ({ data }) => {
     else if (data.type === 'analog') { if (engine) engine.analog?.(data.channel, data.volts); else waitingAnalog.set(data.channel, data.volts) }
     else if (data.type === 'ranger') { if (engine) engine.ranger?.(data.trig, data.echo, data.cm); else waitingRangers.set(data.trig, { trig: data.trig, echo: data.echo, cm: data.cm }) }
     else if (data.type === 'climate') { if (engine) engine.climate?.(data.pin, data.kind, data.celsius, data.humidity); else waitingClimates.set(data.pin, { pin: data.pin, kind: data.kind, celsius: data.celsius, humidity: data.humidity }) }
+    else if (data.type === 'encoder') { if (engine) engine.encoder?.(data.clk, data.dt, data.steps); else waitingEncoders.set(data.clk, { clk: data.clk, dt: data.dt, steps: data.steps }) }
     else if (data.type === 'bus') { const probe = engine && probes.get(data.id); if (probe) setReadings(probe, data.readings); else if (!engine) waitingBus.set(data.id, data.readings) }
     else if (data.type === 'serial') { if (engine) type(data.text); else waitingText.push(data.text) }
     else if (data.type === 'pause') stop()

@@ -294,6 +294,29 @@ def test_a_dht_sensor_needs_power_and_its_data_line_on_a_digital_pin():
     assert 'dht-not-digital' in codes(result) and 'not I2C' in next(f for f in result['findings'] if f['code'] == 'dht-not-digital')['message']
 
 
+def test_new_sensor_modules_and_a_joystick_follow_the_sensor_rules():
+    gas = {'id': 'mq2', 'kind': 'gas', 'label': 'Gas Sensor', 'value': '0 %'}
+    stick = {'id': 'joy', 'kind': 'joystick', 'label': 'Joystick', 'value': ''}
+    code = 'void setup(){ pinMode(2, INPUT); pinMode(4, INPUT_PULLUP); }\nvoid loop(){ analogRead(A0); digitalRead(2); analogRead(A1); analogRead(A2); digitalRead(4); }\n'
+    wired = [net('ao', 'board:A0', 'mq2:AO'), net('do', 'board:D2', 'mq2:DO'), net('h', 'board:A1', 'joy:HORZ'), net('vt', 'board:A2', 'joy:VERT'), net('sel', 'board:D4', 'joy:SEL'),
+             net('v', 'board:5V', 'mq2:VCC', 'joy:VCC'), net('g', 'board:GND', 'mq2:GND', 'joy:GND')]
+    assert check_wiring(project(code, [gas, stick], wired))['findings'] == []
+    result = check_wiring(project(code, [gas, stick], wired[:5]))
+    assert codes(result) == ['sensor-unpowered', 'sensor-unpowered']
+    moved = [net('ao', 'board:D7', 'mq2:AO'), net('h', 'board:D8', 'joy:HORZ'), *wired[1:2], *wired[3:]]
+    result = check_wiring(project(code.replace('analogRead(A0)', 'digitalRead(7)').replace('analogRead(A1)', 'digitalRead(8)'), [gas, stick], moved))
+    assert codes(result) == ['sensor-not-analog', 'sensor-not-analog']
+    assert any('AO goes to D7' in f['message'] for f in result['findings']) and any('Joystick (joy) gives a voltage on HORZ' in f['message'] for f in result['findings'])
+
+
+def test_relay_and_encoder_parts_are_accepted():
+    parts = [{'id': 'rly', 'kind': 'relay', 'label': 'Relay Module', 'value': ''}, {'id': 'knob', 'kind': 'encoder', 'label': 'Rotary Encoder', 'value': ''}]
+    code = 'void setup(){ pinMode(7, OUTPUT); pinMode(2, INPUT); pinMode(3, INPUT); pinMode(4, INPUT_PULLUP); }\nvoid loop(){ digitalWrite(7, digitalRead(2)); digitalRead(3); digitalRead(4); }\n'
+    wired = [net('in', 'board:D7', 'rly:IN'), net('c', 'board:D2', 'knob:CLK'), net('d', 'board:D3', 'knob:DT'), net('s', 'board:D4', 'knob:SW'),
+             net('v', 'board:5V', 'rly:VCC', 'knob:VCC'), net('g', 'board:GND', 'rly:GND', 'knob:GND')]
+    assert check_wiring(project(code, parts, wired))['findings'] == []
+
+
 BME = {'id': 'env', 'kind': 'bme280', 'label': 'BME280 Sensor', 'value': '0x76'}
 MPU = {'id': 'imu', 'kind': 'mpu6050', 'label': 'MPU-6050 Sensor', 'value': '0x68'}
 BUS_CODE = ('#include <Adafruit_BME280.h>\n#include <Adafruit_MPU6050.h>\nAdafruit_BME280 bme;\nAdafruit_MPU6050 mpu;\n'
