@@ -2,19 +2,21 @@ import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { fetchProjects, fetchCategories, APICategory } from "@/lib/projectcraft-api"
-import { ArrowRight, Sparkles, Cpu, CircuitBoard, Activity, Bot, Hammer, PackageOpen, Play } from "lucide-react"
+import { fetchProjects } from "@/lib/projectcraft-api"
+import { Activity, Bot, CircuitBoard, Hammer, PackageOpen, Play, Plus } from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
 import type { Metadata } from "next"
 import { generatePageMetadata } from "@/lib/metadata-utils"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
-import { FAQSection } from "@/components/content/faq-section"
 import { FAQSchema } from "@/components/seo/faq-schema"
-import { SetupSection } from "@/components/home/setup-section"
-import { ModelManagementSection } from "@/components/home/model-management-section"
+import { StudioPreview } from "@/components/home/studio-preview"
+import { SetupStatus } from "@/components/setup-status"
 import { APP_CONFIG } from "@/lib/config"
+import { ENV_SETUP_STEPS } from "@/lib/env"
+import arduinoData from "@/data/resources/arduino-resources.json"
+import esp32Data from "@/data/resources/esp32-resources.json"
+import piData from "@/data/resources/raspberry-pi-resources.json"
+import componentsData from "@/data/resources/components-resources.json"
 
 export const metadata: Metadata = generatePageMetadata({
   title: "ProjectCraft Studio — Open-Source Arduino and Raspberry Pi Workbench",
@@ -47,172 +49,183 @@ const HOMEPAGE_FAQS = [
 ] as const
 
 const CAPABILITIES = [
-  { icon: Hammer, title: "Real Builds", desc: "Arduino CLI compiles Uno, Nano and Mega sketches; errors link back to the source line." },
-  { icon: Play, title: "Simulate Uno and Pi", desc: "Run compiled Uno firmware, or Raspberry Pi Python with RPi.GPIO and gpiozero, right in the browser." },
-  { icon: CircuitBoard, title: "Live Circuit", desc: "Buttons, potentiometers, LEDs, a servo and a buzzer react to your program; a wiring check compares it with your sketch." },
-  { icon: Activity, title: "Signal Analysis", desc: "Multi-pin waveforms with frequency, duty cycle and pulse-width measurements, plus VCD export." },
-  { icon: Bot, title: "Optional Assistant", desc: "Explain, debug and propose changes using real build results and recordings. You apply or reject." },
-  { icon: PackageOpen, title: "Portable Projects", desc: "Export source, board, core version, wiring and recordings as one reviewable bundle." },
+  { icon: Hammer, title: "Real Builds", desc: "Arduino CLI compiles Uno, Nano and Mega sketches, and errors link to the source line." },
+  { icon: Play, title: "Simulate Uno and Pi", desc: "Run Uno firmware, or Raspberry Pi Python with RPi.GPIO and gpiozero, in the browser." },
+  { icon: CircuitBoard, title: "Live Circuit", desc: "Buttons, LEDs, a servo and a buzzer react to your program, and a wiring check compares them with your sketch." },
+  { icon: Activity, title: "Signal Analysis", desc: "Waveforms with frequency, duty cycle and pulse widths, plus VCD export." },
+  { icon: Bot, title: "Optional Assistant", desc: "Explains, debugs and proposes changes from real build results. You apply or reject each one." },
+  { icon: PackageOpen, title: "Portable Projects", desc: "Source, board, core version, wiring and recordings in one bundle." },
 ] as const
 
-export default async function HomePage() {
-  const [projectsRes, categoriesRes] = await Promise.all([
-    fetchProjects({ limit: 1 }),
-    fetchCategories(),
-  ])
+const FACTS = [
+  { title: "No Account", desc: "Nothing to sign up for, and nothing hosted." },
+  { title: "Your Data", desc: "Projects live in a SQLite file under ./data." },
+  { title: "Your Keys", desc: "The assistant uses only providers you add." },
+] as const
 
-  const totalProjects = projectsRes.success ? projectsRes.pagination.total : 0
-  const categories = categoriesRes.success ? categoriesRes.data : []
-  const breadcrumbs = [{ name: "Home", url: APP_CONFIG.url }]
+const count = (items: unknown[] | undefined, one: string, many: string) =>
+  items?.length ? `${items.length} ${items.length === 1 ? one : many}` : null
+
+const PART_FAMILIES = [
+  { href: "/resources/arduino", name: "Arduino", data: arduinoData as { boards?: unknown[]; components?: unknown[] } },
+  { href: "/resources/esp32", name: "ESP32", data: esp32Data as { boards?: unknown[]; components?: unknown[] } },
+  { href: "/resources/raspberry-pi", name: "Raspberry Pi", data: piData as { boards?: unknown[]; components?: unknown[] } },
+  { href: "/resources/components", name: "Components", data: componentsData as { boards?: unknown[]; components?: unknown[] } },
+].map(({ data, ...family }) => ({
+  ...family,
+  summary: [count(data.boards, "board", "boards"), count(data.components, "part", "parts")].filter(Boolean).join(", "),
+}))
+
+const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-8"
+
+export default async function HomePage() {
+  const examplesRes = await fetchProjects({ limit: 4 })
+  const examples = examplesRes.success ? examplesRes.data : []
+  const totalExamples = examplesRes.success ? examplesRes.pagination.total : 0
 
   return (
     <>
-      <BreadcrumbSchema items={breadcrumbs} />
+      <BreadcrumbSchema items={[{ name: "Home", url: APP_CONFIG.url }]} />
       <FAQSchema faqs={[...HOMEPAGE_FAQS]} pageTitle="ProjectCraft" />
       <Header />
 
-      <main id="main-content" className="min-h-screen pb-20 md:pb-0" role="main">
-        <section className="relative overflow-hidden border-b border-border" aria-labelledby="hero-heading">
-          <div className="absolute inset-0 -z-10">
-            <Image src="/hero-bg.png" alt="" aria-hidden="true" fill className="object-cover opacity-15 dark:opacity-25" priority />
-            <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/90 to-background" />
-          </div>
-
-          <div className="container relative mx-auto px-4 py-20 md:py-28 lg:py-32">
-            <div className="mx-auto max-w-4xl text-center">
-              <Badge variant="outline" className="mb-6 px-4 py-1.5 rounded-full border-teal-500/30 bg-teal-500/5 text-teal-600 dark:text-teal-400">
-                <Sparkles className="mr-2 h-3.5 w-3.5" />
-                Open Source · Self-Hosted · No Account
-              </Badge>
-
-              <h1 id="hero-heading" className="mb-6 text-balance text-4xl font-extrabold tracking-tight md:text-5xl lg:text-6xl">
-                Build, Run and{" "}
-                <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-500 to-emerald-500">
-                  Inspect Arduino and Pi Projects
-                </span>
-              </h1>
-
-              <p className="mx-auto mb-10 max-w-2xl text-lg text-muted-foreground md:text-xl leading-relaxed">
-                Write code, build it with the real Arduino toolchain or run Python for Raspberry Pi, and see
-                exactly what each pin did. AI help is optional and always reviewable.
-              </p>
-
-              <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-                <Button size="lg" asChild className="h-14 px-8 text-base font-semibold shadow-lg shadow-teal-500/20 bg-teal-600 hover:bg-teal-500">
-                  <Link href="/studio">
-                    Open Studio
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Link>
-                </Button>
-                <Button size="lg" variant="outline" asChild className="h-14 px-8 text-base">
-                  <a href="#setup-guide">Run It Yourself</a>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-b border-border py-16 md:py-20" aria-labelledby="studio-heading">
-          <div className="container mx-auto px-6 sm:px-8 lg:px-12">
-            <div className="mx-auto max-w-5xl text-center space-y-4 mb-12">
-              <h2 id="studio-heading" className="text-2xl font-bold md:text-3xl">What Studio Does Today</h2>
-              <p className="text-muted-foreground max-w-2xl mx-auto">
-                Edit, build, run, inspect and export. Each step reports which engine produced the result.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl mx-auto">
-              {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="rounded-2xl border border-border bg-card p-5 space-y-2">
-                  <Icon className="h-6 w-6 text-teal-500" aria-hidden="true" />
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="text-sm text-muted-foreground">{desc}</p>
-                </div>
+      <main id="main-content" className="min-h-screen pb-20 md:pb-0">
+        <section aria-labelledby="hero-heading" className={`${SECTION} flex flex-wrap items-center gap-10 py-14 md:gap-14 md:py-24`}>
+          <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
+            <ul className="flex flex-wrap gap-2" aria-label="Highlights">
+              {["Open Source", "Self-Hosted", "No Account"].map((label) => (
+                <li key={label} className="rounded-full border border-border px-3 py-1.5 text-[13px] font-medium text-foreground/80">{label}</li>
               ))}
-            </div>
-            <p className="mx-auto mt-8 max-w-3xl text-center text-sm text-muted-foreground">
-              Limits: only the Arduino Uno and Raspberry Pi GPIO are simulated. The circuit is a logical connection
-              view, not a physical layout or analog simulator, and a simulation is not hardware validation.
-            </p>
-          </div>
-        </section>
-
-        <SetupSection />
-        <ModelManagementSection />
-
-        <section className="border-b border-border py-16 md:py-20" aria-labelledby="resources-heading">
-          <div className="container mx-auto px-6 sm:px-8 lg:px-12">
-            <header className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-              <div>
-                <h2 id="resources-heading" className="text-2xl font-bold md:text-3xl">Hardware References</h2>
-                <p className="text-muted-foreground mt-1">Board and component guides to read alongside your projects</p>
-              </div>
-              <Button variant="ghost" asChild>
-                <Link href="/resources">View All <ArrowRight className="ml-1 h-4 w-4" /></Link>
+            </ul>
+            <h1 id="hero-heading" className="text-balance text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-[56px]">
+              Build, Run and Inspect Arduino and Pi Projects
+            </h1>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button size="lg" asChild>
+                <Link href="/studio">Open Studio</Link>
               </Button>
-            </header>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {[
-                { href: "/resources/arduino", title: "Arduino" },
-                { href: "/resources/raspberry-pi", title: "Raspberry Pi" },
-                { href: "/resources/esp32", title: "ESP32" },
-              ].map(({ href, title }) => (
-                <Link key={href} href={href} className="group rounded-2xl border border-border bg-card p-5 hover:border-primary/40 transition-colors">
-                  <Cpu className="h-6 w-6 text-primary mb-3" aria-hidden="true" />
-                  <h3 className="font-semibold group-hover:text-primary transition-colors">{title}</h3>
-                </Link>
-              ))}
+              <Button size="lg" variant="outline" asChild>
+                <a href="#setup-guide">Run It Yourself</a>
+              </Button>
             </div>
+          </div>
+          <div className="min-w-0 flex-[1.4_1_520px]">
+            <StudioPreview />
           </div>
         </section>
 
-        {categories.length > 0 && totalProjects > 0 && (
-          <section className="border-b border-border py-16 md:py-20" aria-labelledby="categories-heading">
-            <div className="container mx-auto px-6 sm:px-8 lg:px-12">
-              <header className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                <div>
-                  <h2 id="categories-heading" className="text-2xl font-bold md:text-3xl">Starter Sources</h2>
-                  <p className="text-muted-foreground mt-1">Downloadable example sketches and scripts ({totalProjects} in this catalog)</p>
+        <section aria-labelledby="studio-heading" className={`${SECTION} space-y-8 py-12 md:py-16`}>
+          <h2 id="studio-heading" className="text-2xl font-bold tracking-tight md:text-3xl">What Studio Does</h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
+              <li key={title} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-primary">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="space-y-1.5">
+                  <h3 className="text-[17px] font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{desc}</p>
                 </div>
-                <Button variant="ghost" asChild>
-                  <Link href="/projects">All Projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
-                </Button>
-              </header>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {categories.filter((category: APICategory) => category.projectCount > 0).map((category: APICategory) => (
-                  <li key={category.id}>
-                    <Link href={`/categories/${category.slug}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary/40 transition-colors">
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{category.name}</div>
-                        <div className="text-xs text-muted-foreground">{category.projectCount} {category.projectCount === 1 ? "project" : "projects"}</div>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {examples.length > 0 && (
+          <section aria-labelledby="examples-heading" className={`${SECTION} space-y-8 py-12 md:py-16`}>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 id="examples-heading" className="text-2xl font-bold tracking-tight md:text-3xl">Examples</h2>
+              <Link href="/projects" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-primary hover:underline">
+                See All {totalExamples} Examples
+              </Link>
             </div>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {examples.map((example) => (
+                <li key={example.slug}>
+                  <Link
+                    href={`/projects/${example.slug}`}
+                    className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {example.category?.name && <span className="text-xs font-medium text-muted-foreground">{example.category.name}</span>}
+                    <h3 className="text-[17px] font-semibold">{example.title}</h3>
+                    {example.technologies?.length ? (
+                      <span className="text-[13px] text-muted-foreground">{example.technologies.slice(0, 3).join(", ")}</span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
-        <section className="border-b border-border py-16 md:py-20">
-          <div className="container mx-auto px-6 max-w-3xl">
-            <FAQSection title="Common Questions" faqs={[...HOMEPAGE_FAQS]} />
+        <section id="setup-guide" aria-labelledby="setup-heading" className={`${SECTION} scroll-mt-20 py-12 md:py-16`}>
+          <div className="flex flex-wrap gap-10 rounded-xl border border-border bg-card p-6 sm:p-10">
+            <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
+              <h2 id="setup-heading" className="text-2xl font-bold tracking-tight md:text-3xl">Run It on Your Machine</h2>
+              <ol className="space-y-3">
+                {ENV_SETUP_STEPS.map(({ step, title, command }) => (
+                  <li key={step} className="space-y-1.5">
+                    <span className="text-[13px] font-medium text-muted-foreground">{step}. {title}</span>
+                    <pre tabIndex={0} aria-label={`Command for step ${step}`} className="overflow-x-auto rounded-lg border border-border bg-background px-4 py-3 font-mono text-[13px] text-foreground/90">
+                      <code>{command}</code>
+                    </pre>
+                  </li>
+                ))}
+              </ol>
+              <SetupStatus />
+            </div>
+            <ul className="flex flex-[1_1_260px] flex-col gap-5">
+              {FACTS.map(({ title, desc }) => (
+                <li key={title} className="flex gap-3.5">
+                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm leading-relaxed text-muted-foreground">{desc}</span>
+                  </div>
+                </li>
+              ))}
+              <li>
+                <Button variant="outline" asChild>
+                  <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">
+                    View on GitHub<span className="sr-only"> (opens in new tab)</span>
+                  </a>
+                </Button>
+              </li>
+            </ul>
           </div>
         </section>
 
-        <section className="bg-teal-500/5 py-16 md:py-20">
-          <div className="container mx-auto px-6 text-center space-y-6 max-w-2xl">
-            <h2 className="text-2xl font-bold md:text-3xl">Try a Project</h2>
-            <p className="text-muted-foreground">
-              Open Studio, start from Blink, change the delay, rebuild and compare the signals. It runs on your machine with your own tools.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button size="lg" asChild>
-                <Link href="/studio">Open Studio <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">View Source</a>
-              </Button>
-            </div>
+        <section aria-labelledby="parts-heading" className={`${SECTION} space-y-8 py-12 md:py-16`}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 id="parts-heading" className="text-2xl font-bold tracking-tight md:text-3xl">Parts Library</h2>
+            <Link href="/resources" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-primary hover:underline">
+              Browse Parts
+            </Link>
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PART_FAMILIES.map(({ href, name, summary }) => (
+              <li key={href}>
+                <Link href={href} className="flex h-full flex-col gap-5 rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-ring">
+                  <h3 className="text-lg font-semibold">{name}</h3>
+                  {summary && <span className="text-sm text-muted-foreground">{summary}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-3xl space-y-6 px-4 py-12 sm:px-8 md:pb-24 md:pt-16">
+          <h2 id="faq-heading" className="text-2xl font-bold tracking-tight md:text-3xl">Questions</h2>
+          <div className="border-t border-border">
+            {HOMEPAGE_FAQS.map(({ question, answer }) => (
+              <details key={question} className="group border-b border-border">
+                <summary className="flex min-h-11 list-none items-center justify-between gap-4 rounded-lg py-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <Plus className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" aria-hidden="true" />
+                </summary>
+                <p className="pb-5 text-[15px] leading-relaxed text-muted-foreground">{answer}</p>
+              </details>
+            ))}
           </div>
         </section>
       </main>

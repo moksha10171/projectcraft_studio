@@ -3,96 +3,96 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Material Design 3 Expressive Theme - Consistent Teal/Cyan palette */
+/* One look with Studio: the same charcoal and soft green as features/workspace/workbench.css.
+   Light uses Studio's light tokens. Keep the two files in step when a colour changes. */
 :root {
-  --background: oklch(0.985 0.002 180);
-  --foreground: oklch(0.15 0.015 180);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.015 180);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.015 180);
-  --primary: oklch(0.48 0.14 180);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.94 0.025 180);
-  --secondary-foreground: oklch(0.25 0.04 180);
-  --muted: oklch(0.96 0.008 180);
-  --muted-foreground: oklch(0.48 0.015 180);
-  --accent: oklch(0.94 0.025 180);
-  --accent-foreground: oklch(0.25 0.04 180);
+  --background: #f4f5f1;
+  --foreground: #223027;
+  --card: #fcfcf8;
+  --card-foreground: #223027;
+  --popover: #fcfcf8;
+  --popover-foreground: #223027;
+  --primary: #2f5d40;
+  --primary-foreground: #ffffff;
+  --secondary: #eaece5;
+  --secondary-foreground: #223027;
+  --muted: #eaece5;
+  --muted-foreground: #525e55;
+  --accent: #eaece5;
+  --accent-foreground: #223027;
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.9 0.015 180);
-  --input: oklch(0.9 0.015 180);
-  --ring: oklch(0.48 0.14 180);
+  --border: #d5dace;
+  --input: #d5dace;
+  --ring: #1d6b3a;
   --radius: 0.5rem;
-  --chart-1: oklch(0.48 0.14 180);
-  --chart-2: oklch(0.55 0.12 150);
-  --chart-3: oklch(0.52 0.1 210);
-  --chart-4: oklch(0.58 0.12 120);
-  --chart-5: oklch(0.5 0.14 240);
-  --sidebar: oklch(0.98 0.003 180);
-  --sidebar-foreground: oklch(0.15 0.015 180);
-  --sidebar-primary: oklch(0.48 0.14 180);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.94 0.025 180);
-  --sidebar-accent-foreground: oklch(0.25 0.04 180);
-  --sidebar-border: oklch(0.9 0.015 180);
-  --sidebar-ring: oklch(0.48 0.14 180);
-  /* Added surface variants for Material Design 3 */
-  --surface-container: oklch(0.96 0.008 180);
-  --surface-container-high: oklch(0.94 0.012 180);
-  --surface-container-low: oklch(0.98 0.004 180);
-  --on-surface: oklch(0.15 0.015 180);
-  --on-surface-variant: oklch(0.45 0.02 180);
-  --outline: oklch(0.78 0.02 180);
-  --outline-variant: oklch(0.88 0.015 180);
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #6250d6;
+  --sidebar: #fcfcf8;
+  --sidebar-foreground: #223027;
+  --sidebar-primary: #2f5d40;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eaece5;
+  --sidebar-accent-foreground: #223027;
+  --sidebar-border: #d5dace;
+  --sidebar-ring: #1d6b3a;
+  --surface-container: #eaece5;
+  --surface-container-high: #e0e3da;
+  --surface-container-low: #fcfcf8;
+  --on-surface: #223027;
+  --on-surface-variant: #525e55;
+  --outline: #8d998c;
+  --outline-variant: #d5dace;
 }
 
 .dark {
-  --background: oklch(0.12 0.015 180);
-  --foreground: oklch(0.94 0.008 180);
-  --card: oklch(0.16 0.018 180);
-  --card-foreground: oklch(0.94 0.008 180);
-  --popover: oklch(0.16 0.018 180);
-  --popover-foreground: oklch(0.94 0.008 180);
-  --primary: oklch(0.72 0.14 180);
-  --primary-foreground: oklch(0.12 0.015 180);
-  --secondary: oklch(0.22 0.025 180);
-  --secondary-foreground: oklch(0.94 0.008 180);
-  --muted: oklch(0.2 0.015 180);
-  --muted-foreground: oklch(0.65 0.015 180);
-  --accent: oklch(0.22 0.025 180);
-  --accent-foreground: oklch(0.94 0.008 180);
+  --background: #111416;
+  --foreground: #e7ece8;
+  --card: #181c1f;
+  --card-foreground: #e7ece8;
+  --popover: #181c1f;
+  --popover-foreground: #e7ece8;
+  --primary: #a9d6a8;
+  --primary-foreground: #142818;
+  --secondary: #222a2d;
+  --secondary-foreground: #e7ece8;
+  --muted: #222a2d;
+  --muted-foreground: #9aa7a2;
+  --accent: #222a2d;
+  --accent-foreground: #e7ece8;
   --destructive: oklch(0.62 0.24 25);
   --destructive-foreground: oklch(0.12 0.015 180);
-  --border: oklch(0.26 0.02 180);
-  --input: oklch(0.26 0.02 180);
-  --ring: oklch(0.72 0.14 180);
-  --chart-1: oklch(0.72 0.14 180);
-  --chart-2: oklch(0.68 0.12 150);
-  --chart-3: oklch(0.65 0.1 210);
-  --chart-4: oklch(0.7 0.12 120);
-  --chart-5: oklch(0.62 0.14 240);
-  --sidebar: oklch(0.14 0.018 180);
-  --sidebar-foreground: oklch(0.94 0.008 180);
-  --sidebar-primary: oklch(0.72 0.14 180);
-  --sidebar-primary-foreground: oklch(0.12 0.015 180);
-  --sidebar-accent: oklch(0.22 0.025 180);
-  --sidebar-accent-foreground: oklch(0.94 0.008 180);
-  --sidebar-border: oklch(0.26 0.02 180);
-  --sidebar-ring: oklch(0.72 0.14 180);
-  --surface-container: oklch(0.18 0.018 180);
-  --surface-container-high: oklch(0.22 0.02 180);
-  --surface-container-low: oklch(0.14 0.015 180);
-  --on-surface: oklch(0.94 0.008 180);
-  --on-surface-variant: oklch(0.75 0.015 180);
-  --outline: oklch(0.45 0.02 180);
-  --outline-variant: oklch(0.32 0.018 180);
+  --border: #2f383b;
+  --input: #2f383b;
+  --ring: #b9f0b8;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #9085e9;
+  --sidebar: #181c1f;
+  --sidebar-foreground: #e7ece8;
+  --sidebar-primary: #a9d6a8;
+  --sidebar-primary-foreground: #142818;
+  --sidebar-accent: #222a2d;
+  --sidebar-accent-foreground: #e7ece8;
+  --sidebar-border: #2f383b;
+  --sidebar-ring: #b9f0b8;
+  --surface-container: #181c1f;
+  --surface-container-high: #222a2d;
+  --surface-container-low: #141a1b;
+  --on-surface: #e7ece8;
+  --on-surface-variant: #9aa7a2;
+  --outline: #56646a;
+  --outline-variant: #2f383b;
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
-  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -257,12 +257,12 @@
 /* High contrast mode support */
 @media (prefers-contrast: high) {
   :root {
-    --border: oklch(0.4 0.02 180);
-    --outline: oklch(0.3 0.02 180);
+    --border: #5f6b62;
+    --outline: #3d4a40;
   }
   .dark {
-    --border: oklch(0.7 0.02 180);
-    --outline: oklch(0.8 0.02 180);
+    --border: #8d998c;
+    --outline: #b4c0bb;
   }
 }
 
