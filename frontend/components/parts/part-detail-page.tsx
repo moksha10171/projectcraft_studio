@@ -10,6 +10,7 @@ import { Panel } from "@/components/panel"
 import { ChipList } from "@/components/chip-list"
 import { FactList } from "@/components/fact-list"
 import { CodeBlock } from "@/components/code-block"
+import { OutputBlock } from "@/components/output-block"
 import { ModelViewer } from "@/components/model-viewer"
 import { ArticleSchema, BreadcrumbListSchema } from "@/components/seo/json-ld-schemas"
 import { RunInStudio } from "@/components/parts/run-in-studio"
@@ -165,6 +166,26 @@ export function PartDetailPage({ family, slug }: { family: PartFamily; slug: str
                       </Step>
                     ) : null}
                   </ol>
+                </Panel>
+              ) : null}
+
+              {part.expected ? (
+                <Panel title="What You Should See">
+                  <p className="text-[15px] leading-relaxed">{part.expected.summary}</p>
+                  {part.expected.runs.some((run) => run.output) ? (
+                    <>
+                      <div className="space-y-3">
+                        {part.expected.runs.map((run) => (run.output ? <OutputBlock key={run.label} title={run.label} source={run.output.source} lines={run.output.lines} /> : null))}
+                      </div>
+                      <p className="text-[13px] text-muted-foreground">Checked by running this code in the ProjectCraft simulator.</p>
+                    </>
+                  ) : null}
+                </Panel>
+              ) : null}
+
+              {part.troubleshooting.length ? (
+                <Panel title="If It Does Not Work">
+                  <FactList facts={part.troubleshooting} label={`Problems and fixes for ${part.name}`} layout="stacked" />
                 </Panel>
               ) : null}
 

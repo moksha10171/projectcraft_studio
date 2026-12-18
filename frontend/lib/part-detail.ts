@@ -34,6 +34,10 @@ export interface RelatedPart { family: PartFamily; slug: string; name: string; t
 /** What Run in Studio needs to open the part's code sample with the part already wired. */
 export interface StudioSetup { board: "uno"; circuit: Circuit; libraries: Dependency[]; example: string | null }
 
+/** One simulated run of the part's code: what it was set to, and what the Serial Monitor or LCD showed. */
+export interface ExpectedRun { label: string; output: { source: "Serial Monitor" | "LCD"; lines: string[] } | null }
+export interface Expected { summary: string; runs: ExpectedRun[] }
+
 /** Everything one part page shows, in one shape for all four families. */
 export interface PartDetail {
   family: PartFamily
@@ -59,6 +63,10 @@ export interface PartDetail {
   related: RelatedPart[]
   modelId: string | undefined
   studio: StudioSetup | null
+  /** What the code sample does when it runs; every line is checked in the simulator by scripts/part-runs.py. */
+  expected: Expected | null
+  /** A problem people meet with the part, and its fix. */
+  troubleshooting: Fact[]
 }
 
 const MODELS: Record<PartFamily, (slug: string) => string | undefined> = {
@@ -74,7 +82,15 @@ const FILE_EXTENSION: Record<string, string> = { cpp: "ino", python: "py", bash:
 const KEY_SPEC = /voltage|interface|address|range|accuracy|current|resolution|processor|cpu|memory|ram|flash|gpio|wireless|wi-?fi|display|resistance|capacitance|power/i
 const KEY_SPEC_COUNT = 4
 
-interface StudioEntry extends Circuit { board: "uno"; libraries: { name: string; version: string }[]; example: string | null }
+interface StudioRun { label: string; seconds: number; set: Record<string, number>; serial?: string[]; lcd?: string[]; display?: string[] }
+interface StudioEntry extends Circuit {
+  board: "uno"
+  libraries: { name: string; version: string }[]
+  example: string | null
+  see: string
+  runs: StudioRun[]
+  troubleshooting: { problem: string; fix: string }[]
+}
 
 // The test in tests/part-detail.test.ts checks every entry's kinds, pins and slugs against the Studio and the catalog.
 const STUDIO = studioParts.parts as unknown as Record<string, StudioEntry>
@@ -129,6 +145,19 @@ function studioSetup(family: PartFamily, slug: string): StudioSetup | null {
   return { board: entry.board, circuit: { parts: entry.parts, nets: entry.nets }, libraries: entry.libraries.map((l) => ({ ...l, source: "arduino-library" })), example: entry.example }
 }
 
+function expected(family: PartFamily, slug: string): Expected | null {
+  const entry = STUDIO[`${family}/${slug}`]
+  if (!entry) return null
+  const runs = entry.runs.map((run) => ({
+    label: run.label,
+    output: run.serial?.length ? { source: "Serial Monitor" as const, lines: run.serial } : run.lcd?.length ? { source: "LCD" as const, lines: run.lcd } : null,
+  }))
+  return { summary: entry.see, runs }
+}
+
+const troubleshooting = (family: PartFamily, slug: string): Fact[] =>
+  (STUDIO[`${family}/${slug}`]?.troubleshooting ?? []).map((t) => ({ label: t.problem, value: t.fix }))
+
 export function partSlugs(family: PartFamily) {
   return rawParts(family).map((p) => ({ slug: p.slug }))
 }
@@ -162,6 +191,8 @@ export function getPartDetail(family: PartFamily, slug: string): PartDetail | nu
     related: findRelated(family, raw.relatedComponents),
     modelId: MODELS[family](raw.slug),
     studio: studioSetup(family, raw.slug),
+    expected: expected(family, raw.slug),
+    troubleshooting: troubleshooting(family, raw.slug),
   }
 }
 

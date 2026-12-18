@@ -60,3 +60,36 @@ test('Run in Studio wires real Studio parts to real Uno pins, for parts that exi
     if (entry.example) assert.ok(examples.has(entry.example), `${key}: no example ${entry.example}`)
   }
 })
+
+test('each studio part says what its code shows, in runs CI can check, with fixes in plain sentences', () => {
+  type Run = { label: string; seconds: number; set: Record<string, number>; serial?: string[]; lcd?: string[]; display?: string[] }
+  type Entry = { parts: { id: string; kind: string }[]; see: string; runs: Run[]; troubleshooting: { problem: string; fix: string }[] }
+  const clean = (text: string) => text.trim() === text && !/\s{2}/.test(text) && text.length > 0
+  for (const [key, entry] of Object.entries(studioParts.parts as unknown as Record<string, Entry>)) {
+    const [family, slug] = key.split('/') as [never, string]
+    const part = getPartDetail(family, slug)
+    assert.ok(part?.expected && clean(entry.see), `${key} needs a sentence on what it does`)
+    assert.ok(entry.runs.length >= 1, `${key} needs a run`)
+    const kinds = new Map(entry.parts.map(p => [p.id, p.kind]))
+    const labels = new Set<string>()
+    for (const run of entry.runs) {
+      assert.ok(clean(run.label) && !labels.has(run.label), `${key}: run labels must be set and different`)
+      labels.add(run.label)
+      assert.ok(run.seconds > 0 && run.seconds <= 60, `${key}: ${run.label} runs 0 to 60 seconds on the Uno`)
+      for (const control of Object.keys(run.set)) {
+        const [id, reading] = control.split(':')
+        assert.ok(kinds.has(id), `${key}: ${run.label} sets ${id}, which is not in the circuit`)
+        if (reading) assert.ok(reading === 'humidity' && /^dht/.test(kinds.get(id)!), `${key}: only a DHT has a humidity reading`)
+      }
+      // Studio's Serial Monitor shows each byte as one character, so a ° sent as UTF-8 would not match the page.
+      for (const line of run.serial ?? []) assert.ok(line.length && /^[\x20-\x7e]+$/.test(line), `${key}: "${line}" must be plain ASCII`)
+      for (const line of run.lcd ?? []) assert.ok(line.length <= 16, `${key}: "${line}" is longer than an LCD line`)
+      for (const id of run.display ?? []) assert.ok(['lcd', 'oled'].includes(kinds.get(id) ?? ''), `${key}: ${id} is not a display`)
+      // A line with no numbers in it is printed as is, so it must be in the code.
+      for (const line of [...(run.serial ?? []), ...(run.lcd ?? [])].filter(l => !/\d/.test(l))) assert.ok(part.code?.code.includes(line), `${key}: the code never prints "${line}"`)
+    }
+    assert.ok(entry.troubleshooting.length >= 2 && entry.troubleshooting.length <= 4, `${key} needs 2 to 4 fixes`)
+    for (const { problem, fix } of entry.troubleshooting) assert.ok(clean(problem) && clean(fix) && /[.!?]$/.test(fix), `${key}: "${problem}" needs a clean problem and a fix in full sentences`)
+    assert.equal(part.troubleshooting.length, entry.troubleshooting.length)
+  }
+})

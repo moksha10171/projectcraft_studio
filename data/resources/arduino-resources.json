@@ -190,7 +190,7 @@
             "codeSnippet": {
                 "language": "cpp",
                 "title": "DHT11 Reading Example",
-                "code": "// Requires DHT sensor library\n#include <DHT.h>\n\n#define DHTPIN 2\n#define DHTTYPE DHT11\n\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  Serial.println(\"DHT11 Sensor Ready!\");\n}\n\nvoid loop() {\n  delay(2000); // Wait 2 seconds between readings\n  \n  float humidity = dht.readHumidity();\n  float temperature = dht.readTemperature();\n  \n  if (isnan(humidity) || isnan(temperature)) {\n    Serial.println(\"Failed to read from DHT sensor!\");\n    return;\n  }\n  \n  Serial.print(\"Humidity: \");\n  Serial.print(humidity);\n  Serial.print(\"%  Temperature: \");\n  Serial.print(temperature);\n  Serial.println(\"°C\");\n}"
+                "code": "// Requires DHT sensor library\n#include <DHT.h>\n\n#define DHTPIN 2\n#define DHTTYPE DHT11\n\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  Serial.println(\"DHT11 Sensor Ready!\");\n}\n\nvoid loop() {\n  delay(2000); // Wait 2 seconds between readings\n  \n  float humidity = dht.readHumidity();\n  float temperature = dht.readTemperature();\n  \n  if (isnan(humidity) || isnan(temperature)) {\n    Serial.println(\"Failed to read from DHT sensor!\");\n    return;\n  }\n  \n  Serial.print(\"Humidity: \");\n  Serial.print(humidity);\n  Serial.print(\"%  Temperature: \");\n  Serial.print(temperature);\n  Serial.println(\" C\");\n}"
             },
             "pricing": "$2.00 - $5.00",
             "image": "/images/resources/dht11-sensor.jpg",
@@ -374,7 +374,7 @@
             "codeSnippet": {
                 "language": "cpp",
                 "title": "LCD Display Example",
-                "code": "// Requires LiquidCrystal_I2C library\n#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n\n// Set LCD address (0x27 or 0x3F)\nLiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  lcd.init();\n  lcd.backlight();\n  \n  lcd.setCursor(0, 0);\n  lcd.print(\"Hello, Arduino!\");\n  lcd.setCursor(0, 1);\n  lcd.print(\"LCD I2C Test\");\n}\n\nvoid loop() {\n  // Display sensor data or updates\n  lcd.setCursor(0, 1);\n  lcd.print(\"Count: \");\n  lcd.print(millis() / 1000);\n  delay(1000);\n}"
+                "code": "// Requires LiquidCrystal_I2C library\n#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n\n// Set LCD address (0x27 or 0x3F)\nLiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  lcd.init();\n  lcd.backlight();\n  \n  lcd.setCursor(0, 0);\n  lcd.print(\"Hello, Arduino!\");\n}\n\nvoid loop() {\n  // Count the seconds on the second line\n  lcd.setCursor(0, 1);\n  lcd.print(\"Count: \");\n  lcd.print(millis() / 1000);\n  delay(1000);\n}"
             },
             "pricing": "$3.00 - $6.00",
             "image": "/images/resources/lcd-16x2-i2c.jpg",
@@ -498,7 +498,7 @@
             "codeSnippet": {
                 "language": "cpp",
                 "title": "OLED Hello World",
-                "code": "// Requires Adafruit SSD1306 and GFX libraries\n#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n\n#define SCREEN_WIDTH 128\n#define SCREEN_HEIGHT 64\n#define OLED_RESET -1\n\nAdafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);\n\nvoid setup() {\n  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n    Serial.println(F(\"SSD1306 allocation failed\"));\n    for(;;);\n  }\n  \n  display.clearDisplay();\n  display.setTextSize(2);\n  display.setTextColor(SSD1306_WHITE);\n  display.setCursor(0, 20);\n  display.println(F(\"Hello\"));\n  display.println(F(\"Arduino!\"));\n  display.display();\n}\n\nvoid loop() {}\n"
+                "code": "// Requires Adafruit SSD1306 and GFX libraries\n#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n\n#define SCREEN_WIDTH 128\n#define SCREEN_HEIGHT 64\n#define OLED_RESET -1\n\nAdafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);\n\nvoid setup() {\n  Serial.begin(9600);\n  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n    Serial.println(F(\"SSD1306 allocation failed\"));\n    for(;;);\n  }\n  \n  display.clearDisplay();\n  display.setTextSize(2);\n  display.setTextColor(SSD1306_WHITE);\n  display.setCursor(0, 20);\n  display.println(F(\"Hello\"));\n  display.println(F(\"Arduino!\"));\n  display.display();\n}\n\nvoid loop() {}\n"
             },
             "pricing": "$3.00 - $7.00",
             "image": "/images/resources/oled-ssd1306.jpg",
@@ -628,7 +628,7 @@
             "codeSnippet": {
                 "language": "cpp",
                 "title": "DHT22 Precision Reading",
-                "code": "#include <DHT.h>\n\n#define DHTPIN 2\n#define DHTTYPE DHT22\n\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  Serial.println(\"DHT22 Sensor Initialized\");\n}\n\nvoid loop() {\n  delay(2000); // DHT22 samples every 2s\n  \n  float h = dht.readHumidity();\n  float t = dht.readTemperature();\n  float f = dht.readTemperature(true); // Fahrenheit\n  \n  if (isnan(h) || isnan(t) || isnan(f)) {\n    Serial.println(\"Failed to read from DHT22!\");\n    return;\n  }\n  \n  float hif = dht.computeHeatIndex(f, h);\n  float hic = dht.computeHeatIndex(t, h, false);\n  \n  Serial.print(\"Humidity: \");\n  Serial.print(h);\n  Serial.print(\"%  Temperature: \");\n  Serial.print(t);\n  Serial.print(\"°C / \");\n  Serial.print(f);\n  Serial.print(\"°F  Heat Index: \");\n  Serial.print(hic);\n  Serial.println(\"°C\");\n}\n"
+                "code": "#include <DHT.h>\n\n#define DHTPIN 2\n#define DHTTYPE DHT22\n\nDHT dht(DHTPIN, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  Serial.println(\"DHT22 Sensor Initialized\");\n}\n\nvoid loop() {\n  delay(2000); // DHT22 samples every 2s\n  \n  float h = dht.readHumidity();\n  float t = dht.readTemperature();\n  float f = dht.readTemperature(true); // Fahrenheit\n  \n  if (isnan(h) || isnan(t) || isnan(f)) {\n    Serial.println(\"Failed to read from DHT22!\");\n    return;\n  }\n  \n  float hif = dht.computeHeatIndex(f, h);\n  float hic = dht.computeHeatIndex(t, h, false);\n  \n  Serial.print(\"Humidity: \");\n  Serial.print(h);\n  Serial.print(\"%  Temperature: \");\n  Serial.print(t);\n  Serial.print(\" C / \");\n  Serial.print(f);\n  Serial.print(\" F  Heat Index: \");\n  Serial.print(hic);\n  Serial.println(\" C\");\n}\n"
             },
             "pricing": "$4.00 - $8.00",
             "image": "/images/resources/dht22-sensor.jpg",
@@ -1451,7 +1451,7 @@
             "codeSnippet": {
                 "language": "cpp",
                 "title": "Auto Light Control",
-                "code": "// LDR-based Automatic Light Control\nconst int ldrPin = A0;\nconst int lightPin = 9;\nconst int threshold = 400; // Adjust based on environment\n\nvoid setup() {\n  pinMode(lightPin, OUTPUT);\n  Serial.begin(9600);\n  Serial.println(\"Auto Light Control Active\");\n}\n\nvoid loop() {\n  int lightLevel = analogRead(ldrPin);\n  \n  Serial.print(\"Light Level: \");\n  Serial.print(lightLevel);\n  \n  if (lightLevel < threshold) {\n    // Dark - turn light ON\n    digitalWrite(lightPin, HIGH);\n    Serial.println(\" - DARK (Light ON)\");\n  } else {\n    // Bright - turn light OFF\n    digitalWrite(lightPin, LOW);\n    Serial.println(\" - BRIGHT (Light OFF)\");\n  }\n  \n  delay(500);\n}\n"
+                "code": "// LDR-based Automatic Light Control\nconst int ldrPin = A0;\nconst int lightPin = 9;\nconst int threshold = 512; // On this module the reading rises as it gets darker\n\nvoid setup() {\n  pinMode(lightPin, OUTPUT);\n  Serial.begin(9600);\n  Serial.println(\"Auto Light Control Active\");\n}\n\nvoid loop() {\n  int lightLevel = analogRead(ldrPin);\n  \n  Serial.print(\"Light Level: \");\n  Serial.print(lightLevel);\n  \n  if (lightLevel > threshold) {\n    // Dark - turn light ON\n    digitalWrite(lightPin, HIGH);\n    Serial.println(\" - DARK (Light ON)\");\n  } else {\n    // Bright - turn light OFF\n    digitalWrite(lightPin, LOW);\n    Serial.println(\" - BRIGHT (Light OFF)\");\n  }\n  \n  delay(500);\n}\n"
             },
             "pricing": "$0.50 - $2.00",
             "image": "/images/resources/ldr-sensor.jpg",
