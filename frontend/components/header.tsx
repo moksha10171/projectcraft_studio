@@ -18,15 +18,15 @@ export function Header() {
 
   const navLinks = [
     { href: "/studio", label: "Studio", badge: true },
-    { href: "/projects", label: "Projects" },
-    { href: "/resources", label: "Resources" },
-    { href: "/categories", label: "Categories" },
+    { href: "/projects", label: "Examples" },
+    { href: "/resources", label: "Parts" },
+    { href: "/faq", label: "Docs" },
   ]
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
-        <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-3 sm:px-4">
+      <header className="sticky top-0 z-50 w-full border-b border-border bg-background">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-8">
           <div className="flex items-center gap-8">
             <Link href="/" aria-label="ProjectCraft - Home">
               <Logo />
@@ -40,10 +40,10 @@ export function Header() {
                     key={link.href}
                     href={link.href}
                     className={cn(
-                      "flex min-h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-medium transition-smooth",
+                      "flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors",
                       isActive
-                        ? "bg-primary/10 text-primary"
-                        : "text-foreground/70 hover:bg-secondary hover:text-foreground"
+                        ? "bg-muted text-foreground"
+                        : "text-foreground/75 hover:bg-muted hover:text-foreground"
                     )}
                     aria-current={isActive ? "page" : undefined}
                   >
@@ -57,12 +57,16 @@ export function Header() {
 
           <div className="flex items-center sm:gap-1">
             <Button variant="ghost" size="icon" asChild className="h-11 w-11 min-h-[44px] min-w-[44px] transition-smooth">
-              <Link href="/search" aria-label="Search Projects">
+              <Link href="/search" aria-label="Search">
                 <Search className="h-5 w-5" />
               </Link>
             </Button>
 
             <ThemeToggle />
+
+            <Button asChild className="ml-2 hidden lg:inline-flex">
+              <Link href="/studio">Open Studio</Link>
+            </Button>
 
             <Button
               variant="ghost"

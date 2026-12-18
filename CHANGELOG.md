@@ -27,6 +27,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - `pnpm projectcraft batch <list>` runs every project in a list (one per line, written as the arguments of `run`) and gives one exit status; `--summary <file>` on `run` and `batch` appends the report as Markdown.
 
 ### Changed
+- The website outside Studio now uses Studio's look: the same charcoal and soft green (and Studio's light colours in light mode), Inter, 8 px controls and 12 px cards, with no gradients or stock hero picture. The home page is shorter: a drawn Studio preview, what Studio does, examples, how to run it, the parts library and questions, with headers that stand alone. The menu reads Studio, Examples, Parts and Docs, the footer drops the API key box, and the phone bar has Home, Examples, Studio and Parts.
 - The Docker image runs on Node.js 26 (long-term support until April 2029) instead of 22. Node 25 and newer ship without Corepack, so the image installs pnpm 10.13.1 from npm. Local development and CI still accept Node.js 22 or newer.
 - Circuit visualizer redesign: an Add a Part tray with search, groups and icons; drag from one pin to another to wire; part settings, pins and wires in a side panel; each part says Simulated or Drawn Only; a floating toolbar for zoom, Fit to View, Wires and Info.
 - Every dropdown in Studio is now one searchable, keyboard-friendly Select with groups.
