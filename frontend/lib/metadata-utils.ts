@@ -27,7 +27,7 @@ export function generatePageMetadata({
     return {
         title,
         description,
-        keywords: [...keywords, 'ProjectCraft', 'open source', 'self-hosted', 'developer resources'],
+        keywords: [...keywords, 'ProjectCraft', 'self-hosted', 'developer resources'],
         alternates: {
             canonical: url,
         },

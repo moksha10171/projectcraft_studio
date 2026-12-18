@@ -14,8 +14,8 @@ export function OrganizationSchema({
   name = APP_CONFIG.name,
   url = APP_CONFIG.url,
   logo = `${APP_CONFIG.url}/icon.svg`,
-  description = "Open-source, self-hosted Arduino experiment workbench with real compilation, Uno emulation and optional AI assistance.",
-  sameAs = [APP_CONFIG.githubUrl],
+  description = "Self-hosted Arduino experiment workbench with real compilation, Uno emulation and optional AI assistance.",
+  sameAs = [],
 }: OrganizationSchemaProps) {
   const schema = {
     "@context": "https://schema.org",
@@ -43,7 +43,7 @@ interface WebSiteSchemaProps {
 export function WebSiteSchema({
   name = APP_CONFIG.name,
   url = APP_CONFIG.url,
-  description = "Open-source learning hub for developers.",
+  description = "Learning hub for electronics makers.",
 }: WebSiteSchemaProps) {
   const schema = {
     "@context": "https://schema.org",

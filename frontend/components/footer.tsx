@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { GithubIcon } from "@/components/github-icon"
 import { ReportIssueDialog } from "@/components/report-issue-dialog"
 import { Logo } from "@/components/logo"
 import { APP_CONFIG } from "@/lib/config"
@@ -43,16 +42,7 @@ export function Footer() {
           <Link href="/" aria-label="ProjectCraft - Home">
             <Logo />
           </Link>
-          <p className="text-sm text-muted-foreground">Open source. Runs on your own machine.</p>
-          <Link
-            href={APP_CONFIG.githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border text-foreground/75 transition-colors hover:text-foreground"
-            aria-label="View Source on GitHub"
-          >
-            <GithubIcon className="h-4 w-4" />
-          </Link>
+          <p className="text-sm text-muted-foreground">Runs on your own machine.</p>
         </div>
 
         {COLUMNS.map(({ heading, links }) => (
@@ -64,13 +54,6 @@ export function Footer() {
                   <Link href={href} className={LINK}>{label}</Link>
                 </li>
               ))}
-              {heading === "Docs" && (
-                <li>
-                  <Link href={`${APP_CONFIG.githubUrl}/issues`} target="_blank" rel="noopener noreferrer" className={LINK}>
-                    GitHub Issues
-                  </Link>
-                </li>
-              )}
               {heading === "Legal" && (
                 <li>
                   <ReportIssueDialog triggerClassName={`${LINK} text-left`} />
@@ -82,7 +65,7 @@ export function Footer() {
       </div>
       <div className="border-t border-border">
         <p className="mx-auto w-full max-w-6xl px-4 py-6 text-[13px] text-muted-foreground sm:px-8">
-          © {currentYear} {APP_CONFIG.name}. MIT license.
+          © {currentYear} {APP_CONFIG.name}.
         </p>
       </div>
     </footer>

@@ -7,7 +7,6 @@ export const metadata: Metadata = generatePageMetadata({
   description: "Build Arduino sketches with the real compiler, run Uno firmware in an in-browser emulator, inspect signals and export experiments. AI assistance is optional.",
   path: "/studio",
   keywords: [
-    "open source arduino ide",
     "raspberry pi studio",
     "self-hosted",
     "avr emulator",

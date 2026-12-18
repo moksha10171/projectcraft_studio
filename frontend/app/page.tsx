@@ -19,10 +19,10 @@ import piData from "@/data/resources/raspberry-pi-resources.json"
 import componentsData from "@/data/resources/components-resources.json"
 
 export const metadata: Metadata = generatePageMetadata({
-  title: "ProjectCraft Studio — Open-Source Arduino and Raspberry Pi Workbench",
-  description: "Self-hosted, open-source workbench for learning electronics: build Arduino sketches with the real compiler, simulate the Uno and Raspberry Pi GPIO in the browser, inspect signals and share projects. AI optional.",
+  title: "ProjectCraft Studio — Arduino and Raspberry Pi Workbench",
+  description: "Self-hosted workbench for learning electronics: build Arduino sketches with the real compiler, simulate the Uno and Raspberry Pi GPIO in the browser, inspect signals and share projects. AI optional.",
   path: "/",
-  keywords: ["open source", "self-hosted", "arduino", "avr emulator", "logic analyzer", "raspberry pi", "embedded learning"],
+  keywords: ["self-hosted", "arduino", "avr emulator", "logic analyzer", "raspberry pi", "embedded learning"],
 })
 
 const HOMEPAGE_FAQS = [
@@ -93,7 +93,7 @@ export default async function HomePage() {
         <section aria-labelledby="hero-heading" className={`${SECTION} flex flex-wrap items-center gap-10 py-14 md:gap-14 md:py-24`}>
           <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
             <ul className="flex flex-wrap gap-2" aria-label="Highlights">
-              {["Open Source", "Self-Hosted", "No Account"].map((label) => (
+              {["Self-Hosted", "Real Compiler", "No Account"].map((label) => (
                 <li key={label} className="rounded-full border border-border px-3 py-1.5 text-[13px] font-medium text-foreground/80">{label}</li>
               ))}
             </ul>
@@ -184,13 +184,6 @@ export default async function HomePage() {
                   </div>
                 </li>
               ))}
-              <li>
-                <Button variant="outline" asChild>
-                  <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">
-                    View on GitHub<span className="sr-only"> (opens in new tab)</span>
-                  </a>
-                </Button>
-              </li>
             </ul>
           </div>
         </section>

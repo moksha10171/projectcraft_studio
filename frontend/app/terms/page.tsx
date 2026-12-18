@@ -7,9 +7,9 @@ import { BottomNavigation } from "@/components/bottom-navigation"
 
 export const metadata: Metadata = generatePageMetadata({
   title: "Terms of Service",
-  description: "Terms for using the open-source ProjectCraft platform.",
+  description: "Terms for using the ProjectCraft platform.",
   path: "/terms",
-  keywords: ["terms of service", "open source", "MIT license"],
+  keywords: ["terms of service", "MIT license"],
 })
 
 export default function TermsPage() {
@@ -41,9 +41,9 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-xl font-semibold mb-4">Open Source License</h2>
+              <h2 className="text-xl font-semibold mb-4">License</h2>
               <p className="text-muted-foreground leading-relaxed">
-                ProjectCraft is provided as open-source software. You may use, modify, and distribute
+                ProjectCraft is provided under the MIT license. You may use, modify, and distribute
                 it according to the license included in the repository. Project files and resources
                 may have their own licenses as specified in their documentation.
               </p>

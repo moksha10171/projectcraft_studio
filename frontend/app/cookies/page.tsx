@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "@/lib/config"
 import { Metadata } from "next"
 import { generatePageMetadata, generateBreadcrumbs } from "@/lib/metadata-utils"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
@@ -58,8 +57,7 @@ export default function CookiesPage() {
             <section>
               <h2 className="text-xl font-semibold mb-4">Questions</h2>
               <p className="text-muted-foreground leading-relaxed">
-                Open an issue on the{" "}
-                <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">project repository</a>.
+                Use Report Issue at the bottom of any page.
               </p>
             </section>
           </article>
