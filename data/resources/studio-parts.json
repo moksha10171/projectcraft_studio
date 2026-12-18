@@ -1,5 +1,5 @@
 {
-  "about": "Parts whose code sample can run in Studio on the Uno: the circuit Run in Studio wires for that sample, the libraries it needs and the catalog example that uses the part.",
+  "about": "Parts whose code sample can run in Studio on the Uno: the circuit Run in Studio wires for that sample, the libraries it needs, the catalog example that uses the part, what the sample should do, and fixes for when it does not. Each run under runs is simulated in CI (scripts/part-runs.py), which fails unless the program prints every serial line and the LCD shows every lcd line.",
   "parts": {
     "arduino/dht11-sensor": {
       "board": "uno",
@@ -49,7 +49,48 @@
           "version": "1.2.0"
         }
       ],
-      "example": null
+      "example": null,
+      "see": "Every 2 seconds the Serial Monitor shows the humidity and the temperature.",
+      "runs": [
+        {
+          "label": "As Wired (24 °C, 40 %)",
+          "seconds": 3,
+          "set": {},
+          "serial": [
+            "DHT11 Sensor Ready!",
+            "Humidity: 40.00%  Temperature: 24.00 C"
+          ]
+        },
+        {
+          "label": "At 30 °C and 65 %",
+          "seconds": 3,
+          "set": {
+            "dht1": 30,
+            "dht1:humidity": 65
+          },
+          "serial": [
+            "Humidity: 65.00%  Temperature: 30.00 C"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "It prints \"Failed to read from DHT sensor!\"",
+          "fix": "Check that the data pin is on D2 and that DHTTYPE is DHT11. A bare four-pin sensor needs a 10 kΩ resistor from data to VCC; a module has one already."
+        },
+        {
+          "problem": "The readings never change",
+          "fix": "The DHT11 measures about once a second. Read it every 2 seconds, as the sketch does."
+        },
+        {
+          "problem": "Compiling fails on DHT.h",
+          "fix": "Install the DHT sensor library and Adafruit Unified Sensor, as in Add the Library."
+        },
+        {
+          "problem": "The values look rough",
+          "fix": "The DHT11 reads 0 to 50 °C within 2 °C and 20 to 90 % humidity within 5 %. A DHT22 is more precise."
+        }
+      ]
     },
     "arduino/ultrasonic-sensor": {
       "board": "uno",
@@ -98,7 +139,42 @@
         }
       ],
       "libraries": [],
-      "example": "arduino-distance"
+      "example": "arduino-distance",
+      "see": "About ten times a second it prints the distance to the nearest object.",
+      "runs": [
+        {
+          "label": "Object at 40 cm",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Distance: 39.44 cm"
+          ]
+        },
+        {
+          "label": "Object at 12 cm",
+          "seconds": 1,
+          "set": {
+            "sonar1": 12
+          },
+          "serial": [
+            "Distance: 11.83 cm"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "It always prints 0 cm",
+          "fix": "No echo came back in time. Check Trig on D9, Echo on D10 and the 5V supply: the HC-SR04 does not work on 3.3V."
+        },
+        {
+          "problem": "The readings jump around",
+          "fix": "Aim at a flat, hard surface. Soft or slanted objects scatter the sound; averaging a few readings helps."
+        },
+        {
+          "problem": "It reads a little short",
+          "fix": "The sketch takes sound as 340 m/s. Sound is faster in warm air, so the distance can be off by a centimetre or two."
+        }
+      ]
     },
     "arduino/servo-motor": {
       "board": "uno",
@@ -144,7 +220,29 @@
           "version": "1.3.0"
         }
       ],
-      "example": null
+      "example": null,
+      "see": "The servo sweeps from 0° to 180° and back, once about every 5.4 seconds.",
+      "runs": [
+        {
+          "label": "As Wired",
+          "seconds": 3,
+          "set": {}
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The servo jitters or the board resets",
+          "fix": "A moving servo can draw more current than USB gives. Power it from its own 5V supply and join its ground to the Arduino GND."
+        },
+        {
+          "problem": "It does not move",
+          "fix": "Check the signal wire (orange or yellow) is on D9, red on 5V and brown or black on GND."
+        },
+        {
+          "problem": "It stops short of 0° or 180°",
+          "fix": "Many SG90s turn a little less than 180°. Try myservo.attach(9, 500, 2400) to widen the pulse range, and stop if it buzzes at the ends."
+        }
+      ]
     },
     "arduino/lcd-16x2": {
       "board": "uno",
@@ -198,7 +296,33 @@
           "version": "1.1.2"
         }
       ],
-      "example": "arduino-lcd-hello"
+      "example": "arduino-lcd-hello",
+      "see": "The top line shows Hello, Arduino! and the bottom line counts the seconds since the sketch started.",
+      "runs": [
+        {
+          "label": "After 2 Seconds",
+          "seconds": 2.5,
+          "set": {},
+          "lcd": [
+            "Hello, Arduino!",
+            "Count: 2"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The backlight is on but there is no text",
+          "fix": "Turn the contrast screw on the blue potentiometer on the back of the module."
+        },
+        {
+          "problem": "Nothing shows at all",
+          "fix": "Many modules use address 0x3F instead of 0x27. Change the address in LiquidCrystal_I2C lcd(0x27, 16, 2) and check SDA on A4 and SCL on A5."
+        },
+        {
+          "problem": "Compiling fails on LiquidCrystal_I2C.h",
+          "fix": "Install the LiquidCrystal I2C library, as in Add the Library."
+        }
+      ]
     },
     "arduino/pir-sensor": {
       "board": "uno",
@@ -239,7 +363,36 @@
         }
       ],
       "libraries": [],
-      "example": null
+      "example": null,
+      "see": "After a 30-second warm-up it prints when motion starts and ends, and the board LED on D13 lights while it sees motion.",
+      "runs": [
+        {
+          "label": "With Motion",
+          "seconds": 31,
+          "set": {
+            "pir1": 1
+          },
+          "serial": [
+            "Calibrating sensor...",
+            "Sensor ready!",
+            "Motion detected!"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Motion keeps triggering at first",
+          "fix": "The sensor settles for 30 to 60 seconds after power-up. The sketch waits 30 seconds for this."
+        },
+        {
+          "problem": "Motion ended takes a long time",
+          "fix": "The module holds OUT high for its delay time after the last movement. Turn the time knob down; in Studio the Motion switch decides."
+        },
+        {
+          "problem": "It misses people",
+          "fix": "Turn the sensitivity knob up and keep the sensor away from heaters and moving air."
+        }
+      ]
     },
     "arduino/oled-ssd1306": {
       "board": "uno",
@@ -293,7 +446,32 @@
           "version": "2.5.18"
         }
       ],
-      "example": "arduino-oled-hello"
+      "example": "arduino-oled-hello",
+      "see": "The screen shows Hello and Arduino! in large text.",
+      "runs": [
+        {
+          "label": "As Wired",
+          "seconds": 2,
+          "set": {},
+          "display": [
+            "oled1"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The screen stays black",
+          "fix": "Some modules use address 0x3D. Change it in display.begin(SSD1306_SWITCHCAPVCC, 0x3C) and check SDA on A4 and SCL on A5."
+        },
+        {
+          "problem": "It prints \"SSD1306 allocation failed\"",
+          "fix": "The screen needs 1 KB of the Uno's 2 KB of memory. Keep other text in F(\"...\") so it stays in flash."
+        },
+        {
+          "problem": "Only half the screen works",
+          "fix": "For a 128x32 module, set SCREEN_HEIGHT to 32."
+        }
+      ]
     },
     "arduino/dht22-sensor": {
       "board": "uno",
@@ -343,7 +521,33 @@
           "version": "1.2.0"
         }
       ],
-      "example": "arduino-dht22"
+      "example": "arduino-dht22",
+      "see": "Every 2 seconds the Serial Monitor shows the humidity, the temperature in °C and °F, and the heat index.",
+      "runs": [
+        {
+          "label": "As Wired (24 °C, 40 %)",
+          "seconds": 3,
+          "set": {},
+          "serial": [
+            "DHT22 Sensor Initialized",
+            "Humidity: 40.00%  Temperature: 24.00 C / 75.20 F  Heat Index: 23.50 C"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "It prints \"Failed to read from DHT22!\"",
+          "fix": "Check that the data pin is on D2 and that DHTTYPE is DHT22. A bare four-pin sensor needs a 10 kΩ resistor from data to VCC; a module has one already."
+        },
+        {
+          "problem": "Every other reading fails",
+          "fix": "The DHT22 needs 2 seconds between readings. Keep the delay at 2000 or more."
+        },
+        {
+          "problem": "Compiling fails on DHT.h",
+          "fix": "Install the DHT sensor library and Adafruit Unified Sensor, as in Add the Library."
+        }
+      ]
     },
     "arduino/ldr-light-sensor": {
       "board": "uno",
@@ -417,7 +621,43 @@
         }
       ],
       "libraries": [],
-      "example": "arduino-light-and-temperature"
+      "example": "arduino-light-and-temperature",
+      "see": "Twice a second it prints the light level. On this module the number rises as it gets darker, and below about 100 lux the LED turns on.",
+      "runs": [
+        {
+          "label": "Room Light (500 lux)",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Auto Light Control Active",
+            "Light Level: 250 - BRIGHT (Light OFF)"
+          ]
+        },
+        {
+          "label": "In the Dark (20 lux)",
+          "seconds": 1,
+          "set": {
+            "ldr1": 20
+          },
+          "serial": [
+            "Light Level: 772 - DARK (Light ON)"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The LED turns on in a bright room",
+          "fix": "Watch the Light Level in a dark and a bright room, then set threshold between the two."
+        },
+        {
+          "problem": "The level is stuck near 0 or 1023",
+          "fix": "Check that AO, not DO, goes to A0 and that VCC is on 5V."
+        },
+        {
+          "problem": "The DO pin switches at the wrong light",
+          "fix": "DO switches at the module's own threshold. Turn its blue knob to move it."
+        }
+      ]
     },
     "components/potentiometer-10k": {
       "board": "uno",
@@ -491,7 +731,42 @@
         }
       ],
       "libraries": [],
-      "example": "arduino-potentiometer-dimmer"
+      "example": "arduino-potentiometer-dimmer",
+      "see": "Ten times a second it prints the knob's reading, 0 to 1023, and sets the LED brightness to match.",
+      "runs": [
+        {
+          "label": "Knob in the Middle",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "Pot: 512 | Brightness: 127"
+          ]
+        },
+        {
+          "label": "Knob Turned All the Way",
+          "seconds": 1,
+          "set": {
+            "pot1": 1
+          },
+          "serial": [
+            "Pot: 1023 | Brightness: 255"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The LED only turns fully on or off",
+          "fix": "Put the LED on a PWM pin: 3, 5, 6, 9, 10 or 11."
+        },
+        {
+          "problem": "The reading goes the wrong way",
+          "fix": "Swap the wires on the two outer legs."
+        },
+        {
+          "problem": "The reading wobbles by a count or two",
+          "fix": "That is normal noise. Average a few readings if it matters."
+        }
+      ]
     },
     "components/standard-led-5mm": {
       "board": "uno",
@@ -540,7 +815,29 @@
         }
       ],
       "libraries": [],
-      "example": null
+      "example": null,
+      "see": "The LED turns on for 1 second, then off for 1 second, again and again.",
+      "runs": [
+        {
+          "label": "As Wired",
+          "seconds": 3,
+          "set": {}
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The LED does not light",
+          "fix": "It is probably backwards. The long leg goes to the resistor, the short leg by the flat edge to GND."
+        },
+        {
+          "problem": "The LED is very dim",
+          "fix": "The resistor is too large. 220 Ω gives about 14 mA from 5V, which is bright enough."
+        },
+        {
+          "problem": "Can I leave out the resistor?",
+          "fix": "No. Without one the LED draws too much current and can damage itself and the pin."
+        }
+      ]
     },
     "components/mpu6050-imu": {
       "board": "uno",
@@ -594,7 +891,34 @@
           "version": "2.2.9"
         }
       ],
-      "example": "arduino-mpu6050"
+      "example": "arduino-mpu6050",
+      "see": "Twice a second it prints the acceleration and the rotation. Lying flat and still, Z shows gravity, about 9.81 m/s².",
+      "runs": [
+        {
+          "label": "Flat and Still",
+          "seconds": 1,
+          "set": {},
+          "serial": [
+            "MPU-6050 ready",
+            "Accel X: 0.00 Y: 0.00 Z: 9.81 m/s^2",
+            "Gyro X: 0.00 Y: 0.00 Z: 0.00 rad/s"
+          ]
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "It prints \"MPU-6050 not found\"",
+          "fix": "Check SDA on A4, SCL on A5 and power. With AD0 tied to 5V the address is 0x69: use mpu.begin(0x69)."
+        },
+        {
+          "problem": "The gyro reads a little when still",
+          "fix": "Each chip has a small offset. Average the readings at rest and subtract them."
+        },
+        {
+          "problem": "Z reads about 9.8 when still",
+          "fix": "That is gravity, as expected. It moves to X or Y as you tilt the sensor."
+        }
+      ]
     }
   }
 }

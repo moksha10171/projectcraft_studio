@@ -47,3 +47,11 @@ jobs:
             Adafruit Unified Sensor@1.2.0
             DHT sensor library@1.4.7
             Adafruit BusIO@1.17.4
+            Servo@1.3.0
+      # Every part page that offers Run in Studio says what its code does; run each case and check the page is right.
+      # The step above installed Arduino CLI, the libraries and the runner, so these runs use the same toolchain.
+      - name: Part page runs
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/part-runs.py "$RUNNER_TEMP/part-runs"
+          node scripts/projectcraft.mjs batch "$RUNNER_TEMP/part-runs/runs.txt" --summary "$GITHUB_STEP_SUMMARY"
