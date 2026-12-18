@@ -9,9 +9,9 @@ const origin = process.env.STUDIO_ORIGIN || 'http://localhost:3000'
 // PLAYWRIGHT_BROWSER picks chromium (default), firefox or webkit; see launch-browser.mjs.
 const browser = await launchBrowser()
 const WIDTHS = [1440, 1024, 768, 390, 320]
-const PAGES = ['/', '/docs', '/projects', '/projects/arduino-led-blink', '/search', '/resources', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/esp32', '/resources/raspberry-pi', '/resources/components', '/privacy', '/terms', '/cookies']
+const PAGES = ['/', '/docs', '/projects', '/projects/arduino-led-blink', '/search', '/resources', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/arduino/lcd-16x2', '/resources/esp32/esp32-devkit-v1', '/resources/raspberry-pi/raspberry-pi-4', '/resources/components/carbon-film-resistor', '/resources/esp32', '/resources/raspberry-pi', '/resources/components', '/privacy', '/terms', '/cookies']
 // Pages whose headings are the app's own wording (other pages show catalog and hardware names).
-const TITLED_PAGES = new Set(['/', '/docs', '/resources', '/privacy', '/terms', '/cookies', '/search'])
+const TITLED_PAGES = new Set(['/', '/resources/arduino/lcd-16x2', '/resources/esp32/esp32-devkit-v1', '/resources/raspberry-pi/raspberry-pi-4', '/docs', '/resources', '/privacy', '/terms', '/cookies', '/search'])
 const failures = []
 const fail = (where, problem) => failures.push(`${where}: ${problem}`)
 

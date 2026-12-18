@@ -10,6 +10,7 @@ import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
 import { generateBreadcrumbs } from "@/lib/metadata-utils"
 import { APP_CONFIG } from "@/lib/config"
 import { ProjectActions } from "./ProjectActions"
+import { Panel } from "@/components/panel"
 
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-8"
 const SOURCE_LIMIT = 4000
@@ -52,15 +53,6 @@ async function exampleSource(project: APIProject): Promise<{ name: string; conte
   } catch {
     return null
   }
-}
-
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  )
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {

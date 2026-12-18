@@ -61,7 +61,7 @@
             ],
             "relatedComponents": [
                 "esp32-cam",
-                "esp32-c3"
+                "esp32-c3-supermini"
             ],
             "tutorials": [
                 {
@@ -499,7 +499,7 @@
             ],
             "relatedComponents": [
                 "esp32-devkit-v1",
-                "esp32-h2"
+                "esp32-h2-devkit"
             ],
             "tutorials": [
                 {
