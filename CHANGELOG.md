@@ -28,7 +28,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - All 11 examples are in the catalog: the LCD, OLED, light and temperature, distance, DHT22, BME280 and MPU-6050 examples join the first four. Open in Studio brings each one's circuit along (read from its Wokwi `diagram.json` with the same code as Import, or from the BME280's bundle) and declares the libraries it needs, so Compile names any that are missing.
 
 ### Changed
-- The Studio sidebar ends with the project files, without the source-code link block, and the missing-compiler notice points to Check Setup in Settings.
+- The Studio sidebar ends with the project files, without the source-code link block, and the missing-compiler notice no longer points to it.
 - The public pages no longer link to GitHub or call ProjectCraft open source: the footer, home page, example pages and Docs drop those links and sections. The license is still stated on the Terms page.
 - Removed the unused `react-syntax-highlighter` package and pinned `next-themes` to an exact version.
 - Part pages that run in Studio say what you should see, with the exact Serial Monitor or LCD output for each case, and list fixes for the problems people usually meet. CI runs every case in the simulator and fails if a page is wrong. The light sensor sample now turns its LED on in the dark rather than in bright light, the LCD sample no longer leaves old text on its second line, and the DHT samples print plain C and F so any serial monitor shows them correctly.
