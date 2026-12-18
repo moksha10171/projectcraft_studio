@@ -99,7 +99,7 @@ test('--sensor sets a sensor reading and is checked against the circuit', async 
   const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { ldr: 10 } }, deps)
   assert.ok(report.events.some(e => e.pin === 'A0' && e.volts === 4.167), 'the reading reaches A0')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { ldr: 1e6 } }, deps), /--sensor ldr must be between 0.1 and 100000 lux/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance or DHT sensor with that id/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance, DHT, BME280 or MPU-6050 sensor with that id/)
 })
 
 test('--sensor <part>:humidity sets a DHT sensor\'s second reading, and only a DHT takes one', async () => {
@@ -114,7 +114,20 @@ test('--sensor <part>:humidity sets a DHT sensor\'s second reading, and only a D
   assert.equal(report.status, 'passed')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'air:humidity': 101 } }, deps), /--sensor air:humidity must be between 0 and 100 %/)
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { air: -41 } }, deps), /--sensor air must be between -40 and 80/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'ldr:humidity': 50 } }, deps), /only a DHT11 or DHT22 takes a second reading/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'ldr:humidity': 50 } }, deps), /only a DHT11, DHT22, BME280 or MPU-6050 takes a second reading/)
+})
+
+test('--sensor sets each reading of a BME280 and an MPU-6050 by its quantity', async () => {
+  const content = project('uno', [{ name: 'sketch.ino', content: '' }])
+  const bus = (id: string) => [
+    { id: `${id}a`, label: '', terminals: ['board:A4', `${id}:SDA`] }, { id: `${id}b`, label: '', terminals: ['board:A5', `${id}:SCL`] },
+    { id: `${id}v`, label: '', terminals: ['board:5V', `${id}:VCC`] }, { id: `${id}g`, label: '', terminals: ['board:GND', `${id}:GND`] }]
+  content.circuit = { parts: [{ id: 'env', kind: 'bme280', label: 'BME280 Sensor', x: 0, y: 0, value: '0x76' }, { id: 'imu', kind: 'mpu6050', label: 'MPU-6050 Sensor', x: 0, y: 0, value: '0x68' }], nets: [...bus('env'), ...bus('imu')] }
+  const deps = { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python }
+  const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { env: 30, 'env:humidity': 65, 'env:pressure': 990, imu: -20, 'imu:roll': 45 } }, deps)
+  assert.equal(report.status, 'passed')
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'env:pressure': 200 } }, deps), /--sensor env:pressure must be between 300 and 1100 hPa/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'imu:humidity': 50 } }, deps), /the MPU-6050 takes <part>, <part>:roll/)
 })
 
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {

@@ -1,6 +1,7 @@
 /** Live behaviour of parts driven by pulse timing. Each status is derived from the trace, never invented. */
 import type { Part } from '../project/types'
-import type { SensorSupply, SignalDrive } from './graph'
+import type { BusSensorWiring, SensorSupply, SignalDrive } from './graph'
+import { busReadings, describeBus } from './bus-sensors'
 import { describeHumidity, humidityReading, isClimate, SENSORS, sensorReading, type SensorKind } from './sensors'
 import { servoReading, toneFrequency, type Timing } from '../execution/pulses'
 import { lcdCharacter, litPixels, oledPath, type DisplayState } from '../execution/i2c'
@@ -84,6 +85,13 @@ export function DisplayScreen({ x, y, kind, state, height }: { x: number; y: num
 }
 
 /** A sensor's reading on the part, or why it gives none. Shown whether or not the simulation runs, since the reading is an input. */
+/** What an I2C sensor reports, and why the board cannot read it if it is not on the bus. */
+export function busStatus(part: Part, wiring: BusSensorWiring, controls: Record<string, number>): PartStatus {
+  const reading = describeBus(wiring.kind, busReadings(part, controls))
+  if (wiring.problem) return { text: `${reading} · not on the bus`, description: `Set to ${reading}, but the board cannot read it: ${wiring.problem}` }
+  return { text: reading, description: `Set to ${reading}, read over I2C at 0x${wiring.address.toString(16).padStart(2, '0')}` }
+}
+
 export function sensorStatus(part: Part, supply: SensorSupply | undefined, controls: Record<string, number>): PartStatus {
   const kind = part.kind as SensorKind, celsius = SENSORS[kind].describe(sensorReading(part, controls))
   const reading = isClimate(kind) ? `${celsius}, ${describeHumidity(humidityReading(part, controls))}` : celsius
