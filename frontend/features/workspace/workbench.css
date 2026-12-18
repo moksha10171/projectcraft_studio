@@ -162,6 +162,7 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .workbench .file-form button,.workbench .file-actions button{border-color:var(--wb-border)}
 .file-actions{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s2)}
 .workbench .mobile-project-menu,.workbench .mobile-close-rail,.workbench .mobile-rail-backdrop{display:none}
+.workbench .phone-board,.workbench .phone-build,.workbench .phone-run,.workbench .phone-more{display:none}
 
 /* ---- Toolbar, editor and status bar ------------------------------------ */
 .workbench-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -701,11 +702,22 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .signal-svg,.plot-frame{min-width:1000px}
   .workbench .header-actions>button.icon-button{border-color:var(--wb-border)}
   .run-list>button>span:nth-child(3){display:none}
+  /* One header row: Projects, the name over its board and save state, Build, Run and More. */
+  .workbench-header{gap:var(--s1);padding:0 var(--s1)}
+  .workbench-brand,.workbench-toolbar{display:none}
+  .project-name{justify-content:center;gap:0}
+  .workbench .project-name input{min-height:24px;padding:0 var(--s1);font-weight:700}
+  .workbench .phone-board{display:inline-flex;align-self:flex-start;gap:6px;max-width:100%;min-height:20px;padding:0 var(--s1);border:0;border-radius:var(--r-sm);background:transparent;font-size:var(--t-sm);font-weight:400;color:var(--wb-muted);white-space:nowrap}
+  .workbench .phone-board:hover:not(:disabled){background:var(--wb-raised);color:var(--wb-text)}
+  .phone-board>span{overflow:hidden;text-overflow:ellipsis}
+  .phone-board .dot{flex-shrink:0;width:3px;height:3px;border-radius:50%;background:currentColor}
+  .header-actions>button:not(.phone-build):not(.phone-run):not(.phone-more),.header-actions>.export-menu{display:none}
+  .workbench .header-actions>.phone-build,.workbench .header-actions>.phone-run{display:inline-flex;width:auto;gap:6px;padding:0 var(--s3);font-weight:600}
+  .workbench .header-actions>.phone-more{display:inline-flex;border-color:transparent}
 }
 
 /* Touch screens get taller controls, and 16px fields so iPhone does not zoom in on tap. */
 @media(pointer:coarse){
-  .workbench button.problem-jump{min-height:40px}
   .workbench{--h-sm:40px;--h:44px}
   .workbench input:not([type=range]):not([type=checkbox]):not([type=file]),.workbench select,.workbench textarea{font-size:16px}
   .workbench .monaco-editor textarea{font-size:16px!important}

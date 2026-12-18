@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowRight, Bot, Check, CircuitBoard, Code2, Cpu, Expand, FolderOpen, History, Loader2, Moon, Play, Plus, RotateCcw, RotateCw, Save, Settings, Shrink, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowRight, Bot, Check, ChevronDown, CircuitBoard, House, Code2, Cpu, Expand, FileCode2, FolderOpen, History, Loader2, Moon, MoreHorizontal, Package, Play, Plus, RotateCcw, RotateCw, Save, Settings, Shrink, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -18,6 +19,7 @@ import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
 import { contextItems } from '../assistant/context'
+import { ComposerMenu, MenuRow } from '../assistant/ComposerMenu'
 import { SerialMonitor } from './SerialMonitor'
 import { CodeKeys } from './CodeKeys'
 import { useVisualViewport } from './useVisualViewport'
@@ -119,6 +121,9 @@ export default function Workbench() {
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null), monacoRef = useRef<Parameters<OnMount>[1] | null>(null)
   const [typing, setTyping] = useState(false)
+  // Phones keep one header row: Board, Undo, Redo and the rest of the header live in these sheets.
+  const [sheet, setSheet] = useState<'more' | 'board' | null>(null), moreButton = useRef<HTMLButtonElement>(null)
+  const router = useRouter()
   useVisualViewport()
   const importInput = useRef<HTMLInputElement>(null)
   const currentFile = draft?.files.find(f => f.name === activeFile) || draft?.files[0]
@@ -429,6 +434,24 @@ export default function Workbench() {
     const markers = !stale ? (run?.diagnostics || []).filter(d => d.file === currentFile?.name && d.line).map(d => ({ startLineNumber: d.line!, endLineNumber: d.line!, startColumn: d.column || 1, endColumn: (d.column || 1) + 1, severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning, message: d.message })) : []
     monaco.editor.setModelMarkers(model, 'projectcraft-build', markers)
   }, [run, stale, currentFile])
+  const chooseBoard = (boardId: string) => {
+    if (!draft) return
+    const nextBoard = boards.find(b => b.id === boardId)!
+    const unknown = draft.circuit.nets.flatMap(n => n.terminals).filter(t => t.startsWith('board:') && !nextBoard.pins.includes(t.slice(6)))
+    if (unknown.length) { setError(`Remove incompatible connections first: ${unknown.join(', ')}`); return }
+    change({ ...draft, boardId: nextBoard.id, coreVersion: nextBoard.id === 'pi4' ? null : draft.coreVersion || '1.8.8' })
+  }
+  const closeSheet = () => { setSheet(null); moreButton.current?.focus() }
+  const fromSheet = (action: () => void) => () => { setSheet(null); action() }
+  const toggleAssistant = () => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }
+  const buildLabel = builder === 'build' ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'
+  const runLabel = running ? 'Stop' : builder === 'run' ? 'Building…' : 'Run'
+  const buildIcon = builder === 'build' ? <Loader2 className="spin" size={15} /> : <Check size={16} />
+  const runIcon = running ? <Square size={14} /> : builder === 'run' ? <Loader2 className="spin" size={14} /> : <Play size={14} />
+  const runDisabled = !running && (!project || !simulated || building)
+  const runTitle = !simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation (Ctrl/⌘ + Enter)' : 'Build if needed, then run the firmware in AVR8js (Ctrl/⌘ + Enter)'
+  const undoDisabled = !project || running || building || (!dirty && (project.restoredFrom ?? project.revision) < 2)
+  const redoDisabled = !project?.redoTo || dirty || running || building
   shortcut.current = () => { if (running || building) return; if (simulated) void start(); else void build() }
   useEffect(() => {
     // Capture phase, so the code editor does not consume Ctrl/⌘ + Enter by inserting a line first.
@@ -459,9 +482,13 @@ export default function Workbench() {
         onChange={e => { const typed = typingName(e.target.value); setNameEdit(typed); if (draftRef.current && !nameError(typed, 'Project name')) change({ ...draftRef.current, name: cleanName(typed) }) }}
         onBlur={() => setNameEdit(null)}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setNameEdit(null) }} />
-        {nameProblem && <span id="project-name-error" role="alert" className="field-error">{nameProblem}</span>}</div>
+        {nameProblem && <span id="project-name-error" role="alert" className="field-error">{nameProblem}</span>}
+        {draft && <button type="button" className="phone-board" aria-haspopup="menu" aria-label={`Board: ${board?.name || draft.boardId}. Change Board`} disabled={running} onClick={() => setSheet('board')}><span>{board?.name || draft.boardId}</span><span aria-hidden="true" className="dot" /><span>{saveState}</span><ChevronDown size={12} aria-hidden /></button>}</div>
       <span className={`save-status ${dirty ? 'dirty' : ''}`}><span />{saveState}</span>
-      <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button className="icon-button" aria-label="Studio Settings" title="Studio Settings" onClick={() => setSettingsOpen(true)}><Settings size={17} /></button><ExportMenu disabled={!project} wokwi={!!draft && wokwiSupported(draft.boardId)} onExport={kind => void exportProject(kind)} /><button aria-label="Assistant" aria-pressed={assistant} onClick={() => { if (!assistant && project) void refreshRecords(project.id); setAssistant(!assistant) }} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button></div>
+      <div className="header-actions"><button className="icon-button" aria-label="Toggle Color Theme" title="Toggle Color Theme" onClick={() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light')}>{resolvedTheme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button><button className="icon-button" aria-label="Studio Settings" title="Studio Settings" onClick={() => setSettingsOpen(true)}><Settings size={17} /></button><ExportMenu disabled={!project} wokwi={!!draft && wokwiSupported(draft.boardId)} onExport={kind => void exportProject(kind)} /><button aria-label="Assistant" aria-pressed={assistant} onClick={toggleAssistant} disabled={!project} title="Project Assistant"><Bot size={16} /><span>Assistant</span></button>
+        <button type="button" className="phone-build" onClick={() => void build()} disabled={!project || building}>{buildIcon}{builder === 'build' ? 'Building…' : draft?.boardId === 'pi4' ? 'Check' : 'Build'}</button>
+        <button type="button" className="primary phone-run" disabled={runDisabled} onClick={() => void start()} title={runTitle}>{runIcon}{runLabel}</button>
+        <button ref={moreButton} type="button" className="icon-button phone-more" aria-label="More Actions" aria-haspopup="menu" aria-expanded={sheet === 'more'} title="More Actions" onClick={() => setSheet('more')}><MoreHorizontal size={18} /></button></div>
     </header>
     {notice && <div role="status" className="workbench-notice">{notice}</div>}
     {removed && removed.projectId === project?.id && draft && connectivity(draft.circuit) === removed.after && <div role="status" className="workbench-notice"><span>{removed.text}</span><button type="button" className="small-button" onClick={restoreRemoved}>Restore</button><button type="button" className="icon-button" aria-label="Dismiss Removal Notice" onClick={() => setRemoved(null)}><X size={14} /></button></div>}
@@ -479,13 +506,7 @@ export default function Workbench() {
         <FileSection key={project?.id} draft={draft} activeFile={currentFile?.name} onOpen={name => { setActiveFile(name); setSurface('code'); setRailOpen(false) }} onChange={(files, active) => { if (draftRef.current) { change({ ...draftRef.current, files }); setActiveFile(active) } }} />
         </aside>
       {railOpen && <button className="mobile-rail-backdrop" aria-label="Dismiss Workspace Navigation" tabIndex={-1} onClick={() => setRailOpen(false)} />}<main className="workbench-main">
-        <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board Profile</label><Select id="board-profile" aria-label="Board Profile" value={draft?.boardId || 'uno'} disabled={!draft || running} options={boards.map(b => ({ value: b.id, label: b.name, group: b.mode === 'raspberry-pi' ? 'Raspberry Pi' : 'Arduino' }))} onChange={boardId => {
-        if (!draft) return
-        const nextBoard = boards.find(b => b.id === boardId)!
-        const unknown = draft.circuit.nets.flatMap(n => n.terminals).filter(t => t.startsWith('board:') && !nextBoard.pins.includes(t.slice(6)))
-        if (unknown.length) { setError(`Remove incompatible connections first: ${unknown.join(', ')}`); return }
-        change({ ...draft, boardId: nextBoard.id, coreVersion: nextBoard.id === 'pi4' ? null : draft.coreVersion || '1.8.8' })
-      }} /></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={() => void step('undo')} disabled={!project || running || building || (!dirty && (project.restoredFrom ?? project.revision) < 2)} title="Undo the last saved change to this project"><RotateCcw size={15} /><span>Undo</span></button><button className="quiet-button" aria-label="Redo" onClick={() => void step('redo')} disabled={!project?.redoTo || dirty || running || building} title="Redo the change you undid"><RotateCw size={15} /><span>Redo</span></button><button className="build-button" onClick={() => void build()} disabled={!project || building}>{builder === 'build' ? <Loader2 className="spin" size={15} /> : <Check size={16} />}{builder === 'build' ? 'Building…' : draft?.boardId === 'pi4' ? 'Check Syntax' : 'Build'}</button><button className="primary" disabled={!running && (!project || !simulated || building)} onClick={() => void start()} title={!simulated ? 'Only the Arduino Uno and Raspberry Pi Python are simulated; other targets compile only' : draft?.boardId === 'pi4' ? 'Run the script in the Python GPIO simulation (Ctrl/⌘ + Enter)' : 'Build if needed, then run the firmware in AVR8js (Ctrl/⌘ + Enter)'}>{running ? <Square size={14} /> : builder === 'run' ? <Loader2 className="spin" size={14} /> : <Play size={14} />}{running ? 'Stop' : builder === 'run' ? 'Building…' : 'Run'}</button></div></div>
+        <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board Profile</label><Select id="board-profile" aria-label="Board Profile" value={draft?.boardId || 'uno'} disabled={!draft || running} options={boards.map(b => ({ value: b.id, label: b.name, group: b.mode === 'raspberry-pi' ? 'Raspberry Pi' : 'Arduino' }))} onChange={chooseBoard} /></div><span className="target-capability">{board?.fqbn || 'Python syntax check'}</span><div className="build-controls"><button className="quiet-button" aria-label="Undo" onClick={() => void step('undo')} disabled={undoDisabled} title="Undo the last saved change to this project"><RotateCcw size={15} /><span>Undo</span></button><button className="quiet-button" aria-label="Redo" onClick={() => void step('redo')} disabled={redoDisabled} title="Redo the change you undid"><RotateCw size={15} /><span>Redo</span></button><button className="build-button" onClick={() => void build()} disabled={!project || building}>{buildIcon}{buildLabel}</button><button className="primary" disabled={runDisabled} onClick={() => void start()} title={runTitle}>{runIcon}{runLabel}</button></div></div>
         {building && <div className="build-progress" role="progressbar" aria-label="Build in progress" />}
         <div className="mobile-surfaces" role="tablist" aria-label="Work Surface">{([['code', 'Code', Code2], ['circuit', 'Circuit', CircuitBoard], ['results', 'Results', History]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={surface === id} onClick={() => setSurface(id)}><Icon size={15} />{label}</button>)}</div>
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
@@ -517,6 +538,20 @@ export default function Workbench() {
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} context={() => contextItems({ file: currentFile, diagnostics: run?.diagnostics, events, wiring })} />}
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" multiple onChange={e => { const files = [...(e.target.files || [])]; if (files.length) void importFiles(files); e.target.value = '' }} />
+    {sheet === 'more' && <ComposerMenu label="More" onClose={closeSheet}>
+      <MenuRow role="menuitem" icon={<Cpu size={18} />} name="Board" detail={board?.name} disabled={!draft || running} onSelect={() => setSheet('board')} />
+      <MenuRow role="menuitem" icon={<RotateCcw size={18} />} name="Undo" disabled={undoDisabled} onSelect={fromSheet(() => void step('undo'))} />
+      <MenuRow role="menuitem" icon={<RotateCw size={18} />} name="Redo" disabled={redoDisabled} onSelect={fromSheet(() => void step('redo'))} />
+      <MenuRow role="menuitem" icon={<Bot size={18} />} name="Assistant" disabled={!project} onSelect={fromSheet(toggleAssistant)} />
+      <MenuRow role="menuitem" icon={<Package size={18} />} name="Export Project" detail="ProjectCraft bundle" disabled={!project} onSelect={fromSheet(() => void exportProject('bundle'))} />
+      <MenuRow role="menuitem" icon={<FileCode2 size={18} />} name="Download Open File" detail={currentFile?.name} disabled={!project} onSelect={fromSheet(() => void exportProject('source'))} />
+      <MenuRow role="menuitem" icon={resolvedTheme === 'light' ? <Moon size={18} /> : <Sun size={18} />} name={resolvedTheme === 'light' ? 'Dark Theme' : 'Light Theme'} onSelect={fromSheet(() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light'))} />
+      <MenuRow role="menuitem" icon={<Settings size={18} />} name="Studio Settings" onSelect={fromSheet(() => setSettingsOpen(true))} />
+      <MenuRow role="menuitem" icon={<House size={18} />} name="ProjectCraft Home" onSelect={fromSheet(() => router.push('/'))} />
+    </ComposerMenu>}
+    {sheet === 'board' && <ComposerMenu label="Board" onClose={closeSheet}>
+      {boards.map(b => <MenuRow key={b.id} role="menuitemradio" checked={b.id === draft?.boardId} name={b.name} detail={b.id === 'uno' ? 'Build And Simulate' : b.id === 'pi4' ? 'Python Simulation' : 'Build Only'} onSelect={() => { chooseBoard(b.id); closeSheet() }} />)}
+    </ComposerMenu>}
     {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onSetup={setupChecked} />}
     {dialog && <NewProjectDialog compilerMissing={compilerMissing} defaultBoard={settings.defaultBoard} existingNames={projects.map(p => p.name)} boards={boards} canClose={!!project} onClose={() => setDialog(false)} onCreate={create} onImport={() => importInput.current?.click()} />}
   </div>
