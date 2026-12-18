@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Folder, Grid3x3, Zap } from "lucide-react"
+import { Home, LayoutGrid, Code2, Cpu } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export function BottomNavigation() {
@@ -10,14 +10,14 @@ export function BottomNavigation() {
 
   const links = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/projects", label: "Projects", icon: Folder },
-    { href: "/studio", label: "Studio", icon: Zap },
-    { href: "/categories", label: "Categories", icon: Grid3x3 },
+    { href: "/projects", label: "Examples", icon: LayoutGrid },
+    { href: "/studio", label: "Studio", icon: Code2 },
+    { href: "/resources", label: "Parts", icon: Cpu },
   ]
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80 md:hidden safe-area-pb"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card md:hidden safe-area-pb"
       aria-label="Mobile navigation"
     >
       <div className="flex items-center justify-around px-1">
@@ -39,7 +39,7 @@ export function BottomNavigation() {
               <div
                 className={cn(
                   "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
-                  isActive && "bg-primary/10",
+                  isActive && "bg-muted",
                 )}
               >
                 <link.icon className={cn("h-5 w-5", isActive && "text-primary")} />
