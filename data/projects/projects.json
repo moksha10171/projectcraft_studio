@@ -29,7 +29,13 @@
       "gpio"
     ],
     "topicSlug": "arduino",
-    "downloadPath": "examples/arduino-led-blink/sketch.ino"
+    "downloadPath": "examples/arduino-led-blink/sketch.ino",
+    "board": "Arduino Uno",
+    "parts": [
+      "Built-in LED"
+    ],
+    "wiring": [],
+    "libraries": []
   },
   {
     "id": 2,
@@ -61,7 +67,23 @@
       "beginner"
     ],
     "topicSlug": "raspberry-pi",
-    "downloadPath": "examples/raspberry-pi-led-blink/main.py"
+    "downloadPath": "examples/raspberry-pi-led-blink/main.py",
+    "board": "Raspberry Pi",
+    "parts": [
+      "LED",
+      "330 \u03a9 resistor"
+    ],
+    "wiring": [
+      {
+        "part": "LED anode, through 330 \u03a9",
+        "pin": "GPIO17 (pin 11)"
+      },
+      {
+        "part": "LED cathode",
+        "pin": "GND (pin 6)"
+      }
+    ],
+    "libraries": []
   },
   {
     "id": 3,
@@ -93,7 +115,22 @@
       "input"
     ],
     "topicSlug": "arduino",
-    "downloadPath": "examples/arduino-button-input/sketch.ino"
+    "downloadPath": "examples/arduino-button-input/sketch.ino",
+    "board": "Arduino Uno",
+    "parts": [
+      "Push button"
+    ],
+    "wiring": [
+      {
+        "part": "Button",
+        "pin": "D2"
+      },
+      {
+        "part": "Button",
+        "pin": "GND"
+      }
+    ],
+    "libraries": []
   },
   {
     "id": 4,
@@ -126,6 +163,461 @@
       "potentiometer"
     ],
     "topicSlug": "arduino",
-    "downloadPath": "examples/arduino-potentiometer-dimmer/sketch.ino"
+    "downloadPath": "examples/arduino-potentiometer-dimmer/sketch.ino",
+    "board": "Arduino Uno",
+    "parts": [
+      "Potentiometer",
+      "LED",
+      "330 \u03a9 resistor"
+    ],
+    "wiring": [
+      {
+        "part": "Potentiometer ends",
+        "pin": "5V and GND"
+      },
+      {
+        "part": "Potentiometer wiper",
+        "pin": "A0"
+      },
+      {
+        "part": "LED anode, through 330 \u03a9",
+        "pin": "D9"
+      },
+      {
+        "part": "LED cathode",
+        "pin": "GND"
+      }
+    ],
+    "libraries": []
+  },
+  {
+    "id": 5,
+    "title": "Arduino LCD Hello",
+    "slug": "arduino-lcd-hello",
+    "description": "A 16x2 LCD on an I2C backpack at address 0x27 prints a greeting on its first line and counts seconds on the second. In Studio the LCD shows the text as the sketch runs.",
+    "shortDescription": "Print a greeting and a seconds counter on a 16x2 I2C LCD.",
+    "language": "C++",
+    "difficulty": "Beginner",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "beginner",
+      "i2c",
+      "lcd",
+      "display"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-lcd-hello/sketch.ino",
+    "diagramPath": "examples/arduino-lcd-hello/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "16x2 LCD",
+      "I2C backpack"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "SDA",
+        "pin": "A4"
+      },
+      {
+        "part": "SCL",
+        "pin": "A5"
+      }
+    ],
+    "libraries": [
+      {
+        "name": "LiquidCrystal I2C",
+        "version": "1.1.2"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "title": "Arduino OLED Hello",
+    "slug": "arduino-oled-hello",
+    "description": "A 128x64 SSD1306 OLED at address 0x3C draws a frame, a greeting and a bar that grows each second. In Studio the screen shows the drawing as the sketch runs.",
+    "shortDescription": "Draw a frame, a greeting and a growing bar on an SSD1306 OLED.",
+    "language": "C++",
+    "difficulty": "Beginner",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "beginner",
+      "i2c",
+      "oled",
+      "display"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-oled-hello/sketch.ino",
+    "diagramPath": "examples/arduino-oled-hello/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "SSD1306 OLED",
+      "I2C"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "SDA",
+        "pin": "A4"
+      },
+      {
+        "part": "SCL",
+        "pin": "A5"
+      }
+    ],
+    "libraries": [
+      {
+        "name": "Adafruit SSD1306",
+        "version": "2.5.18"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "title": "Arduino Light and Temperature",
+    "slug": "arduino-light-and-temperature",
+    "description": "A photoresistor (LDR) module and an NTC temperature module report the light level in lux, whether it is dark, and the temperature in \u00b0C. The built-in LED comes on in the dark. Set each reading with its slider in Studio.",
+    "shortDescription": "Read a light sensor and a temperature sensor and print both.",
+    "language": "C++",
+    "difficulty": "Beginner",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "beginner",
+      "analog",
+      "light",
+      "temperature"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-light-and-temperature/sketch.ino",
+    "diagramPath": "examples/arduino-light-and-temperature/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "Photoresistor module",
+      "NTC temperature module"
+    ],
+    "wiring": [
+      {
+        "part": "Light module AO",
+        "pin": "A0"
+      },
+      {
+        "part": "Light module DO",
+        "pin": "D2"
+      },
+      {
+        "part": "Temperature module OUT",
+        "pin": "A1"
+      },
+      {
+        "part": "Both modules VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "Both modules GND",
+        "pin": "GND"
+      }
+    ],
+    "libraries": []
+  },
+  {
+    "id": 8,
+    "title": "Arduino Distance Sensor",
+    "slug": "arduino-distance",
+    "description": "Every 100 ms an HC-SR04 ultrasonic module sends a ping; the sketch times the echo and prints the distance in cm. The built-in LED comes on closer than 20 cm. Move the object with the sensor's slider in Studio.",
+    "shortDescription": "A parking sensor: measure distance with an HC-SR04 ultrasonic module.",
+    "language": "C++",
+    "difficulty": "Beginner",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "beginner",
+      "ultrasonic",
+      "distance"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-distance/sketch.ino",
+    "diagramPath": "examples/arduino-distance/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "HC-SR04 ultrasonic sensor"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "TRIG",
+        "pin": "D9"
+      },
+      {
+        "part": "ECHO",
+        "pin": "D8"
+      }
+    ],
+    "libraries": []
+  },
+  {
+    "id": 9,
+    "title": "Arduino DHT22 Climate Monitor",
+    "slug": "arduino-dht22",
+    "description": "Every two seconds a DHT22 reports the temperature and humidity. The built-in LED comes on above 60 % humidity. Set both readings with the sensor's sliders in Studio.",
+    "shortDescription": "Print the room temperature and humidity from a DHT22.",
+    "language": "C++",
+    "difficulty": "Beginner",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "beginner",
+      "temperature",
+      "humidity"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-dht22/sketch.ino",
+    "diagramPath": "examples/arduino-dht22/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "DHT22 sensor"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "DATA",
+        "pin": "D2"
+      }
+    ],
+    "libraries": [
+      {
+        "name": "DHT sensor library",
+        "version": "1.4.7"
+      },
+      {
+        "name": "Adafruit Unified Sensor",
+        "version": "1.2.0"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "title": "Arduino BME280 Weather Station",
+    "slug": "arduino-bme280",
+    "description": "Every second a BME280 on the I2C bus at 0x76 reports the temperature, humidity and air pressure. The built-in LED comes on below 1000 hPa, when rain is likely. Set the three readings with the sensor's sliders in Studio.",
+    "shortDescription": "Print temperature, humidity and air pressure from a BME280.",
+    "language": "C++",
+    "difficulty": "Intermediate",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "intermediate",
+      "i2c",
+      "weather",
+      "pressure"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-bme280/arduino-bme280.projectcraft.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "BME280 sensor",
+      "I2C"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "SDA",
+        "pin": "A4"
+      },
+      {
+        "part": "SCL",
+        "pin": "A5"
+      }
+    ],
+    "libraries": [
+      {
+        "name": "Adafruit BME280 Library",
+        "version": "2.3.0"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "title": "Arduino MPU-6050 Tilt Alarm",
+    "slug": "arduino-mpu6050",
+    "description": "Five times a second an MPU-6050 on the I2C bus at 0x68 reports its acceleration; the sketch works out the pitch and roll and prints them. The built-in LED comes on past 30\u00b0. Tilt it with the sensor's sliders in Studio.",
+    "shortDescription": "Work out pitch and roll from an MPU-6050 and light an LED past 30\u00b0.",
+    "language": "C++",
+    "difficulty": "Intermediate",
+    "estimated_time": "30 min",
+    "featured": 0,
+    "rating": null,
+    "ratingCount": 0,
+    "viewCount": 0,
+    "downloadCount": 0,
+    "category": {
+      "id": 3,
+      "name": "Arduino & IoT",
+      "slug": "arduino",
+      "icon": "fas fa-microchip"
+    },
+    "technologies": [
+      "Arduino",
+      "C++"
+    ],
+    "tags": [
+      "intermediate",
+      "i2c",
+      "accelerometer",
+      "tilt"
+    ],
+    "topicSlug": "arduino",
+    "downloadPath": "examples/arduino-mpu6050/sketch.ino",
+    "diagramPath": "examples/arduino-mpu6050/diagram.json",
+    "board": "Arduino Uno",
+    "parts": [
+      "MPU-6050 sensor",
+      "I2C"
+    ],
+    "wiring": [
+      {
+        "part": "VCC",
+        "pin": "5V"
+      },
+      {
+        "part": "GND",
+        "pin": "GND"
+      },
+      {
+        "part": "SDA",
+        "pin": "A4"
+      },
+      {
+        "part": "SCL",
+        "pin": "A5"
+      }
+    ],
+    "libraries": [
+      {
+        "name": "Adafruit MPU6050",
+        "version": "2.2.9"
+      }
+    ]
   }
 ]

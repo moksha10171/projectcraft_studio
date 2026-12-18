@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock, patch
 import pytest
 
@@ -228,17 +229,36 @@ def test_every_catalog_example_opens_as_a_project_with_its_source(client):
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     catalog = client.get('/api/projects/list?limit=100').json()['data']
-    assert len(catalog) >= 4
+    assert len(catalog) == len(list((root / 'examples').glob('*/'))) == 11, 'every example folder is in the catalog'
+    # Studio sends the circuit it read from an example's diagram.json; here any valid circuit stands in for it.
+    sent = {'parts': [{'id': 'led1', 'kind': 'led', 'label': 'LED', 'value': '', 'x': 460, 'y': 100}], 'nets': []}
     for entry in catalog:
-        response = client.post(f'/api/workbench/examples/{entry["slug"]}')
+        source = root / entry['downloadPath']
+        if 'diagramPath' in entry:
+            assert client.get(f'/api/workbench/examples/{entry["slug"]}/diagram').json() == json.loads((root / entry['diagramPath']).read_text())
+        else:
+            assert client.get(f'/api/workbench/examples/{entry["slug"]}/diagram').status_code == 404
+        response = client.post(f'/api/workbench/examples/{entry["slug"]}', json={'circuit': sent})
         assert response.status_code == 200, response.text
         project = response.json()
-        source = root / entry['downloadPath']
-        assert [(f['name'], f['content']) for f in project['files']] == [(source.name, source.read_text())]
+        if source.name.endswith('.projectcraft.json'):
+            bundle = json.loads(source.read_text())['project']
+            assert [(f['name'], f['content']) for f in project['files']] == [(f['name'], f['content']) for f in bundle['files']]
+            assert project['circuit'] == bundle['circuit']
+        else:
+            assert [(f['name'], f['content']) for f in project['files']] == [(source.name, source.read_text())]
+            if 'diagramPath' in entry:
+                assert project['circuit'] == sent
+                assert client.post(f'/api/workbench/examples/{entry["slug"]}').json()['circuit']['parts'] == []
+            else:
+                assert project['circuit'] != sent, 'only an example with a diagram takes a circuit from the browser'
+                assert project['circuit']['parts'] or entry['slug'] == 'arduino-led-blink', 'examples with external parts come with their circuit'
         assert project['boardId'] == ('pi4' if source.suffix == '.py' else 'uno') and project['name'] == entry['title']
         assert project['notes'].startswith(f'Opened from the catalog example "{entry["title"]}".')
-        assert project['circuit']['parts'] or entry['slug'] == 'arduino-led-blink', 'examples with external parts come with their circuit'
+        assert [(d['name'], d['version']) for d in project['dependencies']] == [(lib['name'], lib['version']) for lib in entry['libraries']]
     assert client.post('/api/workbench/examples/no-such-example').status_code == 404
+    bad = {'parts': [{'id': 'led1', 'kind': 'led', 'label': 'LED', 'value': '', 'x': 0, 'y': 0}], 'nets': [{'id': 'n1', 'terminals': ['led1:A', 'board:D99']}]}
+    assert client.post('/api/workbench/examples/arduino-dht22', json={'circuit': bad}).status_code == 422
 
 
 def test_catalog_entries_cannot_read_outside_the_examples_folder(client, monkeypatch):

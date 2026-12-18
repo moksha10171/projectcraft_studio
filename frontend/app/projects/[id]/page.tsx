@@ -218,6 +218,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     downloadUrl={downloadUrl}
                     categorySlug={project.category?.slug}
                     categoryName={project.category?.name}
+                    diagram={!!project.diagramPath}
                   />
                 </div>
 
@@ -397,7 +398,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                     <p className="text-sm text-muted-foreground mb-4">
                       Open it as a Studio project to build or check it, run it in the simulator and inspect the signals. A simulation is not a substitute for testing on hardware.
                     </p>
-                    <OpenInStudio slug={project.slug} variant="outline" className="w-full touch-action-manipulation active:scale-[0.98] bg-transparent" />
+                    <OpenInStudio slug={project.slug} diagram={!!project.diagramPath} variant="outline" className="w-full touch-action-manipulation active:scale-[0.98] bg-transparent" />
                   </div>
                 )}
               </div>
