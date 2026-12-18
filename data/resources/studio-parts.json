@@ -140,14 +140,14 @@
       ],
       "libraries": [],
       "example": "arduino-distance",
-      "see": "About ten times a second it prints the distance to the nearest object.",
+      "see": "About ten times a second it prints the distance to the nearest object. The last digits wobble a little, as they do with a real sensor.",
       "runs": [
         {
           "label": "Object at 40 cm",
           "seconds": 1,
           "set": {},
           "serial": [
-            "Distance: 39.44 cm"
+            "Distance: 39.24 cm"
           ]
         },
         {
