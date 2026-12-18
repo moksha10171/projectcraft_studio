@@ -291,7 +291,8 @@ def check_wiring(content: ProjectContent) -> dict:
             if not graph.connected(entry['terminal']) and not builtin_led and terminal not in ('D0', 'D1'):
                 call = entry['calls'][0]
                 findings.append(finding('unconnected-pin', 'warning', f'The sketch uses {terminal} ({call["call"]} at {call["file"]}:{call["line"]}) but nothing is connected to board:{terminal}. A pin that is read while unconnected floats.', terminals=[entry['terminal']], file=call['file'], line=call['line']))
-        display_ports = {f'{p.id}:{port}' for p in content.circuit.parts if p.kind in DISPLAY_NAMES for port in ('SDA', 'SCL')}
+        # Displays and DHT sensors are driven through libraries, so the sketch makes no pinMode call for their pins.
+        display_ports = {f'{p.id}:{port}' for p in content.circuit.parts if p.kind in DISPLAY_NAMES for port in ('SDA', 'SCL')} | {f'{p.id}:SDA' for p in content.circuit.parts if p.kind in CLIMATE_KINDS}
         for terminal in sorted(graph.net_of):
             if is_gpio(terminal) and terminal not in used_terminals and not graph.net_of[terminal] & display_ports:
                 pin = terminal[6:]
@@ -403,19 +404,22 @@ def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
     return findings
 
 
-SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT'), 'motion': ('motion sensor', None), 'distance': ('distance sensor', None)}
+SENSOR_NAMES = {'light': ('light sensor', 'AO'), 'temperature': ('temperature sensor', 'OUT'), 'motion': ('motion sensor', None), 'distance': ('distance sensor', None),
+                'dht11': ('DHT11 sensor', None), 'dht22': ('DHT22 sensor', None)}
+# A DHT's data pin is labelled SDA on many modules, but it is a single timed line, not I2C.
+CLIMATE_KINDS = ('dht11', 'dht22')
 
 
 def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
     """Sensor modules: power wired to the rails, a light or temperature module's analog output on an analog input, and a
-    distance sensor's TRIG and ECHO on digital pins."""
+    distance sensor's TRIG and ECHO or a DHT's data line on digital pins."""
     findings = []
     for part in content.circuit.parts:
         if part.kind not in SENSOR_NAMES:
             continue
         noun, analog_port = SENSOR_NAMES[part.kind]
         name = f'{part.label} ({part.id})'
-        outputs = [port for port in ('AO', 'DO', 'OUT', 'TRIG', 'ECHO') if port in PORT_NAMES[part.kind]]
+        outputs = [port for port in ('AO', 'DO', 'OUT', 'TRIG', 'ECHO', 'SDA') if port in PORT_NAMES[part.kind]]
         read_at = sorted({t[6:] for port in outputs for t in graph.reach(f'{part.id}:{port}', False) if is_gpio(t)})
         if not read_at:
             continue
@@ -432,6 +436,10 @@ def sensor_findings(content: ProjectContent, graph: Graph) -> list[dict]:
         if on_analog:
             findings.append(finding('distance-not-digital', 'warning', f'{name} has TRIG or ECHO on {", ".join(on_analog)}. The simulator times the ping only on digital pins, so connect TRIG and ECHO to D2-D13.',
                                     terminals=[f'{part.id}:TRIG', f'{part.id}:ECHO', *(f'board:{pin}' for pin in on_analog)]))
+        data_on_analog = [] if part.kind not in CLIMATE_KINDS else sorted(t[6:] for t in graph.reach(f'{part.id}:SDA', False) if re.fullmatch(r'board:A\d+', t))
+        if data_on_analog:
+            findings.append(finding('dht-not-digital', 'warning', f'{name} has its data line on {", ".join(data_on_analog)}. It is not I2C even where the module labels it SDA: the sensor sends on one timed line, and the simulator reads it only on digital pins, so connect it to D2-D13.',
+                                    terminals=[f'{part.id}:SDA', *(f'board:{pin}' for pin in data_on_analog)]))
     return findings
 
 

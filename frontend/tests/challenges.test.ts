@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CHALLENGES } from '../features/lessons/challenges'
+import { dhtBytes, dhtWaveform } from '../features/circuit/sensors'
 import type { TraceEvent } from '../features/project/types'
 
 const check = (id: string, events: TraceEvent[]) => CHALLENGES.find(c => c.id === id)!.check(events)
@@ -33,4 +34,17 @@ test('the night light is judged by D13 a moment after each change of light on A0
   assert.match(backwards.detail, /It was bright \(A0 at 1.2 V\) but D13 was on/)
   assert.match(check('uno-night-light', run([[0, 1.2, 0]])).detail, /Move the light slider down to dark/)
   assert.match(check('uno-night-light', [{ timeUs: 0, pin: 'D13', value: 0 }]).detail, /Nothing is driving A0/)
+})
+
+test('the humidity alarm reads each DHT22 reply off D2 and checks D13 a moment later', () => {
+  const run = (readings: [number, number][]): TraceEvent[] => [{ timeUs: 0, pin: 'D2', value: 1 }, ...readings.flatMap(([percent, led], n): TraceEvent[] => {
+    const start = 1_000_000 + n * 2_000_000
+    return [...dhtWaveform(dhtBytes('dht22', 24, percent)).map(([atUs, high]) => ({ timeUs: start + atUs, pin: 'D2', value: high ? 1 : 0 })), { timeUs: start + 10_000, pin: 'D13', value: led }]
+  }), { timeUs: 1_000_000 + readings.length * 2_000_000, serial: '' }]
+  assert.equal(check('uno-humidity-alarm', run([[40, 0], [75.5, 1], [55, 0]])).done, true)
+  assert.match(check('uno-humidity-alarm', run([[75.5, 0]])).detail, /read 75.5 % but D13 was off/)
+  assert.match(check('uno-humidity-alarm', run([[40, 0]])).detail, /Move the humidity slider above 60 %/)
+  assert.match(check('uno-humidity-alarm', [{ timeUs: 0, pin: 'D13', value: 0 }]).detail, /No reading came from a DHT22 on D2/)
+  const corrupt = run([[40, 0]]).map(e => e.pin === 'D2' && e.timeUs === 1_000_000 + 30 + 160 + 50 + 27 ? { ...e, timeUs: e.timeUs + 43 } : e)
+  assert.match(check('uno-humidity-alarm', corrupt).detail, /No reading came/, 'a reply whose checksum fails is not a reading')
 })

@@ -1,6 +1,6 @@
 import type { Circuit, Net } from '../project/types'
-import { isSensor, lightDark, lightVolts, motionSeen, sensorReading, temperatureVolts, type SensorKind } from './sensors'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'] }
+import { humidityReading, isClimate, isSensor, lightDark, lightVolts, motionSeen, sensorReading, temperatureVolts, type ClimateKind, type SensorKind } from './sensors'
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'], dht11: ['VCC', 'SDA', 'NC', 'GND'], dht22: ['VCC', 'SDA', 'NC', 'GND'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -65,7 +65,7 @@ export function analogInputs(circuit: Circuit, positions: Record<string, number>
     }
   }
   for (const [id, { supply, reading, kind }] of Object.entries(sensorSupplies(circuit, positions))) {
-    if (kind === 'distance') continue // Its ECHO is a timed pulse, made by the engine (see rangers()).
+    if (kind === 'distance' || isClimate(kind)) continue // Timed pulses, made by the engine (see rangers() and climates()).
     // A motion sensor's OUT is digital, but an analog pin still reads it: the full supply while it sees motion.
     const port = kind === 'light' ? 'AO' : 'OUT', level = kind === 'light' ? lightVolts(reading, supply) : kind === 'temperature' ? temperatureVolts(reading, supply) : motionSeen(reading) ? supply : 0
     for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) {
@@ -99,7 +99,7 @@ export function sensorInputs(circuit: Circuit, controls: Record<string, number> 
   for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
   const inputs: Record<number, boolean> = {}
   for (const [id, { kind, supply, reading }] of Object.entries(sensorSupplies(circuit, controls))) {
-    if (kind === 'temperature' || kind === 'distance') continue
+    if (kind === 'temperature' || kind === 'distance' || isClimate(kind)) continue
     const [port, high] = kind === 'light' ? ['DO', lightDark(reading, supply)] : ['OUT', motionSeen(reading)]
     for (const terminal of netOf.get(`${id}:${port}`)?.terminals || []) { const n = digitalPin(terminal); if (n !== null) inputs[n] = high }
   }
@@ -120,9 +120,24 @@ export function rangers(circuit: Circuit, controls: Record<string, number> = {})
   return found
 }
 
+/** A powered DHT11 or DHT22 with its data pin (SDA) on a digital pin, and the temperature and humidity it reports. */
+export interface Climate { pin: number; kind: ClimateKind; celsius: number; humidity: number }
+export function climates(circuit: Circuit, controls: Record<string, number> = {}): Climate[] {
+  const netOf = new Map<string, Net>()
+  for (const net of circuit.nets) for (const terminal of net.terminals) netOf.set(terminal, net)
+  const parts = new Map(circuit.parts.map(part => [part.id, part]))
+  const found: Climate[] = []
+  for (const [id, { kind, reading }] of Object.entries(sensorSupplies(circuit, controls))) {
+    if (!isClimate(kind)) continue
+    const pin = (netOf.get(`${id}:SDA`)?.terminals || []).map(digitalPin).find(n => n !== null) ?? null
+    if (pin !== null && !found.some(c => c.pin === pin)) found.push({ pin, kind, celsius: reading, humidity: humidityReading(parts.get(id)!, controls) })
+  }
+  return found
+}
+
 /** Pins a sensor output drives (high or low), as opposed to a button that only pulls low or lets go. */
 export const drivenPins = (circuit: Circuit, controls: Record<string, number> = {}): number[] =>
-  [...Object.keys(sensorInputs(circuit, controls)).map(Number), ...rangers(circuit, controls).map(r => r.echo)]
+  [...Object.keys(sensorInputs(circuit, controls)).map(Number), ...rangers(circuit, controls).map(r => r.echo), ...climates(circuit, controls).map(c => c.pin)]
 
 /** Every digital input the circuit drives: push buttons, then sensor outputs. */
 export function digitalInputs(circuit: Circuit, pressed: Set<string>, controls: Record<string, number> = {}): Record<number, boolean> {

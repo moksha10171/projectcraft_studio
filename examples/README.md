@@ -34,7 +34,12 @@ project catalog. They have no invented ratings, views or download counts.
   D8. Every 100 ms it sends a 10 µs ping, times the echo with `pulseInLong()` and prints the distance in cm; the built-in
   LED comes on closer than 20 cm. Move the object with the sensor's slider in Studio, or with `--sensor sonar=12`.
 
-The two display examples and the two sensor examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
+- **Arduino DHT22:** a room climate monitor. Uno with a DHT22 on 5V and GND and its data line on D2. Every two seconds
+  it prints the temperature and humidity; the built-in LED comes on above 60 % humidity. Set both readings with the
+  sensor's sliders in Studio, or with `--sensor air=30 --sensor air:humidity=70`. Needs
+  `arduino-cli lib install "DHT sensor library@1.4.7" "Adafruit Unified Sensor@1.2.0"`.
+
+The two display examples and the three sensor examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
 Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
 They are not in the Studio catalog yet.
 

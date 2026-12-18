@@ -281,3 +281,14 @@ def test_a_distance_sensor_needs_power_and_digital_pins():
     analog = [net('t', 'board:A0', 'sonar:TRIG'), *wired[1:]]
     result = check_wiring(project(code.replace('9', '14'), [sonar], analog))
     assert 'distance-not-digital' in codes(result) and 'TRIG or ECHO on A0' in next(f for f in result['findings'] if f['code'] == 'distance-not-digital')['message']
+
+
+def test_a_dht_sensor_needs_power_and_its_data_line_on_a_digital_pin():
+    air = {'id': 'air', 'kind': 'dht22', 'label': 'DHT22 Sensor', 'value': '24 °C, 40 %'}
+    code = '#include <DHT.h>\nDHT dht(2, DHT22);\nvoid setup(){ dht.begin(); }\nvoid loop(){ dht.readTemperature(); }\n'
+    wired = [net('d', 'board:D2', 'air:SDA'), net('v', 'board:5V', 'air:VCC'), net('g', 'board:GND', 'air:GND')]
+    assert check_wiring(project(code, [air], wired))['findings'] == [], 'the library drives the pin, so no pinMode call is expected'
+    result = check_wiring(project(code, [air], wired[:1]))
+    assert codes(result) == ['sensor-unpowered'] and 'DHT22 Sensor (air) is read on D2' in result['findings'][0]['message']
+    result = check_wiring(project(code.replace('(2,', '(A4,'), [air], [net('d', 'board:A4', 'air:SDA'), *wired[1:]]))
+    assert 'dht-not-digital' in codes(result) and 'not I2C' in next(f for f in result['findings'] if f['code'] == 'dht-not-digital')['message']

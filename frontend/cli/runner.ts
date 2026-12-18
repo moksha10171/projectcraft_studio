@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
-import { isSensor, SENSORS } from '../features/circuit/sensors'
+import { analogInputs, climates, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
+import { HUMIDITY, isClimate, isSensor, SENSORS } from '../features/circuit/sensors'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { fromWokwiDiagram } from '../features/project/wokwi'
@@ -152,6 +152,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
     for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
     for (const [channel, volts] of Object.entries(analogInputs(circuit, controls))) engine.analog(Number(channel), volts)
     for (const { trig, echo, cm } of rangers(circuit, controls)) engine.ranger(trig, echo, cm)
+    for (const { pin, kind, celsius, humidity } of climates(circuit, controls)) engine.climate(pin, kind, celsius, humidity)
     const result = runBatch(engine, options.seconds)
     const details = [result.dropped ? `${result.dropped} events beyond the trace limit were not kept` : ''].filter(Boolean)
     const wiring = displayWiring(circuit, 'uno'), labels = new Map(circuit.parts.map(p => [p.id, p.label]))
@@ -187,9 +188,16 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
   if (limit && options.seconds > limit) throw new UsageError(`--seconds can be at most ${limit} for ${project.boardId}`)
   for (const id of options.press) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'button')) throw new UsageError(`--press ${id}: the circuit has no button with that id`)
   for (const id of Object.keys(options.pots)) if (!project.circuit?.parts.some(p => p.id === id && p.kind === 'potentiometer')) throw new UsageError(`--pot ${id}: the circuit has no potentiometer with that id`)
-  for (const [id, reading] of Object.entries(options.sensors || {})) {
+  for (const [key, reading] of Object.entries(options.sensors || {})) {
+    const [id, quantity] = key.split(':')
     const part = project.circuit?.parts.find(p => p.id === id)
-    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion or distance sensor with that id`)
+    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion, distance or DHT sensor with that id`)
+    if (quantity !== undefined && (quantity !== 'humidity' || !isClimate(part.kind))) throw new UsageError(`--sensor ${key}: only a DHT11 or DHT22 takes a second reading, written <part>:humidity=<percent>`)
+    if (quantity === 'humidity' && isClimate(part.kind)) {
+      const range = HUMIDITY[part.kind]
+      if (!(reading >= range.min && reading <= range.max)) throw new UsageError(`--sensor ${key} must be between ${range.min} and ${range.max} %`)
+      continue
+    }
     const { min, max, unit } = SENSORS[part.kind]
     if (!(reading >= min && reading <= max)) throw new UsageError(`--sensor ${id} must be between ${min} and ${max} ${unit}`)
   }

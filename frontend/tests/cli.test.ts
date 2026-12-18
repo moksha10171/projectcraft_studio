@@ -99,7 +99,22 @@ test('--sensor sets a sensor reading and is checked against the circuit', async 
   const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { ldr: 10 } }, deps)
   assert.ok(report.events.some(e => e.pin === 'A0' && e.volts === 4.167), 'the reading reaches A0')
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { ldr: 1e6 } }, deps), /--sensor ldr must be between 0.1 and 100000 lux/)
-  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion or distance sensor with that id/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance or DHT sensor with that id/)
+})
+
+test('--sensor <part>:humidity sets a DHT sensor\'s second reading, and only a DHT takes one', async () => {
+  const parsed = parseArguments(['run', 'x', '--sensor', 'air=-12.3', '--sensor', 'air:humidity=72.5'])
+  assert.ok(parsed !== 'help')
+  assert.deepEqual(parsed.sensors, { air: -12.3, 'air:humidity': 72.5 })
+  const content = project('uno', [{ name: 'sketch.ino', content: '' }])
+  content.circuit = { parts: [{ id: 'air', kind: 'dht22', label: 'DHT22 Sensor', x: 0, y: 0, value: '24 °C, 40 %' }, { id: 'ldr', kind: 'light', label: 'Light Sensor', x: 0, y: 0, value: '' }], nets: [
+    { id: 'v', label: '', terminals: ['board:5V', 'air:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'air:GND'] }, { id: 'd', label: '', terminals: ['board:D2', 'air:SDA'] }] }
+  const deps = { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python }
+  const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { air: -12.3, 'air:humidity': 72.5 } }, deps)
+  assert.equal(report.status, 'passed')
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'air:humidity': 101 } }, deps), /--sensor air:humidity must be between 0 and 100 %/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { air: -41 } }, deps), /--sensor air must be between -40 and 80/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'ldr:humidity': 50 } }, deps), /only a DHT11 or DHT22 takes a second reading/)
 })
 
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {
@@ -206,10 +221,10 @@ test('a folder with a Wokwi diagram.json brings its board and circuit', async ()
   const dir = await mkdtemp(path.join(os.tmpdir(), 'projectcraft-wokwi-'))
   try {
     await writeFile(path.join(dir, 'sketch.ino'), 'void setup(){}\nvoid loop(){}\n')
-    await writeFile(path.join(dir, 'diagram.json'), JSON.stringify({ parts: [{ type: 'wokwi-arduino-mega', id: 'mega' }, { type: 'wokwi-dht22', id: 'dht1' }], connections: [] }))
+    await writeFile(path.join(dir, 'diagram.json'), JSON.stringify({ parts: [{ type: 'wokwi-arduino-mega', id: 'mega' }, { type: 'wokwi-ir-receiver', id: 'ir1' }], connections: [] }))
     const mega = await loadProject(dir) as { project: ProjectContent }
     assert.equal(mega.project.boardId, 'mega')
-    assert.equal(mega.project.notes, 'Not imported from diagram.json: dht1 (wokwi-dht22).')
+    assert.equal(mega.project.notes, 'Not imported from diagram.json: ir1 (wokwi-ir-receiver).')
     await assert.rejects(loadProject(dir, 'uno'), /--board uno does not match the mega board/)
     await writeFile(path.join(dir, 'diagram.json'), '{ broken')
     await assert.rejects(loadProject(dir), /diagram\.json: not valid JSON/)

@@ -10,7 +10,7 @@ import type { editor } from 'monaco-editor'
 import { request, contentOf, type Board, type Circuit, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
 import { CircuitCanvas } from '../circuit/CircuitCanvas'
 import { WiringCheck } from '../circuit/WiringCheck'
-import { analogInputs, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
+import { analogInputs, climates, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
 import type { DisplayState } from '../execution/i2c'
 import { Plotter } from '../execution/Plotter'
 import { Signals } from '../execution/Signals'
@@ -296,7 +296,7 @@ export default function Workbench() {
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
-    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: digitalInputs(content.circuit, pressed.current, potsRef.current), driven: drivenPins(content.circuit, potsRef.current), analog: analogInputs(content.circuit, potsRef.current), rangers: rangers(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
+    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: digitalInputs(content.circuit, pressed.current, potsRef.current), driven: drivenPins(content.circuit, potsRef.current), analog: analogInputs(content.circuit, potsRef.current), rangers: rangers(content.circuit, potsRef.current), climates: climates(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
   }
 
   /** Every digital input to the running program, with the pins that a sensor drives marked as such. */
@@ -317,6 +317,7 @@ export default function Workbench() {
     if (!draftRef.current) return
     for (const [channel, volts] of Object.entries(analogInputs(draftRef.current.circuit, potsRef.current))) worker.current?.postMessage({ type: 'analog', channel: Number(channel), volts })
     for (const ranger of rangers(draftRef.current.circuit, potsRef.current)) worker.current?.postMessage({ type: 'ranger', ...ranger })
+    for (const climate of climates(draftRef.current.circuit, potsRef.current)) worker.current?.postMessage({ type: 'climate', ...climate })
     sendInputs()
   }
 

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "author": "ProjectCraft",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "air", "top": -130, "left": 60, "attrs": { "temperature": "24", "humidity": "40" } }
+  ],
+  "connections": [
+    [ "air:VCC", "uno:5V", "red", [] ],
+    [ "air:GND", "uno:GND.1", "black", [] ],
+    [ "air:SDA", "uno:2", "green", [] ]
+  ],
+  "dependencies": {}
+}

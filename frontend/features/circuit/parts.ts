@@ -20,6 +20,8 @@ export const PART_CATALOG: PartInfo[] = [
   { kind: 'temperature', label: 'Temperature Sensor', category: 'Sensors', value: '24 °C', keywords: 'ntc thermistor heat' },
   { kind: 'motion', label: 'Motion Sensor', category: 'Sensors', value: '', keywords: 'pir presence' },
   { kind: 'distance', label: 'Distance Sensor', category: 'Sensors', value: '400 cm', keywords: 'ultrasonic hc-sr04 range sonar' },
+  { kind: 'dht11', label: 'DHT11 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather dht' },
+  { kind: 'dht22', label: 'DHT22 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather am2302 dht' },
   { kind: 'resistor', label: 'Resistor', category: 'Passive', value: '330 Ω', keywords: 'ohm' },
 ]
 export const PART_INFO = Object.fromEntries(PART_CATALOG.map(info => [info.kind, info])) as Record<PartKind, PartInfo>
@@ -50,6 +52,8 @@ const NOTES: Record<PartKind, string> = {
   temperature: 'Set the temperature with its slider. Wire VCC and GND for OUT to read.',
   motion: 'OUT stays high while Motion is on. A real module holds it for its delay time after the last movement.',
   distance: 'A pulse of 10 µs or more on TRIG sets ECHO high for 58 µs per centimetre on its slider.',
+  dht11: 'Answers on SDA with the temperature and humidity on its sliders when the board holds SDA low for 18 ms. Wire VCC and GND.',
+  dht22: 'Answers on SDA with the temperature and humidity on its sliders when the board holds SDA low for 1 ms. Wire VCC and GND.',
   resistor: 'An LED still lights through one resistor. Its value is not used in the simulation.',
 }
 
@@ -60,6 +64,8 @@ const PI_REASON: Partial<Record<PartKind, string>> = {
   temperature: 'The Raspberry Pi has no analog inputs, so the simulation does not read it.',
   lcd: 'I2C is not simulated on the Raspberry Pi yet, so the screen stays blank.',
   oled: 'I2C is not simulated on the Raspberry Pi yet, so the screen stays blank.',
+  dht11: 'Its timed signal is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
+  dht22: 'Its timed signal is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
 }
 
 export interface Simulation { simulated: boolean; note: string }
