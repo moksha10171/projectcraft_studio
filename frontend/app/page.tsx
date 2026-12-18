@@ -146,10 +146,10 @@ export default async function HomePage() {
                     href={`/projects/${example.slug}`}
                     className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    {example.category?.name && <span className="text-xs font-medium text-muted-foreground">{example.category.name}</span>}
+                    {(example.board || example.category?.name) && <span className="text-xs font-medium text-muted-foreground">{example.board || example.category?.name}</span>}
                     <h3 className="text-[17px] font-semibold">{example.title}</h3>
-                    {example.technologies?.length ? (
-                      <span className="text-[13px] text-muted-foreground">{example.technologies.slice(0, 3).join(", ")}</span>
+                    {example.parts?.length ? (
+                      <span className="text-[13px] text-muted-foreground">{example.parts.join(", ")}</span>
                     ) : null}
                   </Link>
                 </li>
