@@ -111,7 +111,7 @@ function ConnectForm({ fixed, start, terminals, name, circuit, onChange, onAnnou
 }
 
 /** Parts whose Value is read by people or by the simulation (a screen's I2C address). A sensor's reading is set with its slider instead. */
-const VALUE_KINDS = new Set<Part['kind']>(['resistor', 'potentiometer', 'servo', 'lcd', 'oled'])
+const VALUE_KINDS = new Set<Part['kind']>(['resistor', 'potentiometer', 'servo', 'lcd', 'oled', 'bme280'])
 
 /** Name and value, cleaned as you type: no leading or doubled spaces, trimmed when you leave the field. */
 function PartFields({ part, onRename }: { part: Part; onRename: (patch: Partial<Pick<Part, 'label' | 'value'>>) => void }) {

@@ -292,3 +292,39 @@ def test_a_dht_sensor_needs_power_and_its_data_line_on_a_digital_pin():
     assert codes(result) == ['sensor-unpowered'] and 'DHT22 Sensor (air) is read on D2' in result['findings'][0]['message']
     result = check_wiring(project(code.replace('(2,', '(A4,'), [air], [net('d', 'board:A4', 'air:SDA'), *wired[1:]]))
     assert 'dht-not-digital' in codes(result) and 'not I2C' in next(f for f in result['findings'] if f['code'] == 'dht-not-digital')['message']
+
+
+BME = {'id': 'env', 'kind': 'bme280', 'label': 'BME280 Sensor', 'value': '0x76'}
+MPU = {'id': 'imu', 'kind': 'mpu6050', 'label': 'MPU-6050 Sensor', 'value': '0x68'}
+BUS_CODE = ('#include <Adafruit_BME280.h>\n#include <Adafruit_MPU6050.h>\nAdafruit_BME280 bme;\nAdafruit_MPU6050 mpu;\n'
+            'void setup(){ bme.begin(0x76); mpu.begin(); }\nvoid loop(){ bme.readTemperature(); }\n')
+
+
+def bus_nets(*ids, sda='board:A4', scl='board:A5', power=True):
+    """Parts sharing one I2C bus: a net each for SDA, SCL and, when powered, VCC and GND."""
+    nets = [net('sda', sda, *(f'{i}:SDA' for i in ids)), net('scl', scl, *(f'{i}:SCL' for i in ids))]
+    return nets + ([net('v', 'board:5V', *(f'{i}:VCC' for i in ids)), net('g', 'board:GND', *(f'{i}:GND' for i in ids))] if power else [])
+
+
+def test_i2c_sensors_share_the_display_rules_and_their_begin_address_is_checked():
+    nets = bus_nets('env', 'imu')
+    assert check_wiring(project(BUS_CODE, [BME, MPU], nets))['findings'] == []
+    # begin() with no address means 0x77 for the Adafruit BME280 library.
+    result = check_wiring(project(BUS_CODE.replace('bme.begin(0x76)', 'bme.begin()'), [BME, MPU], nets))
+    assert codes(result) == ['i2c-address']
+    assert 'bme.begin() with no address, which means 0x77, uses address 0x77, but the BME280 in the circuit answers at 0x76' in result['findings'][0]['message']
+    # AD0 on the supply moves the MPU-6050 to 0x69, so begin() with no address misses it.
+    raised = check_wiring(project(BUS_CODE, [BME, MPU], nets[:2] + [net('v', 'board:5V', 'env:VCC', 'imu:VCC', 'imu:AD0'), nets[3]]))
+    assert codes(raised) == ['i2c-address'] and 'answers at 0x69' in raised['findings'][0]['message']
+    assert check_wiring(project(BUS_CODE.replace('mpu.begin()', 'mpu.begin(0x69)'), [BME, MPU], nets[:2] + [net('v', 'board:5V', 'env:VCC', 'imu:VCC', 'imu:AD0'), nets[3]]))['findings'] == []
+    unpowered = check_wiring(project(BUS_CODE, [BME, MPU], display_nets('env', power=False)))
+    assert set(codes(unpowered)) == {'i2c-pins', 'i2c-unpowered'}
+    assert any(f['message'].startswith('MPU-6050 Sensor (imu) talks over I2C') for f in unpowered['findings'])
+    assert any(f['message'].startswith('BME280 Sensor (env) is not powered') for f in unpowered['findings'])
+
+
+def test_an_i2c_sensor_and_a_display_on_one_address_clash():
+    lcd = {**LCD, 'value': '0x68'}
+    result = check_wiring(project(BUS_CODE.replace('bme.begin(0x76); ', ''), [MPU, lcd], bus_nets('imu', 'lcd1')))
+    clash = next(f for f in result['findings'] if f['code'] == 'i2c-address-clash')
+    assert 'an MPU-6050 moves to 0x69 with AD0 on 5V' in clash['message'] and 'most LCD backpacks have A0-A2 pads' in clash['message']

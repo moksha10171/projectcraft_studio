@@ -1,5 +1,5 @@
 import type { Circuit, TraceEvent } from '../project/types'
-import { analogInputs, climates, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
+import { analogInputs, busSensorSpecs, climates, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
 import type { DisplayState } from './i2c'
 
 export interface SimulationRequest {
@@ -27,7 +27,7 @@ export function simulateHeadless(request: SimulationRequest, timeoutMs = 80_000)
     worker.onerror = () => finish(() => reject(new Error('The simulation worker stopped unexpectedly')))
     worker.postMessage({
       type: 'load', board: request.board, hex: request.hex, files: request.files, batchSeconds: request.seconds,
-      displays: displaySpecs(request.circuit, request.board),
+      displays: displaySpecs(request.circuit, request.board), sensors: busSensorSpecs(request.circuit, request.board, request.pots),
       inputs: digitalInputs(request.circuit, new Set(request.hold), request.pots), driven: drivenPins(request.circuit, request.pots), analog: analogInputs(request.circuit, request.pots), rangers: rangers(request.circuit, request.pots), climates: climates(request.circuit, request.pots),
     })
   })

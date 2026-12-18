@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "author": "ProjectCraft",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-mpu6050", "id": "imu", "top": -130, "left": 60, "attrs": { "accelX": "0", "accelY": "0", "accelZ": "1" } }
+  ],
+  "connections": [
+    [ "imu:VCC", "uno:5V", "red", [] ],
+    [ "imu:GND", "uno:GND.1", "black", [] ],
+    [ "imu:SDA", "uno:A4", "blue", [] ],
+    [ "imu:SCL", "uno:A5", "green", [] ]
+  ],
+  "dependencies": {}
+}

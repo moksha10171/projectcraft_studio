@@ -5,7 +5,8 @@ import { PythonEngine, type PyodideLike } from './python-engine'
 import { runBatch } from './batch'
 import { BLOCKED_NAVIGATOR, lockdown } from './lockdown'
 import { createDisplay, type Display, type DisplayState } from './i2c'
-import type { Climate, DisplaySpec, Ranger } from '../circuit/graph'
+import { createBusSensor, setReadings, type BusSensor } from './i2c-sensors'
+import type { BusSensorSpec, Climate, DisplaySpec, Ranger } from '../circuit/graph'
 
 let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -13,6 +14,9 @@ let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
 const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>(), waitingRangers = new Map<number, Ranger>(), waitingClimates = new Map<number, Climate>()
 const waitingText: string[] = []
+// I2C sensors in the circuit by part id; a slider change before the engine starts waits in waitingBus.
+let probes = new Map<string, BusSensor>()
+const waitingBus = new Map<string, number[]>()
 // I2C displays in the circuit, with the version each one last sent, so a frame carries only what changed.
 let screens: { id: string; display: Display; sent: number }[] = []
 function changedScreens(all = false): Record<string, DisplayState> | undefined {
@@ -42,14 +46,15 @@ async function loadInterpreter(): Promise<PyodideLike> {
   lockdown(self.navigator, BLOCKED_NAVIGATOR)
   return interpreter
 }
-async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[]; climates?: Climate[] }): Promise<Engine> {
+async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[]; climates?: Climate[]; sensors?: BusSensorSpec[] }): Promise<Engine> {
   if (data.board === 'pi4') {
     postMessage({ type: 'status', message: 'Starting the Python interpreter…' })
     const inputs = Object.fromEntries(Object.entries(data.inputs || {}).map(([pin, high]) => [pin, Boolean(high)]))
     return PythonEngine.create(data.files || [], loadInterpreter, inputs, undefined, data.driven || [], data.rangers || [])
   }
   screens = (data.displays || []).map(spec => ({ id: spec.id, display: createDisplay(spec), sent: -1 }))
-  const uno = new UnoEngine(data.hex || '', screens.map(s => s.display))
+  probes = new Map((data.sensors || []).map(spec => [spec.id, createBusSensor(spec)]))
+  const uno = new UnoEngine(data.hex || '', screens.map(s => s.display), [...probes.values()])
   for (const [pin, high] of Object.entries(data.inputs || {})) uno.input(Number(pin), Boolean(high))
   for (const { trig, echo, cm } of data.rangers || []) uno.ranger(trig, echo, cm)
   for (const { pin, kind, celsius, humidity } of data.climates || []) uno.climate(pin, kind, celsius, humidity)
@@ -61,7 +66,7 @@ function type(text: string) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingClimates.clear(); waitingText.length = 0; const mine = generation
+      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingClimates.clear(); waitingBus.clear(); probes = new Map(); waitingText.length = 0; const mine = generation
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
@@ -74,6 +79,8 @@ self.onmessage = async ({ data }) => {
       waitingRangers.clear()
       for (const { pin, kind, celsius, humidity } of waitingClimates.values()) engine.climate?.(pin, kind, celsius, humidity)
       waitingClimates.clear()
+      for (const [id, readings] of waitingBus) { const probe = probes.get(id); if (probe) setReadings(probe, readings) }
+      waitingBus.clear()
       waitingText.splice(0).forEach(type)
       if (typeof data.batchSeconds === 'number') { // Headless run for the assistant: no pacing, one result message.
         postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds), displays: changedScreens(true) ?? {} }); engine = null; return
@@ -83,6 +90,7 @@ self.onmessage = async ({ data }) => {
     else if (data.type === 'analog') { if (engine) engine.analog?.(data.channel, data.volts); else waitingAnalog.set(data.channel, data.volts) }
     else if (data.type === 'ranger') { if (engine) engine.ranger?.(data.trig, data.echo, data.cm); else waitingRangers.set(data.trig, { trig: data.trig, echo: data.echo, cm: data.cm }) }
     else if (data.type === 'climate') { if (engine) engine.climate?.(data.pin, data.kind, data.celsius, data.humidity); else waitingClimates.set(data.pin, { pin: data.pin, kind: data.kind, celsius: data.celsius, humidity: data.humidity }) }
+    else if (data.type === 'bus') { const probe = engine && probes.get(data.id); if (probe) setReadings(probe, data.readings); else if (!engine) waitingBus.set(data.id, data.readings) }
     else if (data.type === 'serial') { if (engine) type(data.text); else waitingText.push(data.text) }
     else if (data.type === 'pause') stop()
     else if (data.type === 'resume' && engine && !running) { running = true; tick() }

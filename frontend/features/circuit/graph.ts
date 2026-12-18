@@ -1,6 +1,7 @@
 import type { Circuit, Net } from '../project/types'
 import { humidityReading, isClimate, isSensor, lightDark, lightVolts, motionSeen, sensorReading, temperatureVolts, type ClimateKind, type SensorKind } from './sensors'
-export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'], dht11: ['VCC', 'SDA', 'NC', 'GND'], dht22: ['VCC', 'SDA', 'NC', 'GND'] }
+import { busAddress, busReadings, isBusSensor, type BusSensorKind } from './bus-sensors'
+export const partPorts = { led: ['A', 'K'], resistor: ['1', '2'], button: ['1', '2'], potentiometer: ['1', 'W', '2'], servo: ['SIG', 'VCC', 'GND'], buzzer: ['+', '-'], lcd: ['GND', 'VCC', 'SDA', 'SCL'], oled: ['GND', 'VCC', 'SCL', 'SDA'], light: ['VCC', 'GND', 'DO', 'AO'], temperature: ['VCC', 'OUT', 'GND'], motion: ['VCC', 'OUT', 'GND'], distance: ['VCC', 'TRIG', 'ECHO', 'GND'], dht11: ['VCC', 'SDA', 'NC', 'GND'], dht22: ['VCC', 'SDA', 'NC', 'GND'], bme280: ['VCC', 'GND', 'SCL', 'SDA'], mpu6050: ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT'] }
 
 /** Merge nets on connection; a terminal always belongs to a single net. */
 export function connect(circuit: Circuit, from: string, to: string): Circuit {
@@ -235,30 +236,63 @@ export function displayAddress(kind: 'lcd' | 'oled', value: string): number {
   return address >= 0x08 && address <= 0x77 ? address : DEFAULT_ADDRESS[kind]
 }
 
+type I2CKind = 'lcd' | 'oled' | BusSensorKind
+interface I2CWiring { kind: I2CKind; address: number; problem: string | null }
+
 /**
- * Each I2C display in the circuit and whether it can work: SDA and SCL wired straight to the board's I2C pins,
- * VCC to 5V or 3V3 and GND to GND. Only the Uno simulation emulates the I2C bus, so other boards say so.
+ * Each I2C display and sensor in the circuit and whether it can work: SDA and SCL wired straight to the board's I2C
+ * pins, VCC to 5V or 3V3, GND to GND, and an address no other part on the bus answers. Only the Uno simulation
+ * emulates the I2C bus, so other boards say so. An MPU-6050 answers at 0x69 when its AD0 pin is wired to the supply.
  */
-export function displayWiring(circuit: Circuit, boardId: string): Record<string, DisplayWiring> {
+function i2cWiring(circuit: Circuit, boardId: string): Record<string, I2CWiring> {
   const { reach } = connectivity(circuit)
   const direct = (terminal: string, targets: string[]) => reach(terminal).some(r => !r.resistor && targets.includes(r.terminal))
   const pins = I2C_PINS[boardId]
-  const result: Record<string, DisplayWiring> = {}
+  const result: Record<string, I2CWiring> = {}
   for (const part of circuit.parts) {
-    if (part.kind !== 'lcd' && part.kind !== 'oled') continue
+    const kind = part.kind
+    if (kind !== 'lcd' && kind !== 'oled' && !isBusSensor(kind)) continue
     const missing: string[] = []
     if (pins && !direct(`${part.id}:SDA`, [`board:${pins.sda}`])) missing.push(`SDA to ${pins.sda}`)
     if (pins && !direct(`${part.id}:SCL`, [`board:${pins.scl}`])) missing.push(`SCL to ${pins.scl}`)
     if (!direct(`${part.id}:VCC`, ['board:5V', 'board:3V3'])) missing.push('VCC to 5V')
     if (!direct(`${part.id}:GND`, ['board:GND'])) missing.push('GND to GND')
-    const address = displayAddress(part.kind, part.value)
+    const address = kind === 'mpu6050' ? (direct(`${part.id}:AD0`, ['board:5V', 'board:3V3']) ? 0x69 : 0x68)
+      : isBusSensor(kind) ? busAddress(kind, part.value) : displayAddress(kind, part.value)
     const clash = Object.entries(result).find(([, other]) => other.address === address && !other.problem)
-    const problem = boardId !== 'uno' ? 'I2C displays run in the Uno simulation only'
+    const problem = boardId !== 'uno' ? `I2C ${isBusSensor(kind) ? 'sensors' : 'displays'} run in the Uno simulation only`
       : missing.length ? `Connect ${missing.join(', ')}`
         : clash ? `${clash[0]} already uses address 0x${address.toString(16)}` : null
-    result[part.id] = { kind: part.kind, address, height: part.kind === 'oled' && /128\s*[x×]\s*32/i.test(part.value) ? 32 : 64, problem }
+    result[part.id] = { kind, address, problem }
   }
   return result
+}
+
+/** Each I2C display in the circuit and whether it can work, as i2cWiring decides. */
+export function displayWiring(circuit: Circuit, boardId: string): Record<string, DisplayWiring> {
+  const heights = new Map(circuit.parts.map(part => [part.id, part.kind === 'oled' && /128\s*[x×]\s*32/i.test(part.value) ? 32 as const : 64 as const]))
+  const result: Record<string, DisplayWiring> = {}
+  for (const [id, { kind, address, problem }] of Object.entries(i2cWiring(circuit, boardId))) {
+    if (kind === 'lcd' || kind === 'oled') result[id] = { kind, address, height: heights.get(id)!, problem }
+  }
+  return result
+}
+
+export interface BusSensorWiring { kind: BusSensorKind; address: number; problem: string | null }
+/** Each I2C sensor in the circuit and whether it can work, as i2cWiring decides. */
+export function busSensorWiring(circuit: Circuit, boardId: string): Record<string, BusSensorWiring> {
+  const result: Record<string, BusSensorWiring> = {}
+  for (const [id, { kind, address, problem }] of Object.entries(i2cWiring(circuit, boardId))) {
+    if (isBusSensor(kind)) result[id] = { kind, address, problem }
+  }
+  return result
+}
+
+export interface BusSensorSpec { id: string; kind: BusSensorKind; address: number; readings: number[] }
+/** The sensors the simulator should put on the I2C bus, the ones with no wiring problem, with their readings. */
+export function busSensorSpecs(circuit: Circuit, boardId: string, controls: Record<string, number> = {}): BusSensorSpec[] {
+  const parts = new Map(circuit.parts.map(part => [part.id, part]))
+  return Object.entries(busSensorWiring(circuit, boardId)).filter(([, w]) => !w.problem).map(([id, w]) => ({ id, kind: w.kind, address: w.address, readings: busReadings(parts.get(id)!, controls) }))
 }
 
 export interface DisplaySpec { id: string; kind: 'lcd' | 'oled'; address: number; height: 64 | 32 }

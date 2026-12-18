@@ -1,0 +1,65 @@
+{
+  "format": "projectcraft-experiment",
+  "schemaVersion": 1,
+  "project": {
+    "name": "Arduino BME280",
+    "boardId": "uno",
+    "coreVersion": "1.8.8",
+    "files": [
+      {
+        "name": "sketch.ino",
+        "content": "// Weather station: a BME280 on the I2C bus reports the temperature, humidity and air pressure.\n// The built-in LED comes on when the pressure falls below 1000 hPa, a sign that rain is likely.\n#include <Adafruit_BME280.h>\n#include <Wire.h>\n\nAdafruit_BME280 bme;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(LED_BUILTIN, OUTPUT);\n  // Most BME280 modules answer at 0x76. Use 0x77 if the module's SDO pin is high.\n  if (!bme.begin(0x76)) {\n    Serial.println(\"BME280 not found. Check the wiring and the address.\");\n    while (true) delay(10);\n  }\n  Serial.println(\"BME280 ready\");\n}\n\nvoid loop() {\n  float celsius = bme.readTemperature();\n  float humidity = bme.readHumidity();\n  float hPa = bme.readPressure() / 100.0;\n  bool rain = hPa < 1000;\n  digitalWrite(LED_BUILTIN, rain ? HIGH : LOW);\n  Serial.print(\"Temperature: \");\n  Serial.print(celsius, 1);\n  Serial.print(\" C, Humidity: \");\n  Serial.print(humidity, 1);\n  Serial.print(\" %, Pressure: \");\n  Serial.print(hPa, 1);\n  Serial.println(rain ? \" hPa, Rain likely\" : \" hPa, Fair\");\n  delay(1000);\n}\n",
+        "type": "code"
+      }
+    ],
+    "circuit": {
+      "parts": [
+        {
+          "id": "env",
+          "kind": "bme280",
+          "label": "BME280 Sensor",
+          "x": 560,
+          "y": 160,
+          "value": "0x76, 24 °C, 40 %, 1013 hPa"
+        }
+      ],
+      "nets": [
+        {
+          "id": "power",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "env:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "GND",
+          "terminals": [
+            "board:GND",
+            "env:GND"
+          ]
+        },
+        {
+          "id": "sda",
+          "label": "SDA",
+          "terminals": [
+            "board:A4",
+            "env:SDA"
+          ]
+        },
+        {
+          "id": "scl",
+          "label": "SCL",
+          "terminals": [
+            "board:A5",
+            "env:SCL"
+          ]
+        }
+      ]
+    },
+    "dependencies": [],
+    "notes": "BME280 weather station. Set the readings with the sensor's sliders, or with --sensor env=30 --sensor env:humidity=65 --sensor env:pressure=990."
+  },
+  "runs": []
+}

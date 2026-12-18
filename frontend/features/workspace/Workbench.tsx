@@ -10,7 +10,7 @@ import type { editor } from 'monaco-editor'
 import { request, contentOf, type Board, type Circuit, type Project, type ProjectContent, type Patch, type Run, type TraceEvent, type WiringReport } from '../project/types'
 import { CircuitCanvas } from '../circuit/CircuitCanvas'
 import { WiringCheck } from '../circuit/WiringCheck'
-import { analogInputs, climates, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
+import { analogInputs, busSensorSpecs, climates, digitalInputs, displaySpecs, drivenPins, rangers } from '../circuit/graph'
 import type { DisplayState } from '../execution/i2c'
 import { Plotter } from '../execution/Plotter'
 import { Signals } from '../execution/Signals'
@@ -296,7 +296,7 @@ export default function Workbench() {
       }
     }
     instance.onerror = () => { setError('The emulator worker stopped unexpectedly'); void stop() }
-    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: digitalInputs(content.circuit, pressed.current, potsRef.current), driven: drivenPins(content.circuit, potsRef.current), analog: analogInputs(content.circuit, potsRef.current), rangers: rangers(content.circuit, potsRef.current), climates: climates(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId) })
+    instance.postMessage({ type: 'load', board: content.boardId, hex: target.artifact?.content, files: content.files.filter(f => f.name.endsWith('.py')), inputs: digitalInputs(content.circuit, pressed.current, potsRef.current), driven: drivenPins(content.circuit, potsRef.current), analog: analogInputs(content.circuit, potsRef.current), rangers: rangers(content.circuit, potsRef.current), climates: climates(content.circuit, potsRef.current), displays: displaySpecs(content.circuit, content.boardId), sensors: busSensorSpecs(content.circuit, content.boardId, potsRef.current) })
   }
 
   /** Every digital input to the running program, with the pins that a sensor drives marked as such. */
@@ -318,6 +318,7 @@ export default function Workbench() {
     for (const [channel, volts] of Object.entries(analogInputs(draftRef.current.circuit, potsRef.current))) worker.current?.postMessage({ type: 'analog', channel: Number(channel), volts })
     for (const ranger of rangers(draftRef.current.circuit, potsRef.current)) worker.current?.postMessage({ type: 'ranger', ...ranger })
     for (const climate of climates(draftRef.current.circuit, potsRef.current)) worker.current?.postMessage({ type: 'climate', ...climate })
+    for (const { id: part, readings } of busSensorSpecs(draftRef.current.circuit, draftRef.current.boardId, potsRef.current)) if (id === part || id.startsWith(`${part}:`)) worker.current?.postMessage({ type: 'bus', id: part, readings })
     sendInputs()
   }
 

@@ -32,9 +32,18 @@ jobs:
             examples/arduino-distance --seconds 1 --sensor sonar=12 --expect-serial "Distance: 12 cm, Too close" --min-speed 1 --max-memory 512
             examples/arduino-dht22 --seconds 2 --expect-serial "Temperature: 24.0 C, Humidity: 40.0 %, Comfortable" --min-speed 1 --max-memory 512
             examples/arduino-dht22 --seconds 2 --sensor air=-12.3 --sensor air:humidity=72.5 --expect-serial "Temperature: -12.3 C, Humidity: 72.5 %, Humid" --min-speed 1 --max-memory 512
-          # The display and DHT examples are built against the real libraries, so the LCD, OLED and DHT models are checked against them.
+            examples/arduino-bme280/arduino-bme280.projectcraft.json --seconds 2 --expect-serial "Temperature: 24.0 C, Humidity: 40.0 %, Pressure: 1013.0 hPa, Fair" --min-speed 1 --max-memory 512
+            examples/arduino-bme280/arduino-bme280.projectcraft.json --seconds 2 --sensor env=30 --sensor env:humidity=65 --sensor env:pressure=990 --expect-serial "Temperature: 30.0 C, Humidity: 65.0 %, Pressure: 990.0 hPa, Rain likely" --min-speed 1 --max-memory 512
+            examples/arduino-mpu6050 --seconds 1 --expect-serial "Pitch: 0.0, Roll: 0.0, Level" --min-speed 1 --max-memory 512
+            examples/arduino-mpu6050 --seconds 1 --sensor imu=-20 --sensor imu:roll=45 --expect-serial "Pitch: -20.0, Roll: 45.0, Tilted" --min-speed 1 --max-memory 512
+          # The display and sensor examples are built against the real libraries, so the LCD, OLED, DHT, BME280 and MPU-6050
+          # models are checked against them. The two I2C sensor libraries come first: they pull in their dependencies at the
+          # latest versions, and the pinned versions installed after them take their place.
           libraries: |
+            Adafruit BME280 Library@2.3.0
+            Adafruit MPU6050@2.2.9
             LiquidCrystal I2C@1.1.2
             Adafruit SSD1306@2.5.18
             Adafruit Unified Sensor@1.2.0
             DHT sensor library@1.4.7
+            Adafruit BusIO@1.17.4

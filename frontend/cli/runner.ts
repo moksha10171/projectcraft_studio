@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url'
 import type { Circuit, Diagnostic, ProjectContent, TraceEvent, WiringReport } from '../features/project/types'
 import { UnoEngine } from '../features/execution/avr-engine'
 import { runBatch } from '../features/execution/batch'
-import { analogInputs, climates, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
+import { analogInputs, busSensorSpecs, climates, digitalInputs, displaySpecs, displayWiring, drivenPins, rangers } from '../features/circuit/graph'
 import { HUMIDITY, isClimate, isSensor, SENSORS } from '../features/circuit/sensors'
+import { BUS_SENSORS, isBusSensor } from '../features/circuit/bus-sensors'
+import { createBusSensor } from '../features/execution/i2c-sensors'
 import { createDisplay, displayLines, displaySummary } from '../features/execution/i2c'
 import { CHALLENGES } from '../features/lessons/challenges'
 import { fromWokwiDiagram } from '../features/project/wokwi'
@@ -148,7 +150,7 @@ async function simulate(project: ProjectContent, build: BuildResult, options: Ru
   if (project.boardId === 'uno') {
     if (!build.artifact?.content) return { ...none, check: { name: 'Simulation', status: 'unavailable', summary: 'The build produced no firmware to run', details: [] } }
     const specs = displaySpecs(circuit, 'uno'), screens = specs.map(createDisplay)
-    const engine = new UnoEngine(build.artifact.content, screens)
+    const engine = new UnoEngine(build.artifact.content, screens, busSensorSpecs(circuit, 'uno', controls).map(createBusSensor))
     for (const [pin, high] of Object.entries(inputs)) engine.input(Number(pin), high)
     for (const [channel, volts] of Object.entries(analogInputs(circuit, controls))) engine.analog(Number(channel), volts)
     for (const { trig, echo, cm } of rangers(circuit, controls)) engine.ranger(trig, echo, cm)
@@ -191,8 +193,14 @@ export async function runProject(bundle: unknown, options: RunOptions, deps: Dep
   for (const [key, reading] of Object.entries(options.sensors || {})) {
     const [id, quantity] = key.split(':')
     const part = project.circuit?.parts.find(p => p.id === id)
-    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion, distance or DHT sensor with that id`)
-    if (quantity !== undefined && (quantity !== 'humidity' || !isClimate(part.kind))) throw new UsageError(`--sensor ${key}: only a DHT11 or DHT22 takes a second reading, written <part>:humidity=<percent>`)
+    if (part && isBusSensor(part.kind)) {
+      const spec = BUS_SENSORS[part.kind], q = spec.quantities.find(q => q.key === (quantity ?? ''))
+      if (!q) throw new UsageError(`--sensor ${key}: the ${spec.name} takes ${spec.quantities.map(q => q.key ? `<part>:${q.key}` : '<part>').join(', ')}`)
+      if (!(reading >= q.min && reading <= q.max)) throw new UsageError(`--sensor ${key} must be between ${q.min} and ${q.max} ${q.unit}`)
+      continue
+    }
+    if (!part || !isSensor(part.kind)) throw new UsageError(`--sensor ${id}: the circuit has no light, temperature, motion, distance, DHT, BME280 or MPU-6050 sensor with that id`)
+    if (quantity !== undefined && (quantity !== 'humidity' || !isClimate(part.kind))) throw new UsageError(`--sensor ${key}: only a DHT11, DHT22, BME280 or MPU-6050 takes a second reading, such as <part>:humidity=<percent>`)
     if (quantity === 'humidity' && isClimate(part.kind)) {
       const range = HUMIDITY[part.kind]
       if (!(reading >= range.min && reading <= range.max)) throw new UsageError(`--sensor ${key} must be between ${range.min} and ${range.max} %`)

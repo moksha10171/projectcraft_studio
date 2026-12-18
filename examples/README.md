@@ -39,7 +39,18 @@ project catalog. They have no invented ratings, views or download counts.
   sensor's sliders in Studio, or with `--sensor air=30 --sensor air:humidity=70`. Needs
   `arduino-cli lib install "DHT sensor library@1.4.7" "Adafruit Unified Sensor@1.2.0"`.
 
-The two display examples and the three sensor examples are Wokwi project folders: each has a `diagram.json` with its circuit, which
+- **Arduino BME280:** a weather station. Uno with a BME280 module on the I2C bus at 0x76: VCC to 5V, GND to GND, SDA to
+  A4 and SCL to A5. Every second it prints the temperature, humidity and air pressure; the built-in LED comes on below
+  1000 hPa, when rain is likely. Set the readings with the sensor's three sliders in Studio, or with
+  `--sensor env=30 --sensor env:humidity=65 --sensor env:pressure=990`. Wokwi has no BME280, so this example is a
+  ProjectCraft bundle (`arduino-bme280.projectcraft.json`), which Studio's Import and `pnpm projectcraft run` both read.
+  Needs `arduino-cli lib install "Adafruit BME280 Library@2.3.0"`, which also installs Adafruit BusIO and Unified Sensor.
+- **Arduino MPU-6050:** a tilt alarm. Uno with an MPU-6050 module on the I2C bus at 0x68, wired the same way. Five times a
+  second it works out the pitch and roll from the accelerometer and prints them; the built-in LED comes on past 30°.
+  Tilt it with the sensor's pitch and roll sliders in Studio, or with `--sensor imu=-20 --sensor imu:roll=45`. Needs
+  `arduino-cli lib install "Adafruit MPU6050@2.2.9"`.
+
+The two display examples and the sensor examples other than the BME280 are Wokwi project folders: each has a `diagram.json` with its circuit, which
 Studio's Import (choose `diagram.json` and `sketch.ino` together) and `pnpm projectcraft run` both read.
 They are not in the Studio catalog yet.
 

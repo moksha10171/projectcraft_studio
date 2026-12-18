@@ -22,6 +22,8 @@ export const PART_CATALOG: PartInfo[] = [
   { kind: 'distance', label: 'Distance Sensor', category: 'Sensors', value: '400 cm', keywords: 'ultrasonic hc-sr04 range sonar' },
   { kind: 'dht11', label: 'DHT11 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather dht' },
   { kind: 'dht22', label: 'DHT22 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather am2302 dht' },
+  { kind: 'bme280', label: 'BME280 Sensor', category: 'Sensors', value: '0x76', keywords: 'temperature humidity pressure barometer weather altitude i2c bosch' },
+  { kind: 'mpu6050', label: 'MPU-6050 Sensor', category: 'Sensors', value: '0x68', keywords: 'accelerometer gyroscope tilt imu motion gy-521 i2c' },
   { kind: 'resistor', label: 'Resistor', category: 'Passive', value: '330 Ω', keywords: 'ohm' },
 ]
 export const PART_INFO = Object.fromEntries(PART_CATALOG.map(info => [info.kind, info])) as Record<PartKind, PartInfo>
@@ -54,6 +56,8 @@ const NOTES: Record<PartKind, string> = {
   distance: 'A pulse of 10 µs or more on TRIG sets ECHO high for 58 µs per centimetre on its slider.',
   dht11: 'Answers on SDA with the temperature and humidity on its sliders when the board holds SDA low for 18 ms. Wire VCC and GND.',
   dht22: 'Answers on SDA with the temperature and humidity on its sliders when the board holds SDA low for 1 ms. Wire VCC and GND.',
+  bme280: 'Reports the temperature, humidity and pressure on its sliders over I2C. Put 0x77 in Value if SDO is high.',
+  mpu6050: 'Reports the tilt on its sliders over I2C, held still. Wire AD0 to 5V for address 0x69.',
   resistor: 'An LED still lights through one resistor. Its value is not used in the simulation.',
 }
 
@@ -66,6 +70,8 @@ const PI_REASON: Partial<Record<PartKind, string>> = {
   oled: 'I2C is not simulated on the Raspberry Pi yet, so the screen stays blank.',
   dht11: 'Its timed signal is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
   dht22: 'Its timed signal is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
+  bme280: 'I2C is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
+  mpu6050: 'I2C is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
 }
 
 export interface Simulation { simulated: boolean; note: string }
