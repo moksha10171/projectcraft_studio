@@ -67,3 +67,17 @@ export function fitView(pinCount: number, circuit: Pick<Circuit, 'parts'>): { x:
   const bottom = Math.max(boardBottom(pinCount) + 20, ...circuit.parts.map(p => p.y + PART_HEIGHT + 44))
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
+
+export const MIN_ZOOM = 0.4, MAX_ZOOM = 2
+
+/** The canvas zoom limited to its range and rounded, so steps land on whole percents. */
+export const clampZoom = (zoom: number) => +Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)).toFixed(2)
+
+/**
+ * Zooms the diagram so the point under the anchor stays put. The content is drawn as scale(zoom) translate(offset),
+ * so a view point s shows diagram point s / zoom − offset; keeping that fixed gives the new offset.
+ */
+export function zoomAbout(zoom: number, offset: Point, anchor: Point, next: number): { zoom: number; offset: Point } {
+  const to = clampZoom(next)
+  return { zoom: to, offset: { x: offset.x + anchor.x / to - anchor.x / zoom, y: offset.y + anchor.y / to - anchor.y / zoom } }
+}

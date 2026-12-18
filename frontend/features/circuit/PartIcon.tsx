@@ -8,3 +8,9 @@ export function PartIcon({ kind, size = 16 }: { kind: PartKind; size?: number })
   const Icon = ICONS[kind]
   return <span className="part-icon" data-category={PART_INFO[kind].category} aria-hidden="true"><Icon size={size} /></span>
 }
+
+/** The same icon drawn inside the circuit diagram, 14 units square at x, y, above a part's name and tinted by its tray group. */
+export function PartGlyph({ kind, x, y }: { kind: PartKind; x: number; y: number }) {
+  const Icon = ICONS[kind]
+  return <Icon x={x} y={y} width={14} height={14} strokeWidth={2.25} className="part-glyph" data-category={PART_INFO[kind].category} aria-hidden="true" />
+}

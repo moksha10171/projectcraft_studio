@@ -198,6 +198,8 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .canvas-area{position:relative;flex:1;min-height:300px;display:flex;overflow:hidden}
 .circuit-canvas{flex:1;width:100%;height:100%;min-height:300px;touch-action:none}
 .circuit-canvas.wiring,.circuit-canvas.wiring *{cursor:crosshair}
+.workbench .circuit-canvas:focus-visible{outline-offset:-2px}
+.part-glyph{color:var(--part-tone);pointer-events:none}
 .canvas-dots{color:var(--wb-muted);opacity:.22;cursor:grab}
 .board-body{fill:#214d43;stroke:#6b9e86;stroke-width:1.5}
 .board-usb{fill:#b5bdb6;stroke:#dce6d6}
@@ -291,11 +293,11 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .workbench .tray-tile:hover:not(:disabled){border-color:var(--wb-accent);background:var(--wb-raised)}
 .tray-empty,.drawer-empty{font-size:var(--t-sm);color:var(--wb-muted)}
 .part-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;border-radius:var(--r);background:color-mix(in srgb,var(--part-tone) 18%,transparent);color:var(--part-tone)}
-.part-icon[data-category=Inputs]{--part-tone:var(--plot-1)}
-.part-icon[data-category=Outputs]{--part-tone:var(--plot-2)}
-.part-icon[data-category=Displays]{--part-tone:var(--plot-7)}
-.part-icon[data-category=Sensors]{--part-tone:var(--plot-3)}
-.part-icon[data-category=Passive]{--part-tone:var(--wb-muted)}
+:is(.part-icon,.part-glyph)[data-category=Inputs]{--part-tone:var(--plot-1)}
+:is(.part-icon,.part-glyph)[data-category=Outputs]{--part-tone:var(--plot-2)}
+:is(.part-icon,.part-glyph)[data-category=Displays]{--part-tone:var(--plot-7)}
+:is(.part-icon,.part-glyph)[data-category=Sensors]{--part-tone:var(--plot-3)}
+:is(.part-icon,.part-glyph)[data-category=Passive]{--part-tone:var(--wb-muted)}
 .circuit-drawer{position:absolute;top:var(--s3);right:var(--s3);bottom:64px;z-index:6;width:300px;max-width:calc(100% - 24px);display:flex;flex-direction:column;gap:var(--s4);padding:var(--s4);border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-panel);box-shadow:0 12px 32px #0004;overflow-y:auto;overscroll-behavior:contain}
 .circuit-drawer>header>svg{color:var(--wb-muted)}
 .drawer-fields{display:flex;flex-direction:column;gap:var(--s3)}

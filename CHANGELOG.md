@@ -29,6 +29,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - All 11 examples are in the catalog: the LCD, OLED, light and temperature, distance, DHT22, BME280 and MPU-6050 examples join the first four. Open in Studio brings each one's circuit along (read from its Wokwi `diagram.json` with the same code as Import, or from the BME280's bundle) and declares the libraries it needs, so Compile names any that are missing.
 
 ### Changed
+- Circuit builder: Zoom In and Zoom Out keep the middle of the view in place instead of zooming towards the top left. Ctrl/⌘ with the scroll wheel, or a trackpad pinch, zooms about the pointer, and + and − zoom while the canvas has focus. Delete or Backspace removes the selected part with its wires, or the selected wire, with the same Restore notice as Remove Part. Part cards show their icon above the name; cards keep their size, so saved layouts are unchanged.
 - The Studio sidebar ends with the project files, without the source-code link block, and the missing-compiler notice no longer points to it.
 - The public pages no longer link to GitHub or call ProjectCraft open source: the footer, home page, example pages and Docs drop those links and sections. The license is still stated on the Terms page.
 - Removed the unused `react-syntax-highlighter` package and pinned `next-themes` to an exact version.

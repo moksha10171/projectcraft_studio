@@ -42,7 +42,7 @@ before you review them. Designed for students, educators and makers.
   its pitch and can play it. An LCD or OLED on A4 and A5 shows its text or pixels. Wires are coloured by role and the view fits the
   circuit.
 - **Circuit and wiring check:** parts (LED, resistor, button, potentiometer, servo,
-  passive buzzer, relay module, joystick, rotary encoder, I2C LCD and OLED, light, temperature, motion and ultrasonic distance sensors, DHT11 and DHT22, the I2C BME280 and MPU-6050, and gas, flame, sound, soil moisture and rain modules) joined by named nets, with a keyboard-accessible inspector. The wiring check compares
+  passive buzzer, relay module, joystick, rotary encoder, I2C LCD and OLED, light, temperature, motion and ultrasonic distance sensors, DHT11 and DHT22, the I2C BME280 and MPU-6050, and gas, flame, sound, soil moisture and rain modules) joined by named nets, with a keyboard-accessible inspector. Each part card shows its icon; Delete or Backspace removes the selected part or wire (Restore brings it back), and the zoom buttons, the + and − keys and Ctrl/⌘ with the wheel or a pinch zoom without losing your place. The wiring check compares
   the pins the sketch uses with the connections and flags unconnected pins, LEDs
   without resistors, floating inputs, unpowered servos, `analogWrite` on non-PWM
   pins, displays off the I2C pins or at a different address from the sketch, unpowered sensors, an analog sensor

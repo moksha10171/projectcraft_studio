@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { disconnect, nearestTerminal, terminalName, wiredTo } from '../features/circuit/wiring'
+import { disconnect, nearestTerminal, removePart, removeWire, terminalName, wiredTo } from '../features/circuit/wiring'
 import { newPart, partSimulation, searchParts } from '../features/circuit/parts'
 import { connect } from '../features/circuit/graph'
 import type { Circuit } from '../features/project/types'
@@ -52,4 +52,16 @@ test('the inspector says plainly what each board simulates', () => {
   assert.equal(partSimulation('lcd', pi).simulated, false)
   assert.equal(partSimulation('distance', pi).simulated, true)
   assert.equal(partSimulation('led', mega).simulated, false)
+})
+
+test('removing a part takes its wire ends with it, and a wire it leaves with one end goes too', () => {
+  const circuit: Circuit = {
+    parts: [{ id: 'led_1', kind: 'led', label: 'LED', x: 400, y: 100, value: '' }, { id: 'r_1', kind: 'resistor', label: 'Resistor', x: 400, y: 200, value: '220 Ω' }],
+    nets: [{ id: 'n1', label: 'Signal', terminals: ['board:D13', 'led_1:A'] }, { id: 'n2', label: 'Ground', terminals: ['led_1:K', 'r_1:1', 'board:GND'] }],
+  }
+  const after = removePart(circuit, 'led_1')
+  assert.deepEqual(after.parts.map(p => p.id), ['r_1'])
+  assert.deepEqual(after.nets, [{ id: 'n2', label: 'Ground', terminals: ['r_1:1', 'board:GND'] }])
+  assert.deepEqual(removeWire(circuit, 'n1').nets.map(n => n.id), ['n2'])
+  assert.equal(removeWire(circuit, 'n1').parts, circuit.parts, 'parts stay as they were')
 })

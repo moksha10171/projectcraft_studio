@@ -244,6 +244,16 @@ try {
     await page.getByText('Removed LED and its connections.').waitFor()
     await page.getByRole('button', { name: 'Restore', exact: true }).click()
     await led.waitFor()
+    // Delete on a focused part removes it the same way, and focus goes back to the canvas.
+    await led.focus()
+    await page.keyboard.press('Delete')
+    await page.getByText('Removed LED and its connections.').waitFor()
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('circuit-canvas')), true, 'focus returns to the canvas after Delete')
+    // + zooms while the canvas has focus; the toolbar shows the new level.
+    await page.keyboard.press('+')
+    await page.locator('.zoom-level', { hasText: '115%' }).waitFor()
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await led.waitFor()
   }
 
   // Raspberry Pi Python: simulated RPi.GPIO/gpiozero on a virtual clock, with the same analyzer and circuit view.

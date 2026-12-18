@@ -1,12 +1,12 @@
 'use client'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cable, Info, Minus, Plus, RotateCcw, RotateCw, Scan, Volume2, VolumeX } from 'lucide-react'
 import type { Board, Circuit, Part } from '../project/types'
 import { busSensorWiring, connect, displayWiring, ledDrives, sensorSupplies, signalDrives } from './graph'
 import { describeHumidity, humidityKey, humidityOf, humidityReading, humiditySlider, isClimate, isModule, isSensor, MODULES, motionSeen, readingOf, SENSORS, sensorReading, sliderOf, type ClimateKind, type ModuleKind, type SliderSensor } from './sensors'
 import { encoderSteps, stickOf, verticalKey } from './controls'
 import { BUS_SENSORS, busReadingOf, busReadings, busSlider, isBusSensor, quantityKey, type Quantity } from './bus-sensors'
-import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, boardBottom, fitView, netRoles, terminalPositions as layoutTerminals, wirePath } from './layout'
+import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, boardBottom, fitView, netRoles, terminalPositions as layoutTerminals, wirePath, zoomAbout, type Point } from './layout'
 import { BuzzerBadge, DisplayScreen, ServoBadge, busStatus, displayStatus, handStatus, relayStatus, sensorStatus, signalStatus } from './PartVisuals'
 import type { DisplayState } from '../execution/i2c'
 import { useBuzzerSound } from './useBuzzerSound'
@@ -14,7 +14,8 @@ import type { Timing } from '../execution/pulses'
 import { CircuitDrawer, type DrawerView } from './CircuitDrawer'
 import { PART_DRAG_TYPE, PartTray } from './PartTray'
 import { newPart, type PartKind } from './parts'
-import { nearestTerminal, terminalName } from './wiring'
+import { nearestTerminal, removePart, removeWire, terminalName } from './wiring'
+import { PartGlyph } from './PartIcon'
 
 interface Props { circuit: Circuit; board: Board; states: Record<string, number>; levels: Record<string, number>; timing: Timing; timeUs: number; onChange: (circuit: Circuit) => void; onButton: (id: string, pressed: boolean) => void; /** Each part's live control by id: a potentiometer's position (0–1), a sensor's reading (lux, °C). */ controls: Record<string, number>; onControl: (id: string, value: number) => void; running: boolean; displays?: Record<string, DisplayState> }
 /** How close, in diagram units, a dragged wire must come to a pin to snap onto it. */
@@ -72,12 +73,39 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
     setTray(false)
     announce(`${part.label} added. Drag from its pins to wire it.`)
   }
-  /** Diagram units (before zoom and pan) under a screen point. */
-  const toDiagram = (clientX: number, clientY: number) => {
+  /** View units (the svg's viewBox, before zoom and pan) under a screen point. */
+  const viewPoint = (clientX: number, clientY: number): Point => {
     const matrix = svg.current?.getScreenCTM()?.inverse()
     if (!matrix) return { x: 0, y: 0 }
     const p = new DOMPoint(clientX, clientY).matrixTransform(matrix)
-    return { x: p.x / zoom - offset.x, y: p.y / zoom - offset.y }
+    return { x: p.x, y: p.y }
+  }
+  /** Diagram units (before zoom and pan) under a screen point. */
+  const toDiagram = (clientX: number, clientY: number) => { const p = viewPoint(clientX, clientY); return { x: p.x / zoom - offset.x, y: p.y / zoom - offset.y } }
+  /** Zooms keeping the anchor (view units) still; the toolbar and keys anchor on the middle of the view. */
+  const zoomTo = (next: number, anchor: Point = { x: view.x + view.width / 2, y: view.y + view.height / 2 }) => { const z = zoomAbout(zoom, offset, anchor, next); setZoom(z.zoom); setOffset(z.offset) }
+  // Ctrl or ⌘ with the wheel, and a trackpad pinch (sent as a wheel with Ctrl), zooms about the pointer. The listener is not passive so the page does not zoom too.
+  useEffect(() => {
+    const element = svg.current
+    if (!element) return
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      const delta = Math.max(-50, Math.min(50, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY))
+      zoomTo(zoom * Math.exp(-delta * 0.01), viewPoint(event.clientX, event.clientY))
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  })
+  /** Delete or Backspace on the canvas: the focused part, else the selected wire, else the selected part. Focus goes back to the canvas. */
+  const removeSelection = (target: Element) => {
+    const focused = target.closest('.circuit-part')?.getAttribute('data-part'), id = focused ?? (selectedNet ? null : selectedPart)
+    if (id) { const part = circuit.parts.find(p => p.id === id); if (!part) return false; onChange(removePart(circuit, id)); announce(`${part.label} removed`) }
+    else if (selectedNet) { onChange(removeWire(circuit, selectedNet.id)); announce('Wire deleted') }
+    else return false
+    setDrawer(null)
+    svg.current?.focus({ preventScroll: true })
+    return true
   }
   const point = (event: React.PointerEvent) => { const p = toDiagram(event.clientX, event.clientY); return { x: p.x + offset.x, y: p.y + offset.y } }
   const endDrag = () => { drag.current = null; setDragging(false) }
@@ -89,8 +117,18 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
   }
 
   return <div className="circuit-workspace">
-    <div className="canvas-area" onKeyDown={event => { if (event.key !== 'Escape') return; if (wire) setWire(null); else if (tray) setTray(false); else if (shownDrawer) setDrawer(null); else return; event.stopPropagation() }} onDragOver={event => { if (event.dataTransfer.types.includes(PART_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }} onDrop={event => { const kind = event.dataTransfer.getData(PART_DRAG_TYPE) as PartKind; if (!kind) return; event.preventDefault(); addPart(kind, toDiagram(event.clientX, event.clientY)) }}>
-      <svg ref={svg} className={`circuit-canvas${wire ? ' wiring' : ''}`} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} aria-label={`${board.name} circuit diagram`} onPointerMove={event => {
+    <div className="canvas-area" onKeyDown={event => {
+      if (event.key === 'Escape') { if (wire) setWire(null); else if (tray) setTray(false); else if (shownDrawer) setDrawer(null); else return; event.stopPropagation(); return }
+      // The rest only while the canvas itself has focus, so typing in a field or the tray never zooms or deletes.
+      const target = event.target as Element
+      if (!svg.current?.contains(target) || event.ctrlKey || event.metaKey || event.altKey || wire) return
+      if (event.key === '+' || event.key === '=') zoomTo(zoom + .15)
+      else if (event.key === '-' || event.key === '_') zoomTo(zoom - .15)
+      else if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      else if (!removeSelection(target)) return
+      event.preventDefault()
+    }} onDragOver={event => { if (event.dataTransfer.types.includes(PART_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }} onDrop={event => { const kind = event.dataTransfer.getData(PART_DRAG_TYPE) as PartKind; if (!kind) return; event.preventDefault(); addPart(kind, toDiagram(event.clientX, event.clientY)) }}>
+      <svg ref={svg} tabIndex={-1} className={`circuit-canvas${wire ? ' wiring' : ''}`} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} aria-label={`${board.name} circuit diagram`} onPointerMove={event => {
         if (wire) {
           const at = toDiagram(event.clientX, event.clientY), start = terminalPositions[wire.from]
           setWire({ ...wire, at, target: nearestTerminal(terminalPositions, at, SNAP / zoom, wire.from), moved: wire.moved || Math.hypot(at.x - start.x, at.y - start.y) > 4 })
@@ -125,7 +163,7 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
             const shown = live?.text ?? (level !== null ? `${drives[part.id].pin} · ${Math.round(level * 100)} % on` : part.value || part.kind)
             // The accessible name starts with the visible text, then says what the part is doing.
             const doing = live?.description ?? (level !== null ? `On ${Math.round(level * 100)} % of the time, driven by ${drives[part.id].pin}` : '')
-            return <g key={part.id} className={`circuit-part${selectedPart === part.id ? ' selected' : ''}`} tabIndex={0} role="button" aria-pressed={selectedPart === part.id} aria-label={`${part.label} ${shown}.${doing ? ` ${doing}.` : ''} Enter opens its settings, arrow keys move it`} onKeyDown={event => {
+            return <g key={part.id} data-part={part.id} className={`circuit-part${selectedPart === part.id ? ' selected' : ''}`} tabIndex={0} role="button" aria-pressed={selectedPart === part.id} aria-label={`${part.label} ${shown}.${doing ? ` ${doing}.` : ''} Enter opens its settings, arrow keys move it, Delete removes it`} onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setDrawer({ kind: 'part', id: part.id }); return }
               if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
               event.preventDefault()
@@ -133,7 +171,7 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
             }} onPointerDown={event => { if ((event.target as Element).closest('[data-terminal]')) return; const p = point(event); drag.current = { id: part.id, ...p, baseX: part.x, baseY: part.y, moved: false }; setDragging(true); event.currentTarget.setPointerCapture(event.pointerId) }}>
               <rect x={part.x} y={part.y} width="100" height="64" rx="10" className="part-body" />
               {screens[part.id] ? <><text x={part.x + 50} y={part.y + 13} textAnchor="middle" className="part-label">{part.label}</text><DisplayScreen x={part.x + 6} y={part.y + (part.kind === 'lcd' ? 24 : 18)} kind={screens[part.id].kind} height={screens[part.id].height} state={displays[part.id]} /></>
-                : <><text x={part.x + 50} y={part.y + 20} textAnchor="middle" className="part-label">{part.label}</text>{' '}<text x={part.x + 50} y={part.y + 38} textAnchor="middle" className="part-value">{shown}</text></>}
+                : <><PartGlyph kind={part.kind} x={part.x + 43} y={part.y + 8} /><text x={part.x + 50} y={part.y + 36} textAnchor="middle" className="part-label">{part.label}</text>{' '}<text x={part.x + 50} y={part.y + 51} textAnchor="middle" className="part-value">{shown}</text></>}
               {part.kind === 'servo' && <ServoBadge x={part.x + 100} y={part.y} angle={status[part.id]?.angle} />}
               {part.kind === 'buzzer' && <BuzzerBadge x={part.x + 100} y={part.y} active={status[part.id]?.frequency != null} />}
               {part.kind === 'led' && <g aria-hidden="true"><circle cx={part.x + 86} cy={part.y + 14} r="7" className="led-lens" />{(glow(part.id) ?? 0) > 0 && <circle cx={part.x + 86} cy={part.y + 14} r="7" className="led-glow" opacity={0.25 + 0.75 * glow(part.id)!} filter="url(#led-bloom)" />}</g>}
@@ -157,9 +195,9 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
       {shownDrawer && <CircuitDrawer view={shownDrawer} circuit={circuit} board={board} terminals={terminals} problems={Object.fromEntries(Object.entries(screens).map(([id, wiring]) => [id, wiring.problem]))} onChange={onChange} onView={next => { setDrawer(next); if (next) setTray(false) }} onAnnounce={announce} />}
 
       <div className="canvas-toolbar" role="toolbar" aria-label="Canvas">
-        <button type="button" className="icon-button" title="Zoom Out" aria-label="Zoom Out" onClick={() => setZoom(z => Math.max(.4, +(z - .15).toFixed(2)))}><Minus size={15} /></button>
+        <button type="button" className="icon-button" title="Zoom Out" aria-label="Zoom Out" onClick={() => zoomTo(zoom - .15)}><Minus size={15} /></button>
         <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)}%</span>
-        <button type="button" className="icon-button" title="Zoom In" aria-label="Zoom In" onClick={() => setZoom(z => Math.min(2, +(z + .15).toFixed(2)))}><Plus size={15} /></button>
+        <button type="button" className="icon-button" title="Zoom In" aria-label="Zoom In" onClick={() => zoomTo(zoom + .15)}><Plus size={15} /></button>
         <button type="button" title="Reset zoom and position" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); setFitted({ key: viewKey, view: fitView(pinNames.length, circuit) }) }}><Scan size={15} />Fit to View</button>
         <span className="toolbar-divider" aria-hidden="true" />
         <button type="button" aria-pressed={shownDrawer?.kind === 'wires'} onClick={() => setDrawer(d => d?.kind === 'wires' ? null : { kind: 'wires' })}><Cable size={15} />Wires<span className="count">{circuit.nets.length}</span></button>
