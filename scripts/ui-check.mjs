@@ -48,7 +48,7 @@ function inspect({ checkTitles }) {
     if (!bare || /[a-z][A-Z]|\d|\.[a-z]+$|_/.test(bare) || !/^[a-z]/.test(bare)) return true
     return index > 0 && minor.has(bare)
   })
-  const selectors = ['button:not(.file-item):not(.diagnostic):not(.link-button)', '[data-slot=button]', '[role=tab]', 'summary', '.field > span:first-child', '.rail-heading', 'th', 'legend', '.template-card strong']
+  const selectors = ['button:not(.file-item):not(.link-button)', '[data-slot=button]', '[role=tab]', 'summary', '.field > span:first-child', '.rail-heading', 'th', 'legend', '.template-card strong']
   if (checkTitles) selectors.push('h1', 'h2', 'h3', 'nav a')
   else selectors.push('.workbench h1', '.workbench h2', '.workbench h3')
   for (const el of document.querySelectorAll(selectors.join(','))) {
@@ -94,7 +94,13 @@ try {
       await page.getByRole('tab', { name: tab }).click(); await check(page, `${width} studio ${tab}`, { checkTitles: false })
     }
     if (narrow) { await page.getByRole('button', { name: 'Open Workspace Navigation' }).click(); await check(page, `${width} studio navigation`, { checkTitles: false }); await page.keyboard.press('Escape') }
-    await page.getByRole('button', { name: 'Assistant', exact: true }).click()
+    // Phones reach the Assistant, Settings and the board through the More sheet.
+    const more = async item => { await page.getByRole('button', { name: 'More Actions' }).click(); await page.getByRole('menuitem', { name: item }).click() }
+    if (narrow) {
+      await page.getByRole('button', { name: 'More Actions' }).click(); await check(page, `${width} more sheet`, { checkTitles: false })
+      await page.getByRole('menuitem', { name: /^Board/ }).click(); await check(page, `${width} board sheet`, { checkTitles: false }); await page.keyboard.press('Escape')
+      await more('Assistant')
+    } else await page.getByRole('button', { name: 'Assistant', exact: true }).click()
     await check(page, `${width} assistant`, { checkTitles: false })
     await page.getByRole('button', { name: 'Add Context' }).click()
     await check(page, `${width} add context menu`, { checkTitles: false })
@@ -104,7 +110,7 @@ try {
     await check(page, `${width} providers`, { checkTitles: false })
     await page.getByRole('button', { name: 'Back To Assistant' }).click()
     await page.getByRole('button', { name: 'Close Assistant' }).click()
-    await page.getByRole('button', { name: 'Studio Settings' }).click()
+    if (narrow) await more('Studio Settings'); else await page.getByRole('button', { name: 'Studio Settings' }).click()
     await page.locator('.setup-list, .setup-error').first().waitFor()
     await check(page, `${width} settings with setup`, { checkTitles: false })
     await page.keyboard.press('Escape')

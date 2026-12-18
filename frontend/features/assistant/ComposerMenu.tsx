@@ -35,11 +35,11 @@ export function ComposerMenu({ label, onClose, children }: { label: string; onCl
   </div>
 }
 
-/** One row of a composer menu: an icon, a name, a short line under it and a check when chosen. */
-export function MenuRow({ role, checked, icon, name, detail, disabled, onSelect }: { role: 'menuitemradio' | 'menuitemcheckbox'; checked: boolean; icon: ReactNode; name: string; detail: string; disabled?: boolean; onSelect: () => void }) {
-  return <button type="button" role={role} aria-checked={checked} disabled={disabled} className="composer-menu-row" tabIndex={-1} onClick={onSelect}>
-    <span className="row-icon" aria-hidden="true">{icon}</span>
-    <span className="row-text"><strong>{name}</strong><small>{detail}</small></span>
+/** One row of a composer or Studio menu: an icon, a name, a short line under it and a check when chosen. */
+export function MenuRow({ role, checked = false, icon, name, detail, disabled, onSelect }: { role: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox'; checked?: boolean; icon?: ReactNode; name: string; detail?: string; disabled?: boolean; onSelect: () => void }) {
+  return <button type="button" role={role} aria-checked={role === 'menuitem' ? undefined : checked} disabled={disabled} className="composer-menu-row" tabIndex={-1} onClick={onSelect}>
+    {icon && <span className="row-icon" aria-hidden="true">{icon}</span>}
+    <span className="row-text"><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
     <span className="row-check" aria-hidden="true">{checked && <Check size={18} />}</span>
   </button>
 }

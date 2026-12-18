@@ -6,6 +6,8 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 ## Unreleased
 
 ### Added
+- A compact Studio on phones: one header row with Projects, the project name over its board and save state, Build, Run and More. The More sheet holds Board, Undo, Redo, Assistant, Export Project, Download Open File, Theme, Studio Settings and ProjectCraft Home, and the board opens its own sheet. While you type code only the header, the code and Code Keys stay on screen; the file bar folds into the footer. Wide screens are unchanged.
+- Build problems as cards: each says what went wrong, where, and its fix, with Go To Line for code errors.
 - A new Assistant composer: one box whose text area grows to six lines without a scrollbar, with a plus button, a mode picker and a model picker on its bottom row. The plus button adds the open file, the last build's problems, the newest 50 lines of serial output or the wiring check's findings to the message, shown as removable chips and read again when you send. The mode picker (Explain, Debug, Modify) and Add Context open as a popover on wide screens and a bottom sheet on phones, and work from the keyboard. The model picker opens the AI provider settings, and the header has New Chat. The mode tabs, the context line and the hint under the box are gone.
 - Code Keys on phones: while you type code, a row above the keyboard offers Tab, braces, brackets, parentheses, semicolon, angle brackets, quote, equals and hash, with Done to close the keyboard. Pressing a key keeps the editor focused.
 - Eight new circuit parts: a relay module, an analog joystick, a rotary encoder, and gas (MQ-2), flame, sound, soil moisture and rain sensor modules. Each module has a 0 to 100 % slider that sets its AO voltage and its DO pin. The joystick has Horizontal and Vertical sliders and Press Stick; the encoder has Turn Left, Turn Right and Press Knob, and each click plays real CLK and DT edges, so interrupt-driven encoder code counts it. The relay shows On or Off, with an Active Low value for modules that switch on with LOW. The wiring check knows their pins, the assistant and command-line runner can set them, Wokwi import and export carry the relay, joystick, encoder and gas sensor, and the Raspberry Pi simulation adds gpiozero's `OutputDevice`, `DigitalOutputDevice` and `DigitalInputDevice` for the relay and the modules' DO. Their eight part pages now have Run in Studio, with what each sample shows checked in CI.
@@ -59,6 +61,10 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- A project whose declared library is not installed where the compiler runs now reports Library Not Installed, says the code was not compiled and offers the install command, instead of a raw arduino-cli instruction.
+- Monaco's floating keyboard button no longer covers code on iPhone and iPad.
+- The phone project drawer has a title row with Close, instead of a close button floating on its own row.
+- The status bar says Connected and the project name instead of Local backend and a project id.
 - Studio on phones: fields and the code editor use 16 px text on touch screens, so iPhone Safari no longer zooms in when one is tapped and leaves the page wider than the screen. Studio now shrinks to the space above the on-screen keyboard instead of sliding under it, and Monaco keeps its own styling instead of picking up Studio's field borders.
 - The Assistant opens full screen on phones, with a Back button. The Ctrl+Enter hint is hidden on touch screens.
 - The 404 page has the bottom bar on phones, like the other public pages.

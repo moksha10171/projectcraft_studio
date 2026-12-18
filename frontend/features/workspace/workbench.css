@@ -53,7 +53,7 @@
 .workbench input[type=checkbox]{width:18px;height:18px;accent-color:var(--wb-accent)}
 .workbench :focus-visible{outline:2px solid var(--wb-focus);outline-offset:2px}
 /* Inside scrolling or clipped containers an outward ring would be cut off. */
-.workbench .file-item:focus-visible,.workbench .rail-action:focus-visible,.workbench .results-tabs button:focus-visible,.workbench .run-list>button:focus-visible,.workbench .diagnostic:focus-visible,.workbench .mobile-surfaces button:focus-visible,.workbench .signal-scroll:focus-visible,.workbench .results-resizer:focus-visible,.workbench .result-content:focus-visible,.workbench .assistant-scroll:focus-visible{outline-offset:-2px}
+.workbench .file-item:focus-visible,.workbench .rail-action:focus-visible,.workbench .results-tabs button:focus-visible,.workbench .run-list>button:focus-visible,.workbench .mobile-surfaces button:focus-visible,.workbench .signal-scroll:focus-visible,.workbench .results-resizer:focus-visible,.workbench .result-content:focus-visible,.workbench .assistant-scroll:focus-visible{outline-offset:-2px}
 .workbench summary{display:list-item;min-height:var(--h-sm);padding:var(--s2) 0;border-radius:var(--r-sm)}
 .workbench details{font-size:var(--t-sm);color:var(--wb-muted)}
 
@@ -161,7 +161,8 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .file-form input{width:100%}
 .workbench .file-form button,.workbench .file-actions button{border-color:var(--wb-border)}
 .file-actions{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s2)}
-.workbench .mobile-project-menu,.workbench .mobile-close-rail,.workbench .mobile-rail-backdrop{display:none}
+.workbench .mobile-project-menu,.mobile-rail-title,.workbench .mobile-rail-backdrop{display:none}
+.workbench .phone-board,.workbench .phone-build,.workbench .phone-run,.workbench .phone-more{display:none}
 
 /* ---- Toolbar, editor and status bar ------------------------------------ */
 .workbench-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -189,6 +190,9 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .editor-loading{height:100%;display:flex;align-items:center;justify-content:center;gap:var(--s2);color:var(--wb-muted)}
 .editor-footer{min-height:32px;display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);border-top:1px solid var(--wb-border);font-size:var(--t-xs);color:var(--wb-muted)}
 .workbench .editor-footer button{min-height:28px;margin-left:auto;padding:0 var(--s2);font-size:var(--t-xs)}
+.footer-file{display:none}
+/* Monaco's own floating keyboard button on iPhone and iPad covers code; tapping the code already opens the keyboard. */
+.workbench .iPadShowKeyboard{display:none!important}
 .workbench-status{min-height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:0 var(--s4);border-top:1px solid var(--wb-border);background:var(--wb-panel);font-size:var(--t-xs);color:var(--wb-muted)}
 .workbench-status>span{display:flex;align-items:center;gap:var(--s2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .workbench-status kbd{font:var(--t-xs) var(--mono);padding:0 var(--s1);border:1px solid var(--wb-border);border-radius:var(--r-sm)}
@@ -348,10 +352,16 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .run-status.stale{color:var(--wb-warn)}
 .result-content{flex:1;min-height:0;overflow:auto}
 .empty-result{padding:var(--s5);font-size:var(--t-sm);line-height:1.7;color:var(--wb-muted)}
-.workbench button.diagnostic{width:100%;justify-content:flex-start;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s4);border-radius:0;border-bottom:1px solid var(--wb-border);text-align:left;font-size:var(--t-sm)}
-.diagnostic code{margin-left:auto;white-space:nowrap;font-family:var(--mono);color:var(--wb-muted)}
-.diagnostic-item{border-bottom:1px solid var(--wb-border)}
-.workbench .diagnostic-item>button.diagnostic{border-bottom:0}
+/* Build problems: one card each, plain words first, then the fix and the way to the line. */
+.problem-list{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:var(--s3);list-style:none}
+.problem-card{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-panel)}
+.problem-card.error.library{border-color:color-mix(in srgb,var(--wb-error) 40%,var(--wb-border))}
+.problem-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);font-size:var(--t-xs);color:var(--wb-muted)}
+.problem-title{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-lg);font-weight:700}
+.problem-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border-radius:var(--r);background:var(--wb-raised);color:var(--wb-error)}
+.problem-message{margin:0;font-size:var(--t);line-height:1.6;overflow-wrap:anywhere}
+.problem-card .diagnostic-fix{margin:0;background:var(--wb-bg)}
+.workbench button.problem-jump{align-self:flex-start;gap:var(--s2);min-height:var(--h-sm);padding:0 var(--s3);border-radius:var(--r);font-weight:600}
 .diagnostic-fix{display:grid;gap:var(--s2);margin:0 var(--s4) var(--s3);padding:var(--s3);border:1px solid var(--wb-border);border-radius:var(--r-lg);background:var(--wb-raised);font-size:var(--t-sm);line-height:1.6}
 .fix-command{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .fix-command code{flex:1 1 220px;min-width:0;overflow-x:auto;padding:var(--s1) var(--s2);border:1px solid var(--wb-border);border-radius:var(--r);background:var(--wb-bg);font:var(--t-sm) var(--mono);white-space:nowrap;user-select:all;scrollbar-width:thin}
@@ -654,8 +664,10 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .project-rail{display:none}
   .workbench .mobile-project-menu{display:inline-flex;width:40px;padding:0}
   .project-rail.is-open{display:flex;position:fixed;top:var(--header-h);bottom:0;left:0;z-index:65;width:min(280px,86vw);box-shadow:15px 0 50px #0006}
-  .workbench .project-rail.is-open .mobile-close-rail{display:inline-flex;align-self:flex-end;margin:var(--s2) var(--s2) 0}
-  .project-rail.is-open>.rail-section:first-of-type{padding-top:0}
+  .project-rail.is-open .mobile-rail-title{display:flex;align-items:center;flex-shrink:0;height:52px;padding:0 var(--s1) 0 var(--s4);border-bottom:1px solid var(--wb-border)}
+  .mobile-rail-title h2{flex:1;margin:0;font-size:var(--t-lg);font-weight:700}
+  .mobile-rail-title+.rail-section>.rail-heading{display:none}
+  .workbench .mobile-rail-title button{width:44px;min-height:44px;padding:0}
   .workbench .mobile-rail-backdrop{display:block;position:fixed;inset:var(--header-h) 0 0;z-index:64;border-radius:0;background:#0008}
   .workbench .mobile-rail-backdrop:hover{background:#0008}
   .workbench-toolbar{flex-wrap:wrap;gap:var(--s2);padding:var(--s2)}
@@ -695,6 +707,21 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .signal-svg,.plot-frame{min-width:1000px}
   .workbench .header-actions>button.icon-button{border-color:var(--wb-border)}
   .run-list>button>span:nth-child(3){display:none}
+  /* The file bar folds into the footer, so code starts right under the tabs. */
+  .code-surface>.surface-title,.footer-encoding{display:none}
+  .footer-file{display:inline;color:var(--wb-text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* One header row: Projects, the name over its board and save state, Build, Run and More. */
+  .workbench-header{gap:var(--s1);padding:0 var(--s1)}
+  .workbench-brand,.workbench-toolbar{display:none}
+  .project-name{justify-content:center;gap:0}
+  .workbench .project-name input{min-height:24px;padding:0 var(--s1);font-weight:700}
+  .workbench .phone-board{display:inline-flex;align-self:flex-start;gap:6px;max-width:100%;min-height:20px;padding:0 var(--s1);border:0;border-radius:var(--r-sm);background:transparent;font-size:var(--t-sm);font-weight:400;color:var(--wb-muted);white-space:nowrap}
+  .workbench .phone-board:hover:not(:disabled){background:var(--wb-raised);color:var(--wb-text)}
+  .phone-board>span{overflow:hidden;text-overflow:ellipsis}
+  .phone-board .dot{flex-shrink:0;width:3px;height:3px;border-radius:50%;background:currentColor}
+  .header-actions>button:not(.phone-build):not(.phone-run):not(.phone-more),.header-actions>.export-menu{display:none}
+  .workbench .header-actions>.phone-build,.workbench .header-actions>.phone-run{display:inline-flex;width:auto;gap:6px;padding:0 var(--s3);font-weight:600}
+  .workbench .header-actions>.phone-more{display:inline-flex;border-color:transparent}
 }
 
 /* Touch screens get taller controls, and 16px fields so iPhone does not zoom in on tap. */
@@ -746,4 +773,5 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .workbench .code-keys>div>button{flex-shrink:0;min-width:40px;min-height:36px;padding:0 var(--s3);border:1px solid var(--wb-border);background:var(--wb-raised);font:500 15px var(--mono)}
   .workbench .code-keys>button{flex-shrink:0;min-height:36px;color:var(--wb-accent);font-weight:600}
   .workbench.is-typing .editor-footer{display:none}
+  .workbench.is-typing .mobile-surfaces{display:none}
 }
