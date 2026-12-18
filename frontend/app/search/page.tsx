@@ -65,28 +65,31 @@ export default function SearchPage() {
   }, [])
 
   // Search with debounce
+  // The search runs on the cleaned words, so "led  blink " and "led blink" ask the same thing.
+  const term = cleanName(query)
   useEffect(() => {
-    if (!query.trim()) {
+    if (!term) {
       setSearchResults([])
       return
     }
 
+    // A slow answer to an earlier query must not replace the answer to this one.
+    let current = true
     const timer = setTimeout(async () => {
       setIsSearching(true)
       try {
-        const res = await fetchProjects({ search: query, limit: 20 })
-        if (res.success) {
-          setSearchResults(res.data)
-        }
+        const res = await fetchProjects({ search: term, limit: 20 })
+        if (current) setSearchResults(res.success ? res.data : [])
       } catch {
-        // Search failed - silently handle, user sees no results
+        // The search failed: show no results rather than the previous query's.
+        if (current) setSearchResults([])
       } finally {
-        setIsSearching(false)
+        if (current) setIsSearching(false)
       }
     }, 300)
 
-    return () => clearTimeout(timer)
-  }, [query])
+    return () => { current = false; clearTimeout(timer) }
+  }, [term])
 
   // Save search to recent
   const saveSearch = (value: string) => {
@@ -106,15 +109,15 @@ export default function SearchPage() {
   const removeRecentSearch = (term: string) => {
     const updated = recentSearches.filter((s) => s !== term)
     setRecentSearches(updated)
-    localStorage.setItem("recentSearches", JSON.stringify(updated))
+    safeLocalStorage.setJSON("recentSearches", updated)
   }
 
   // Filter categories based on query
   const matchedCategories = useMemo(() => {
-    if (!query.trim()) return []
-    const lowerQuery = query.toLowerCase()
+    if (!term) return []
+    const lowerQuery = term.toLowerCase()
     return categories.filter((c) => c.name.toLowerCase().includes(lowerQuery))
-  }, [query, categories])
+  }, [term, categories])
 
   // Quick categories for suggestions
   const quickCategories = categories.slice(0, 6)
@@ -197,7 +200,7 @@ export default function SearchPage() {
                         <span className="font-semibold text-foreground">
                           {searchResults.length + matchedCategories.length}
                         </span>{" "}
-                        results for &quot;{query}&quot;
+                        results for &quot;{term}&quot;
                       </>
                     )}
                   </p>

@@ -128,7 +128,7 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setDrawer({ kind: 'part', id: part.id }); return }
               if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
               event.preventDefault()
-              onChange({ ...circuit, parts: circuit.parts.map(p => p.id === part.id ? { ...p, x: Math.max(0, p.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0)), y: Math.max(0, p.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0)) } : p) })
+              onChange({ ...circuit, parts: circuit.parts.map(p => p.id === part.id ? { ...p, x: Math.max(0, Math.min(3800, p.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0))), y: Math.max(0, Math.min(3800, p.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0))) } : p) })
             }} onPointerDown={event => { if ((event.target as Element).closest('[data-terminal]')) return; const p = point(event); drag.current = { id: part.id, ...p, baseX: part.x, baseY: part.y, moved: false }; setDragging(true); event.currentTarget.setPointerCapture(event.pointerId) }}>
               <rect x={part.x} y={part.y} width="100" height="64" rx="10" className="part-body" />
               {screens[part.id] ? <><text x={part.x + 50} y={part.y + 13} textAnchor="middle" className="part-label">{part.label}</text><DisplayScreen x={part.x + 6} y={part.y + (part.kind === 'lcd' ? 24 : 18)} kind={screens[part.id].kind} height={screens[part.id].height} state={displays[part.id]} /></>

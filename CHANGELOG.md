@@ -55,6 +55,8 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- Search ignores stray spaces, never shows an older query's results over a newer one's, and shows nothing (not the last results) when a search fails. Removing a recent search works with browser storage blocked.
+- The Bookmark button works when browser storage is full or blocked, and arrow keys keep a part inside the circuit area, as dragging does.
 - The Serial Monitor, Serial Plotter, command-line runner and MCP server show text a sketch prints in UTF-8, such as °, é or an emoji, as the Arduino IDE does. Each byte used to show as its own character.
 - Uno simulation: a pin set to `INPUT_PULLUP` with nothing connected now reads HIGH, as on the chip. Before, it read LOW, so a button sketch with no button wired saw it as pressed.
 - A Uno sketch that uses `Wire` (I2C) no longer stops forever at its first transfer in the simulator: the TWI peripheral is now emulated, and an address with no device is not acknowledged, as on real hardware.

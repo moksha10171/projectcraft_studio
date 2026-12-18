@@ -8,16 +8,18 @@ const STORAGE_KEY = 'projectcraft_bookmarks'
 function loadAll(): Record<BookmarkType, Bookmark[]> {
   if (typeof window === 'undefined') return { project: [], resource: [] }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { project: [], resource: [] }
-    return JSON.parse(raw)
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    // Anything but the saved shape (another app's value, a hand edit) starts the bookmarks afresh.
+    const list = (key: BookmarkType) => parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>)[key]) ? (parsed as Record<BookmarkType, Bookmark[]>)[key] : []
+    return { project: list('project'), resource: list('resource') }
   } catch {
     return { project: [], resource: [] }
   }
 }
 
 function saveAll(data: Record<BookmarkType, Bookmark[]>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  // Storage can be full or blocked (private browsing): the bookmark then lasts for this page only.
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)) } catch { /* Kept in memory. */ }
 }
 
 export function useProjectCraftBookmarks(type: BookmarkType) {
