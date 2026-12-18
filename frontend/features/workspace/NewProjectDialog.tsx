@@ -14,7 +14,7 @@ export const TEMPLATES = [
   { id: 'empty', title: 'Empty Project', text: 'Start from nothing', icon: FileCode2 },
 ] as const
 
-export const COMPILER_HELP = 'Arduino compiler not found, so Arduino sketches cannot be built here yet. Install arduino-cli (see Source and Setup), or use a Raspberry Pi project, which runs without it.'
+export const COMPILER_HELP = 'Arduino compiler not found, so Arduino sketches cannot be built here yet. Install arduino-cli (Check Setup in Settings gives the command), or use a Raspberry Pi project, which runs without it.'
 
 /** A readable default name that does not repeat one already in use. */
 export function suggestName(title: string, existing: string[]): string {

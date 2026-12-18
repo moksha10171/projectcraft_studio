@@ -471,7 +471,7 @@ export default function Workbench() {
           {project && <ConfirmButton key={project.id} className="rail-action" label="Delete Project" confirmLabel="Confirm Delete" accessibleName={project.name} icon={<Trash2 size={15} />} disabled={building} onConfirm={() => void removeProject()} />}
         </div>
         <FileSection key={project?.id} draft={draft} activeFile={currentFile?.name} onOpen={name => { setActiveFile(name); setSurface('code'); setRailOpen(false) }} onChange={(files, active) => { if (draftRef.current) { change({ ...draftRef.current, files }); setActiveFile(active) } }} />
-        <div className="rail-footer"><span className="eyebrow"><span className="status-dot" />Local Workspace</span><p>Your files and your tools.<br />AI is always optional.</p><a href="https://github.com/moksha10171/projectcraft_studio" target="_blank" rel="noreferrer">Source and Setup ↗</a></div></aside>
+        </aside>
       {railOpen && <button className="mobile-rail-backdrop" aria-label="Dismiss Workspace Navigation" tabIndex={-1} onClick={() => setRailOpen(false)} />}<main className="workbench-main">
         <div className="workbench-toolbar"><div className="board-picker"><Cpu size={16} /><label className="sr-only" htmlFor="board-profile">Board Profile</label><Select id="board-profile" aria-label="Board Profile" value={draft?.boardId || 'uno'} disabled={!draft || running} options={boards.map(b => ({ value: b.id, label: b.name, group: b.mode === 'raspberry-pi' ? 'Raspberry Pi' : 'Arduino' }))} onChange={boardId => {
         if (!draft) return
