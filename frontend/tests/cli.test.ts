@@ -10,6 +10,7 @@ import { loadProject, runProject, UsageError, type BackendResult, type Dependenc
 import { runPythonConfined } from '../cli/sandbox'
 import type { ProjectContent } from '../features/project/types'
 import { twiProgram } from './twi-firmware'
+import { busSensorSpecs } from '../features/circuit/graph'
 
 const OPTIONS: RunOptions = { seconds: 2, challenges: [], expectSerial: [], press: [], pots: {} }
 
@@ -277,4 +278,13 @@ test('summary: the Markdown report escapes what the project wrote', async () => 
   assert.match(timed, /\| Project \| Result \| Speed \| Memory \|/)
   assert.match(timed, /\| `examples\/blink` \| Passed \| 25x \| 90 MB \|/)
   assert.match(markdown, /\*\*Performance\*\*: simulated in [\d.]+ m?s \([\d.]+x real time\), \d+ MB/)
+})
+
+test('the BME280 and MPU-6050 examples load with their sensors wired on the bus', async () => {
+  const root = path.resolve(import.meta.dirname, '../../examples')
+  const bme = await loadProject(path.join(root, 'arduino-bme280/arduino-bme280.projectcraft.json')) as { project: ProjectContent }
+  assert.deepEqual(busSensorSpecs(bme.project.circuit, bme.project.boardId, {}), [{ id: 'env', kind: 'bme280', address: 0x76, readings: [24, 40, 1013] }])
+  const mpu = await loadProject(path.join(root, 'arduino-mpu6050')) as { project: ProjectContent }
+  assert.equal(mpu.project.boardId, 'uno')
+  assert.deepEqual(busSensorSpecs(mpu.project.circuit, mpu.project.boardId, {}), [{ id: 'imu', kind: 'mpu6050', address: 0x68, readings: [0, 0] }])
 })
