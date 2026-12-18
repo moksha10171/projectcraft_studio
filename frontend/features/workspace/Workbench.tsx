@@ -17,7 +17,10 @@ import { Signals } from '../execution/Signals'
 import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
+import { contextItems } from '../assistant/context'
 import { SerialMonitor } from './SerialMonitor'
+import { CodeKeys } from './CodeKeys'
+import { useVisualViewport } from './useVisualViewport'
 import { Challenges } from '../lessons/Challenges'
 import { ConfirmButton } from './ConfirmButton'
 import { ResultsPanel } from './ResultsPanel'
@@ -115,6 +118,8 @@ export default function Workbench() {
   const [compilerMissing, setCompilerMissing] = useState(false)
   const [pots, setPots] = useState<Record<string, number>>({}), potsRef = useRef<Record<string, number>>({})
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null), monacoRef = useRef<Parameters<OnMount>[1] | null>(null)
+  const [typing, setTyping] = useState(false)
+  useVisualViewport()
   const importInput = useRef<HTMLInputElement>(null)
   const currentFile = draft?.files.find(f => f.name === activeFile) || draft?.files[0]
   const nameProblem = nameEdit === null ? null : nameError(nameEdit, 'Project name')
@@ -446,7 +451,7 @@ export default function Workbench() {
     return () => { window.removeEventListener('keydown', close); if (opener?.isConnected) opener.focus() }
   }, [railOpen])
 
-  return <div className="workbench" data-theme={resolvedTheme === 'light' ? 'light' : 'dark'}>
+  return <div className={`workbench${typing ? ' is-typing' : ''}`} data-theme={resolvedTheme === 'light' ? 'light' : 'dark'}>
     <a className="wb-skip" href="#workbench-editor">Skip to code editor</a>
     <header className="workbench-header"><button type="button" className="mobile-project-menu" aria-label="Open Workspace Navigation" aria-expanded={railOpen} aria-controls="project-navigation" onClick={() => setRailOpen(!railOpen)}><FolderOpen size={17} /></button><Link href="/" className="workbench-brand"><span><CircuitBoard size={21} /></span><strong>ProjectCraft</strong><span className="brand-sub">STUDIO</span></Link>
       <span className="header-divider" />
@@ -486,7 +491,8 @@ export default function Workbench() {
         {loading ? <div className="workbench-empty"><Loader2 className="spin" />Opening your local workspace…</div> : !draft ? <div className="workbench-empty"><div className="welcome-mark"><CircuitBoard size={40} /></div><span className="eyebrow">A Workbench for Curious Minds</span><h1>Build Something.<br />Understand How It Works.</h1><p>Code, connect and inspect real firmware.<br />Start from a template. No AI key required.</p><button className="primary" onClick={() => setDialog(true)}>Create a Project<ArrowRight size={16} /></button></div> : <>
           <div className={`work-surfaces surface-${surface}${circuitExpanded ? ' circuit-expanded' : ''}`}>
             <section className="code-surface" id="workbench-editor" aria-label="Code Editor" tabIndex={-1}><div className="surface-title"><span><Code2 size={15} />{currentFile?.name}</span><span>{currentFile?.name.endsWith('.py') ? 'Python' : 'Arduino C++'} · Revision {project?.revision}</span></div>
-              <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
+              <div className="monaco-wrap"><Editor height="100%" path={`${project?.id}/${currentFile?.name}`} value={currentFile?.content || ''} language={currentFile?.name.endsWith('.py') ? 'python' : currentFile?.name.endsWith('.md') ? 'markdown' : 'cpp'} theme={resolvedTheme === 'light' ? 'vs' : 'vs-dark'} onChange={value => currentFile && change({ ...draft, files: draft.files.map(f => f.name === currentFile.name ? { ...f, content: value || '' } : f) })} onMount={(instance, monaco) => { editorRef.current = instance; monacoRef.current = monaco; instance.onDidFocusEditorText(() => setTyping(true)); instance.onDidBlurEditorText(() => setTyping(false)) }} options={{ fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.75), tabSize: settings.tabSize, insertSpaces: true, detectIndentation: false, minimap: { enabled: settings.minimap }, padding: { top: 18 }, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: settings.wordWrap ? 'on' : 'off', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' }} /></div>
+              <CodeKeys editor={() => editorRef.current} />
               <div className="editor-footer"><span>{currentFile?.content.split('\n').length || 0} lines</span><span>UTF-8</span><span className="editor-hint">Ctrl + M lets Tab leave the editor</span><button title="Save now (Ctrl/⌘ + S)" onClick={() => void persist().catch(e => setError(e.message))}><Save size={12} />{saveState}</button></div>
             </section>
             <section className="circuit-surface" aria-label="Circuit"><div className="surface-title"><span><CircuitBoard size={15} />Circuit{running && <span className="execution-label">● Simulating</span>}</span><button type="button" className="icon-button surface-expand" aria-pressed={circuitExpanded} aria-label={circuitExpanded ? 'Show the Code Editor' : 'Expand Circuit'} title={circuitExpanded ? 'Show the code editor again (Esc)' : 'Give the circuit the full width'} onClick={() => setCircuitExpanded(value => !value)}>{circuitExpanded ? <Shrink size={15} /> : <Expand size={15} />}</button></div>{board && <CircuitCanvas circuit={draft.circuit} board={board} states={states} levels={levels} timing={timing} timeUs={timeUs} running={running} displays={displays} onButton={button} controls={pots} onControl={pot} onChange={editCircuit} />}</section>
@@ -508,7 +514,7 @@ export default function Workbench() {
         </>}
         <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : building ? `${draft?.boardId === 'pi4' ? 'Checking' : 'Compiling'}… ${buildSeconds} s${buildSeconds >= 10 ? ' · a first build can take a while' : ''}` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
       </main>
-      {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
+      {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} context={() => contextItems({ file: currentFile, diagnostics: run?.diagnostics, events, wiring })} />}
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" multiple onChange={e => { const files = [...(e.target.files || [])]; if (files.length) void importFiles(files); e.target.value = '' }} />
     {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onSetup={setupChecked} />}

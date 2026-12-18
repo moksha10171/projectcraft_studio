@@ -76,7 +76,7 @@ const FAQS = [
   },
   {
     question: "How do I turn on the assistant?",
-    answer: "In Studio, open the Assistant, choose Configure AI Providers and add a provider, or set GEMINI_API_KEY or GROQ_API_KEY in frontend/.env.local and restart the backend.",
+    answer: "In Studio, open the Assistant, select the model name under the message box and add a provider, or set GEMINI_API_KEY or GROQ_API_KEY in frontend/.env.local and restart the backend.",
   },
   {
     question: "How do I add an example?",
