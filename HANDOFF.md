@@ -71,6 +71,8 @@ The first CI run found three problems, now fixed: the runner's confined Python c
 
 ## Not verified
 
+- **Mobile polish (branch `claude/mobile-polish`) on a real phone.** Type-check, lint, unit tests and `pnpm build` pass, but no browser or phone could run here. Check on an iPhone in Safari: tapping a field or the editor no longer zooms; the page stays inside the screen with the keyboard open; Code Keys appear above the keyboard while typing code and insert at the cursor; Done closes the keyboard; the Assistant opens full screen with Back, and its composer stays above the keyboard. Repeat the editor checks on Android Chrome.
+
 - **The visualizer redesign in a browser.** Type-check, lint, 111 unit tests and `pnpm build` pass, but nobody has clicked through it: no browser could run here. Check by hand: dragging a wire on a touch screen, dropping a tray tile, the side panel at phone width, the Select inside the Settings and New Project dialogs, and both themes. `ui-check` and `a11y-check` still look for the old palette and connect form, so they need updating before CI runs them on this branch.
 - **Firefox and WebKit by hand.** Neither engine could be downloaded here; all three checks pass on both in CI (pull request #17), but nobody has used Studio in Safari or Firefox on a real computer. WebKit in CI is Playwright's Linux build, not Safari on a Mac.
 - **PR #16 in CI** (for the record): all eight checks passed; the Uno examples ran at 3.3x to 3.6x real time in 85 to 96 MB, the Pi blink example at 63.5x after 1.30 s to start Python, 158 MB. The secret scan looked only at that pull request's 3 commits.

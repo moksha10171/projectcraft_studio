@@ -6,6 +6,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 ## Unreleased
 
 ### Added
+- Code Keys on phones: while you type code, a row above the keyboard offers Tab, braces, brackets, parentheses, semicolon, angle brackets, quote, equals and hash, with Done to close the keyboard. Pressing a key keeps the editor focused.
 - Eight new circuit parts: a relay module, an analog joystick, a rotary encoder, and gas (MQ-2), flame, sound, soil moisture and rain sensor modules. Each module has a 0 to 100 % slider that sets its AO voltage and its DO pin. The joystick has Horizontal and Vertical sliders and Press Stick; the encoder has Turn Left, Turn Right and Press Knob, and each click plays real CLK and DT edges, so interrupt-driven encoder code counts it. The relay shows On or Off, with an Active Low value for modules that switch on with LOW. The wiring check knows their pins, the assistant and command-line runner can set them, Wokwi import and export carry the relay, joystick, encoder and gas sensor, and the Raspberry Pi simulation adds gpiozero's `OutputDevice`, `DigitalOutputDevice` and `DigitalInputDevice` for the relay and the modules' DO. Their eight part pages now have Run in Studio, with what each sample shows checked in CI.
 - One-command local start: `./run.sh` on Linux and macOS, `run.cmd` on Windows. The first run installs the packages, sets up the Python backend and `.env.local`, downloads Arduino CLI 1.5.1 (checksum-pinned) into `.tools/` with the AVR core 1.8.8 and Servo 1.3.0, then starts the Studio and opens it; later runs skip what is done. `--production` serves a built Studio without auto-reload, `--skip-arduino`, `--setup-only` and `--no-open` are the other options. Nothing is installed system-wide.
 - Studio Settings: color theme, editor font size, tab size, word wrap, minimap, default board and a shortcut reference.
@@ -57,6 +58,9 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- Studio on phones: fields and the code editor use 16 px text on touch screens, so iPhone Safari no longer zooms in when one is tapped and leaves the page wider than the screen. Studio now shrinks to the space above the on-screen keyboard instead of sliding under it, and Monaco keeps its own styling instead of picking up Studio's field borders.
+- The Assistant opens full screen on phones, with a Back button, starters stacked one per line and a composer whose text box grows with the message beside a 44 px Send button. The Ctrl+Enter hint is hidden on touch screens.
+- The 404 page has the bottom bar on phones, like the other public pages.
 - The sitemap lists every part page and every example. It asked the projects API for 1,000 examples, which the API refuses above 100, so examples were never listed, and it was built once at build time.
 - Page titles no longer repeat "ProjectCraft" ("Examples - ProjectCraft | ProjectCraft"), and example pages keep the "| ProjectCraft" ending. A part page's description gets the full stop its summary was missing.
 - Signal analyzer and search buttons use Title Case names (Zoom In, Pan Earlier, Go Back), like the rest of Studio.
