@@ -19,7 +19,7 @@ try {
       .analyze()
     for (const v of result.violations) failures.push({ label, rule: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map(n => `${n.target.join(' ')} :: ${(n.any[0]?.message || n.failureSummary || '').split('\n')[0].slice(0, 150)}`) })
   }
-  for (const path of ['/', '/docs', '/projects', '/resources', '/search', '/privacy', '/cookies', '/terms', '/missing-page', '/projects/arduino-led-blink', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi']) {
+  for (const path of ['/', '/docs', '/projects', '/resources', '/search', '/privacy', '/cookies', '/terms', '/missing-page', '/projects/arduino-led-blink', '/resources/arduino', '/resources/arduino/arduino-uno-r4-wifi', '/resources/arduino/lcd-16x2', '/resources/esp32/esp32-devkit-v1', '/resources/raspberry-pi/raspberry-pi-4', '/resources/components/carbon-film-resistor']) {
     await page.goto(origin + path, { waitUntil: 'networkidle' })
     await scan(path)
   }
