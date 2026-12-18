@@ -5,6 +5,7 @@
  * is reported, never silently dropped.
  */
 import { connect, displayAddress, partPorts } from '../circuit/graph'
+import { BUS_SENSORS, busAddress, busReadings, describeBus, tiltAcceleration, tiltOf } from '../circuit/bus-sensors'
 import { describeHumidity, humidityReading, sensorReading, SENSORS } from '../circuit/sensors'
 import type { Circuit, Part, ProjectContent } from './types'
 
@@ -14,7 +15,7 @@ export interface WokwiDiagram { version: 1; author: string; editor: string; part
 
 type ArduinoBoard = Exclude<ProjectContent['boardId'], 'pi4'>
 const BOARD_TYPES: Record<ArduinoBoard, string> = { uno: 'wokwi-arduino-uno', nano: 'wokwi-arduino-nano', mega: 'wokwi-arduino-mega' }
-const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor', motion: 'wokwi-pir-motion-sensor', distance: 'wokwi-hc-sr04', dht11: '', dht22: 'wokwi-dht22' }
+const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor', motion: 'wokwi-pir-motion-sensor', distance: 'wokwi-hc-sr04', dht11: '', dht22: 'wokwi-dht22', bme280: '', mpu6050: 'wokwi-mpu6050' }
 /** ProjectCraft port → Wokwi pin. Each push-button contact has a left and right leg; either one works. */
 const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   led: { A: 'A', K: 'C' },
@@ -31,8 +32,10 @@ const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   distance: { VCC: 'VCC', TRIG: 'TRIG', ECHO: 'ECHO', GND: 'GND' },
   dht11: { VCC: 'VCC', SDA: 'SDA', NC: 'NC', GND: 'GND' },
   dht22: { VCC: 'VCC', SDA: 'SDA', NC: 'NC', GND: 'GND' },
+  bme280: { VCC: 'VCC', GND: 'GND', SCL: 'SCL', SDA: 'SDA' },
+  mpu6050: { VCC: 'VCC', GND: 'GND', SCL: 'SCL', SDA: 'SDA', XDA: 'XDA', XCL: 'XCL', AD0: 'AD0', INT: 'INT' },
 }
-const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor', motion: 'Motion Sensor', distance: 'Distance Sensor', dht11: 'DHT11 Sensor', dht22: 'DHT22 Sensor' }
+const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor', motion: 'Motion Sensor', distance: 'Distance Sensor', dht11: 'DHT11 Sensor', dht22: 'DHT22 Sensor', bme280: 'BME280 Sensor', mpu6050: 'MPU-6050 Sensor' }
 
 export function wokwiSupported(boardId: ProjectContent['boardId']): boardId is ArduinoBoard { return boardId in BOARD_TYPES }
 
@@ -63,6 +66,7 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
   if (!wokwiSupported(content.boardId)) throw new Error('Wokwi has no Raspberry Pi 4 board. Export the ProjectCraft bundle instead.')
   // Wokwi models only the DHT22. Exporting a DHT11 as one would change the readings the sketch decodes.
   if (content.circuit.parts.some(p => p.kind === 'dht11')) throw new Error('Wokwi has no DHT11. Change it to a DHT22 or export the ProjectCraft bundle instead.')
+  if (content.circuit.parts.some(p => p.kind === 'bme280')) throw new Error('Wokwi has no BME280. Export the ProjectCraft bundle instead.')
   const parts: WokwiPart[] = [{ type: BOARD_TYPES[content.boardId], id: 'board', top: 0, left: 0, attrs: {} }]
   for (const part of content.circuit.parts) {
     const attrs: Record<string, string> = {}
@@ -76,6 +80,12 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
     if (part.kind === 'temperature') attrs.temperature = String(sensorReading(part))
     if (part.kind === 'distance') attrs.distance = String(sensorReading(part))
     if (part.kind === 'dht22') { attrs.temperature = String(sensorReading(part)); attrs.humidity = String(humidityReading(part)) }
+    // Wokwi starts an MPU-6050 at an acceleration in g; Studio keeps its tilt.
+    if (part.kind === 'mpu6050') {
+      const [pitch, roll] = busReadings(part)
+      const [x, y, z] = tiltAcceleration(pitch, roll).map(g => String(Number(g.toFixed(3)) || 0))
+      Object.assign(attrs, { accelX: x, accelY: y, accelZ: z })
+    }
     if (part.label && part.label !== LABELS[part.kind] && (part.kind === 'led' || part.kind === 'button')) attrs.label = part.label
     // Studio places parts to the right of the board; Wokwi's board graphic is about 300 px wide.
     parts.push({ type: PART_TYPES[part.kind], id: part.id, top: Math.round(part.y - 100), left: Math.round(part.x - 100), attrs })
@@ -95,6 +105,15 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
   }
   const dependencies = Object.fromEntries(content.dependencies.map(d => [d.name, d.version]))
   return { version: 1, author: 'ProjectCraft Studio', editor: 'wokwi', parts, connections, ...(content.dependencies.length ? { dependencies } : {}) }
+}
+
+/** "0x68, Pitch 30°, Roll -10°" from Wokwi's starting acceleration. Wokwi sets the address with AD0, as Studio does. */
+function mpuValue(attrs: Record<string, string>): string {
+  const g = (name: string, fallback: number) => { const n = Number.parseFloat(attrs[name] ?? ''); return Number.isFinite(n) ? n : fallback }
+  const { pitch, roll } = tiltOf(g('accelX', 0), g('accelY', 0), g('accelZ', 1))
+  const [p, r] = BUS_SENSORS.mpu6050.quantities
+  const readings = [Math.min(p.max, Math.max(p.min, pitch)), Math.min(r.max, Math.max(r.min, roll))]
+  return `0x${busAddress('mpu6050', '').toString(16)}, ${describeBus('mpu6050', readings)}`
 }
 
 export interface ImportedDiagram { boardId: ArduinoBoard; circuit: Circuit; skipped: string[] }
@@ -143,7 +162,7 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
     for (let n = 2; parts.some(p => p.id === id); n++) id = `${id.replace(/\d+$/, '')}${n}`
     ids.set(source.id, id)
     const attrs = source.attrs || {}
-    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : kind === 'light' || kind === 'temperature' || kind === 'distance' ? SENSORS[kind].describe(sensorReading({ id, kind, value: attrs[kind === 'light' ? 'lux' : kind] ?? '' })) : kind === 'dht22' ? `${SENSORS.dht22.describe(sensorReading({ id, kind, value: attrs.temperature ?? '' }))}, ${describeHumidity(humidityReading({ id, kind, value: `${attrs.humidity ?? ''} %` }))}` : ''
+    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : kind === 'light' || kind === 'temperature' || kind === 'distance' ? SENSORS[kind].describe(sensorReading({ id, kind, value: attrs[kind === 'light' ? 'lux' : kind] ?? '' })) : kind === 'mpu6050' ? mpuValue(attrs) : kind === 'dht22' ? `${SENSORS.dht22.describe(sensorReading({ id, kind, value: attrs.temperature ?? '' }))}, ${describeHumidity(humidityReading({ id, kind, value: `${attrs.humidity ?? ''} %` }))}` : ''
     const label = (attrs.label || LABELS[kind]).replace(/\s+/g, ' ').trim().slice(0, 100) || LABELS[kind]
     // Studio's own layout: two columns to the right of the board, like newly added parts.
     parts.push({ id, kind, label, value, x: 460 + (parts.length % 2) * 150, y: 100 + Math.floor(parts.length / 2) * 150 })

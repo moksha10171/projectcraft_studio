@@ -3,6 +3,7 @@ import { avrInstruction, CPU, AVRADC, adcConfig, AVRIOPort, AVRTimer, AVRTWI, AV
 import type { TraceEvent } from '../project/types'
 import type { Engine } from './engine'
 import { I2CBus, type Display, type DisplayState } from './i2c'
+import type { BusSensor } from './i2c-sensors'
 import { DHT_START_US, dhtBytes, dhtWaveform, ECHO_DELAY_US, echoMicros, type ClimateKind } from '../circuit/sensors'
 
 export function decodeHex(hex: string): Uint16Array {
@@ -41,7 +42,7 @@ export class UnoEngine implements Engine {
   readonly ports: { B: AVRIOPort; C: AVRIOPort; D: AVRIOPort }
   readonly usart: AVRUSART
   readonly adc: AVRADC
-  /** The TWI bus on A4 (SDA) and A5 (SCL), with the displays in the circuit. */
+  /** The TWI bus on A4 (SDA) and A5 (SCL), with the displays and sensors in the circuit. */
   readonly i2c: I2CBus
   readonly clockHz = 16_000_000
   readonly states: Record<string, number> = {}
@@ -60,7 +61,7 @@ export class UnoEngine implements Engine {
   /** DHT sensors by data pin name: the pin, model, reading, when the board started holding the line low, and whether a reply is under way. */
   private climates = new Map<string, { pin: number; kind: ClimateKind; celsius: number; humidity: number; lowSince: number; busy: boolean }>()
 
-  constructor(hex: string, displays: Display[] = []) {
+  constructor(hex: string, private readonly screens: Display[] = [], sensors: BusSensor[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
     new AVRTimer(this.cpu, timer0Config)
     new AVRTimer(this.cpu, timer1Config)
@@ -71,7 +72,7 @@ export class UnoEngine implements Engine {
     this.adc = new AVRADC(this.cpu, adcConfig)
     // Without a TWI peripheral, Wire.endTransmission() would wait forever for the transfer-complete flag.
     const twi = new AVRTWI(this.cpu, twiConfig, this.clockHz)
-    this.i2c = new I2CBus(twi, displays)
+    this.i2c = new I2CBus(twi, [...screens, ...sensors])
     twi.eventHandler = this.i2c
     this.usart.onByteTransmit = byte => this.push({ timeUs: this.timeUs, serial: String.fromCharCode(byte) })
     for (const [name, port] of Object.entries(this.ports)) {
@@ -218,5 +219,5 @@ export class UnoEngine implements Engine {
   }
   drain() { const events = this.pending; this.pending = []; return events }
   /** What each display in the circuit shows now. */
-  displays(): DisplayState[] { return (this.i2c.devices as Display[]).map(display => display.state()) }
+  displays(): DisplayState[] { return this.screens.map(display => display.state()) }
 }
