@@ -29,6 +29,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 
 ### Changed
 - The Studio sidebar ends with the project files, without the source-code link block, and the missing-compiler notice points to Check Setup in Settings.
+- The public pages no longer link to GitHub or call ProjectCraft open source: the footer, home page, example pages and Docs drop those links and sections. The license is still stated on the Terms page.
 - Removed the unused `react-syntax-highlighter` package and pinned `next-themes` to an exact version.
 - Part pages that run in Studio say what you should see, with the exact Serial Monitor or LCD output for each case, and list fixes for the problems people usually meet. CI runs every case in the simulator and fails if a page is wrong. The light sensor sample now turns its LED on in the dark rather than in bright light, the LCD sample no longer leaves old text on its second line, and the DHT samples print plain C and F so any serial monitor shows them correctly.
 - Part pages share one template built from reusable components. Each page shows its steps in order (wire it, add the library, upload the code), a pin table, the key specifications first and the rest on request, Copy Code and Download, and the parts that work with it. Eleven Uno parts have Run in Studio, which opens the part's code with its circuit and libraries; CI compiles each of those sketches against the libraries it names. Broken links between related parts are fixed, and the pages load about 9% less JavaScript.

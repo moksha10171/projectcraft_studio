@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
   return {
     title: `${project.title} | ProjectCraft`,
     description,
-    keywords: [...(project.tags || []), ...(project.technologies || []), "example source", "open source"],
+    keywords: [...(project.tags || []), ...(project.technologies || []), "example source"],
     openGraph: { title: project.title, description, type: "article" },
     twitter: { card: "summary_large_image", title: project.title, description },
     alternates: { canonical: `${APP_CONFIG.url}/projects/${id}` },
@@ -62,8 +62,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
 
   const project = projectRes.data
   const downloadUrl = getDownloadUrl(project.slug)
-  const folder = project.downloadPath?.split("/").slice(0, -1).join("/")
-  const sourceUrl = folder ? `${APP_CONFIG.githubUrl}/tree/main/${folder}` : APP_CONFIG.githubUrl
   const [source, relatedRes] = await Promise.all([exampleSource(project), fetchProjects({ category: project.category?.slug, limit: 4 })])
   const related = relatedRes.success ? relatedRes.data.filter((p) => p.slug !== project.slug).slice(0, 3) : []
   const breadcrumbs = generateBreadcrumbs(`/projects/${id}`, { [id]: project.title })
@@ -110,7 +108,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
               projectTitle={project.title}
               projectUrl={`${APP_CONFIG.url}/projects/${project.slug}`}
               downloadUrl={downloadUrl}
-              sourceUrl={sourceUrl}
               diagram={!!project.diagramPath}
             />
           </header>

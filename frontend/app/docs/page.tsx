@@ -1,11 +1,8 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 import { Plus } from "lucide-react"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { BottomNavigation } from "@/components/bottom-navigation"
-import { Button } from "@/components/ui/button"
-import { GithubIcon } from "@/components/github-icon"
 import { SetupStatus } from "@/components/setup-status"
 import { FAQPageSchema } from "@/components/seo/json-ld-schemas"
 import { BreadcrumbSchema } from "@/components/seo/breadcrumb-schema"
@@ -17,7 +14,7 @@ export const metadata: Metadata = generatePageMetadata({
   title: "Docs: Setup, Assistant, Limits and Questions",
   description: "How to run ProjectCraft Studio on your own machine, what it does and does not model, the optional assistant, and answers to common questions.",
   path: "/docs",
-  keywords: ["projectcraft docs", "self-hosted", "arduino emulator", "setup", "open source"],
+  keywords: ["projectcraft docs", "self-hosted", "arduino emulator", "setup"],
 })
 
 const SECTIONS = [
@@ -26,7 +23,6 @@ const SECTIONS = [
   { id: "what-works", label: "What Works" },
   { id: "limits", label: "Limits" },
   { id: "questions", label: "Questions" },
-  { id: "open-source", label: "Open Source" },
 ] as const
 
 const SETUP_NOTES = [
@@ -67,10 +63,6 @@ const LIMITS = [
 
 const FAQS = [
   {
-    question: "Is ProjectCraft open source?",
-    answer: "Yes. It is MIT-licensed software you run yourself. Bundled third-party tools (AVR8js, Arduino CLI and the AVR core, Monaco) keep their own licenses, listed in the README.",
-  },
-  {
     question: "Do I need an account?",
     answer: "No. There is no login. Projects are stored in a local SQLite database, and bookmarks and interface preferences in your browser. Because there is no built-in authentication, put a VPN or an authenticating reverse proxy in front of any shared deployment.",
   },
@@ -89,10 +81,6 @@ const FAQS = [
   {
     question: "How do I add an example?",
     answer: "Add a folder under examples/ with the sketch and, if it has a circuit, a Wokwi diagram.json, then list it in data/projects/projects.json. CONTRIBUTING.md has the checklist.",
-  },
-  {
-    question: "Can I contribute?",
-    answer: "Yes. Open an issue or a pull request on GitHub. New boards and parts should include exact pin definitions, an honest description of what is modelled and real test fixtures.",
   },
 ]
 
@@ -200,25 +188,6 @@ export default function DocsPage() {
                 </div>
               </section>
 
-              <section aria-labelledby="open-source" className="space-y-6">
-                <h2 id="open-source" className={SECTION_HEADING}>Open Source</h2>
-                <p className="text-[15px] leading-relaxed text-muted-foreground">
-                  Licensed under MIT and maintained by B Mokshagna Reddy and contributors. The Uno engine is built on
-                  AVR8js, and builds use Arduino CLI. Contributions are welcome, especially tested board adapters, example
-                  projects and accessibility improvements.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Button asChild>
-                    <Link href="/studio">Open Studio</Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <a href={APP_CONFIG.githubUrl} target="_blank" rel="noopener noreferrer">
-                      <GithubIcon className="h-4 w-4" aria-hidden="true" />
-                      View on GitHub<span className="sr-only"> (opens in new tab)</span>
-                    </a>
-                  </Button>
-                </div>
-              </section>
             </div>
           </div>
         </div>

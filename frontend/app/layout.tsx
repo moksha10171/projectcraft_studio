@@ -14,7 +14,6 @@ export const metadata: Metadata = {
     "Self-hosted Arduino and Raspberry Pi workbench with a code editor, compiler checks, wiring visualization and optional AI assistance.",
   keywords: [
     "coding projects",
-    "open source",
     "arduino projects",
     "raspberry pi projects",
     "self-hosted",

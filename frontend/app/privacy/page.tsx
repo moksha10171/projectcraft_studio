@@ -7,9 +7,9 @@ import { BottomNavigation } from "@/components/bottom-navigation"
 
 export const metadata: Metadata = generatePageMetadata({
   title: "Privacy Policy",
-  description: "How ProjectCraft handles data in self-hosted open-source mode.",
+  description: "How ProjectCraft handles data in self-hosted mode.",
   path: "/privacy",
-  keywords: ["privacy policy", "self-hosted", "open source"],
+  keywords: ["privacy policy", "self-hosted"],
 })
 
 export default function PrivacyPage() {
@@ -33,9 +33,9 @@ export default function PrivacyPage() {
         <div className="container mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 py-10">
           <article className="mx-auto max-w-4xl space-y-10">
             <section>
-              <h2 className="text-xl font-semibold mb-4">Open Source & Self-Hosted</h2>
+              <h2 className="text-xl font-semibold mb-4">Self-Hosted</h2>
               <p className="text-muted-foreground leading-relaxed">
-                ProjectCraft is open-source software that you run on your own infrastructure.
+                ProjectCraft is software that you run on your own infrastructure.
                 This instance does not connect to any proprietary backend service. You are responsible
                 for your deployment, configuration, and compliance with applicable laws.
               </p>
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-4">No User Accounts</h2>
               <p className="text-muted-foreground leading-relaxed">
-                This open-source version does not include user authentication or account management.
+                This version does not include user authentication or account management.
                 Chat, source files and attachments are stored on your instance backend; their contents may include personal data you provide. Model Manager keys are kept in browser localStorage and transmitted through your backend for provider requests.
               </p>
             </section>
