@@ -1,0 +1,600 @@
+{
+  "about": "Parts whose code sample can run in Studio on the Uno: the circuit Run in Studio wires for that sample, the libraries it needs and the catalog example that uses the part.",
+  "parts": {
+    "arduino/dht11-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "dht1",
+          "kind": "dht11",
+          "label": "DHT11 Sensor",
+          "value": "24 °C, 40 %",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "dht1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "dht1:GND"
+          ]
+        },
+        {
+          "id": "data",
+          "label": "D2 / Data",
+          "terminals": [
+            "board:D2",
+            "dht1:SDA"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "DHT sensor library",
+          "version": "1.4.7"
+        },
+        {
+          "name": "Adafruit Unified Sensor",
+          "version": "1.2.0"
+        }
+      ],
+      "example": null
+    },
+    "arduino/ultrasonic-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "sonar1",
+          "kind": "distance",
+          "label": "Distance Sensor",
+          "value": "40 cm",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "sonar1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "sonar1:GND"
+          ]
+        },
+        {
+          "id": "trig",
+          "label": "D9 / Trigger",
+          "terminals": [
+            "board:D9",
+            "sonar1:TRIG"
+          ]
+        },
+        {
+          "id": "echo",
+          "label": "D10 / Echo",
+          "terminals": [
+            "board:D10",
+            "sonar1:ECHO"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": "arduino-distance"
+    },
+    "arduino/servo-motor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "servo1",
+          "kind": "servo",
+          "label": "Servo",
+          "value": "SG90",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "servo1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "servo1:GND"
+          ]
+        },
+        {
+          "id": "signal",
+          "label": "D9 / Signal",
+          "terminals": [
+            "board:D9",
+            "servo1:SIG"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "Servo",
+          "version": "1.3.0"
+        }
+      ],
+      "example": null
+    },
+    "arduino/lcd-16x2": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "lcd1",
+          "kind": "lcd",
+          "label": "LCD 16x2",
+          "value": "0x27",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "lcd1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "lcd1:GND"
+          ]
+        },
+        {
+          "id": "sda",
+          "label": "A4 / SDA",
+          "terminals": [
+            "board:A4",
+            "lcd1:SDA"
+          ]
+        },
+        {
+          "id": "scl",
+          "label": "A5 / SCL",
+          "terminals": [
+            "board:A5",
+            "lcd1:SCL"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "LiquidCrystal I2C",
+          "version": "1.1.2"
+        }
+      ],
+      "example": "arduino-lcd-hello"
+    },
+    "arduino/pir-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "pir1",
+          "kind": "motion",
+          "label": "Motion Sensor",
+          "value": "",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "pir1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "pir1:GND"
+          ]
+        },
+        {
+          "id": "out",
+          "label": "D2 / Motion",
+          "terminals": [
+            "board:D2",
+            "pir1:OUT"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null
+    },
+    "arduino/oled-ssd1306": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "oled1",
+          "kind": "oled",
+          "label": "OLED 128x64",
+          "value": "0x3C",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "oled1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "oled1:GND"
+          ]
+        },
+        {
+          "id": "sda",
+          "label": "A4 / SDA",
+          "terminals": [
+            "board:A4",
+            "oled1:SDA"
+          ]
+        },
+        {
+          "id": "scl",
+          "label": "A5 / SCL",
+          "terminals": [
+            "board:A5",
+            "oled1:SCL"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "Adafruit SSD1306",
+          "version": "2.5.18"
+        }
+      ],
+      "example": "arduino-oled-hello"
+    },
+    "arduino/dht22-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "dht1",
+          "kind": "dht22",
+          "label": "DHT22 Sensor",
+          "value": "24 °C, 40 %",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "dht1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "dht1:GND"
+          ]
+        },
+        {
+          "id": "data",
+          "label": "D2 / Data",
+          "terminals": [
+            "board:D2",
+            "dht1:SDA"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "DHT sensor library",
+          "version": "1.4.7"
+        },
+        {
+          "name": "Adafruit Unified Sensor",
+          "version": "1.2.0"
+        }
+      ],
+      "example": "arduino-dht22"
+    },
+    "arduino/ldr-light-sensor": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "ldr1",
+          "kind": "light",
+          "label": "Light Sensor",
+          "value": "500 lux",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "ldr1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "ldr1:GND",
+            "led1:K"
+          ]
+        },
+        {
+          "id": "light",
+          "label": "A0 / Light",
+          "terminals": [
+            "board:A0",
+            "ldr1:AO"
+          ]
+        },
+        {
+          "id": "drive",
+          "label": "D9 / LED",
+          "terminals": [
+            "board:D9",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": "arduino-light-and-temperature"
+    },
+    "components/potentiometer-10k": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "pot1",
+          "kind": "potentiometer",
+          "label": "Potentiometer",
+          "value": "10 kΩ",
+          "x": 500,
+          "y": 140
+        },
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "pot1:2"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "pot1:1",
+            "led1:K"
+          ]
+        },
+        {
+          "id": "wiper",
+          "label": "A0 / Wiper",
+          "terminals": [
+            "board:A0",
+            "pot1:W"
+          ]
+        },
+        {
+          "id": "drive",
+          "label": "D9 / LED",
+          "terminals": [
+            "board:D9",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": "arduino-potentiometer-dimmer"
+    },
+    "components/standard-led-5mm": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "r1",
+          "kind": "resistor",
+          "label": "Resistor",
+          "value": "220 Ω",
+          "x": 500,
+          "y": 260
+        },
+        {
+          "id": "led1",
+          "kind": "led",
+          "label": "LED",
+          "value": "",
+          "x": 500,
+          "y": 380
+        }
+      ],
+      "nets": [
+        {
+          "id": "drive",
+          "label": "D13 / LED",
+          "terminals": [
+            "board:D13",
+            "r1:1"
+          ]
+        },
+        {
+          "id": "anode",
+          "label": "LED Anode",
+          "terminals": [
+            "r1:2",
+            "led1:A"
+          ]
+        },
+        {
+          "id": "cathode",
+          "label": "LED Cathode",
+          "terminals": [
+            "led1:K",
+            "board:GND"
+          ]
+        }
+      ],
+      "libraries": [],
+      "example": null
+    },
+    "components/mpu6050-imu": {
+      "board": "uno",
+      "parts": [
+        {
+          "id": "imu1",
+          "kind": "mpu6050",
+          "label": "MPU-6050 Sensor",
+          "value": "0x68",
+          "x": 500,
+          "y": 140
+        }
+      ],
+      "nets": [
+        {
+          "id": "supply",
+          "label": "5V",
+          "terminals": [
+            "board:5V",
+            "imu1:VCC"
+          ]
+        },
+        {
+          "id": "ground",
+          "label": "Ground",
+          "terminals": [
+            "board:GND",
+            "imu1:GND"
+          ]
+        },
+        {
+          "id": "sda",
+          "label": "A4 / SDA",
+          "terminals": [
+            "board:A4",
+            "imu1:SDA"
+          ]
+        },
+        {
+          "id": "scl",
+          "label": "A5 / SCL",
+          "terminals": [
+            "board:A5",
+            "imu1:SCL"
+          ]
+        }
+      ],
+      "libraries": [
+        {
+          "name": "Adafruit MPU6050",
+          "version": "2.2.9"
+        }
+      ],
+      "example": "arduino-mpu6050"
+    }
+  }
+}

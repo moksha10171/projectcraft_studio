@@ -90,7 +90,7 @@
             "codeSnippet": {
                 "language": "python",
                 "title": "Temperature Monitoring",
-                "code": "# Read CPU temperature on Raspberry Pi\nimport os\n\ndef get_cpu_temp():\n    temp = os.popen('vcgencmd measure_temp').readline()\n    return temp.replace(\"temp=\", \"\").replace(\"'C\\n\", \"\")\n\nwhile True:\n    cpu_temp = get_cpu_temp()\n    print(f\"CPU Temperature: {cpu_temp}°C\")\n    time.sleep(5)"
+                "code": "# Read CPU temperature on Raspberry Pi\nimport os\nimport time\n\ndef get_cpu_temp():\n    temp = os.popen('vcgencmd measure_temp').readline()\n    return temp.replace(\"temp=\", \"\").replace(\"'C\\n\", \"\")\n\nwhile True:\n    cpu_temp = get_cpu_temp()\n    print(f\"CPU Temperature: {cpu_temp}°C\")\n    time.sleep(5)"
             },
             "pricing": "$35 (2GB) - $75 (8GB)",
             "image": "/images/resources/raspberry-pi-4.jpg",
@@ -139,8 +139,7 @@
             "pricing": "$15",
             "image": "/images/resources/raspberry-pi-zero-2-w.jpg",
             "relatedComponents": [
-                "camera-module",
-                "mini-display"
+                "camera-module-3"
             ],
             "tutorials": [
                 {

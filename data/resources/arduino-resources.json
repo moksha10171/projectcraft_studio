@@ -141,7 +141,7 @@
             "pricing": "$38.00 - $45.00",
             "image": "/images/resources/arduino-mega-2560.jpg",
             "relatedComponents": [
-                "stepper-motor",
+                "stepper-28byj48",
                 "l298n-driver"
             ],
             "tutorials": [
@@ -386,7 +386,7 @@
             ],
             "relatedComponents": [
                 "dht11-sensor",
-                "rtc-module"
+                "ds3231-rtc"
             ],
             "tutorials": [
                 {
@@ -448,8 +448,7 @@
                 "Raspberry Pi"
             ],
             "relatedComponents": [
-                "relay-module",
-                "buzzer-module"
+                "relay-module-5v"
             ],
             "tutorials": [
                 {
@@ -512,7 +511,7 @@
             ],
             "relatedComponents": [
                 "dht11-sensor",
-                "rtc-module"
+                "ds3231-rtc"
             ],
             "tutorials": [
                 {
@@ -978,7 +977,7 @@
             ],
             "relatedComponents": [
                 "pir-sensor",
-                "soil-moisture"
+                "soil-moisture-yl69"
             ],
             "tutorials": [
                 {
@@ -1226,8 +1225,7 @@
                 "ESP32"
             ],
             "relatedComponents": [
-                "relay-module-5v",
-                "buzzer-module"
+                "relay-module-5v"
             ],
             "tutorials": [
                 {
@@ -1738,11 +1736,10 @@
             "fullDescription": "The rain sensor module detects water droplets and moisture levels on its sensing board. Features both analog output (intensity of rain) and digital output (threshold detection) with adjustable sensitivity. Essential for automatic window closers, irrigation systems, and weather monitoring.",
             "specifications": {
                 "Operating Voltage": "3.3V - 5V DC",
-                "Sensing Board": "Nickel-plated PCB with conductive traces",
+                "Sensing Board": "60 x 25 mm",
                 "Output": "Analog (0-5V) and Digital (HIGH/LOW)",
                 "Sensitivity": "Adjustable via potentiometer",
                 "Module Size": "30 x 16 mm",
-                "Sensing Board": "60 x 25 mm",
                 "Operating Temperature": "-10°C to +70°C",
                 "Comparator": "LM393"
             },
