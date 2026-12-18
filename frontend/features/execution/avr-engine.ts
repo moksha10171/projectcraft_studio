@@ -5,6 +5,7 @@ import type { Engine } from './engine'
 import { I2CBus, type Display, type DisplayState } from './i2c'
 import type { BusSensor } from './i2c-sensors'
 import { DHT_START_US, dhtBytes, dhtWaveform, ECHO_DELAY_US, echoMicros, type ClimateKind } from '../circuit/sensors'
+import { uartText } from './uart-text'
 
 export function decodeHex(hex: string): Uint16Array {
   const bytes = new Uint8Array(32768)
@@ -74,7 +75,9 @@ export class UnoEngine implements Engine {
     const twi = new AVRTWI(this.cpu, twiConfig, this.clockHz)
     this.i2c = new I2CBus(twi, [...screens, ...sensors])
     twi.eventHandler = this.i2c
-    this.usart.onByteTransmit = byte => this.push({ timeUs: this.timeUs, serial: String.fromCharCode(byte) })
+    // Sent bytes are UTF-8, so ° or é shows as one character, at the time its last byte went out.
+    const text = uartText()
+    this.usart.onByteTransmit = byte => { const serial = text(byte); if (serial) this.push({ timeUs: this.timeUs, serial }) }
     for (const [name, port] of Object.entries(this.ports)) {
       const { pins, ddrAddress } = PORT_PINS[name as keyof typeof PORT_PINS], keys = pins.map((_, bit) => `${name}${bit}`)
       // AVR8js calls this on every write that changes the port's output or direction. Only bits that changed can
