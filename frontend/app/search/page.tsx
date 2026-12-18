@@ -224,7 +224,7 @@ export default function SearchPage() {
                       {matchedCategories.map((category) => (
                         <Link
                           key={category.id}
-                          href={`/categories/${category.slug}`}
+                          href="/projects"
                           onClick={() => saveSearch(query)}
                           className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:bg-card/80 hover:shadow-md active:scale-[0.98]"
                         >
@@ -416,7 +416,7 @@ export default function SearchPage() {
                           {quickCategories.map((category) => (
                             <Link
                               key={category.id}
-                              href={`/categories/${category.slug}`}
+                              href="/projects"
                               className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:bg-card/80 hover:shadow-md active:scale-[0.98]"
                             >
                               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-secondary/50 text-2xl shadow-sm">

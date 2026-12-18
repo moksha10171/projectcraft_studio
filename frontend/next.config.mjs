@@ -19,9 +19,14 @@ const nextConfig = {
     root: monorepoRoot,
   },
   async redirects() {
-    return ['web-development', 'mobile-development', 'ai-development', 'hosting-deployment', 'cybersecurity', 'machine-learning', 'data-science'].map(category => ({
-      source: `/resources/${category}/:path*`, destination: '/resources', permanent: true,
-    }))
+    return [
+      ...['web-development', 'mobile-development', 'ai-development', 'hosting-deployment', 'cybersecurity', 'machine-learning', 'data-science'].map(category => ({
+        source: `/resources/${category}/:path*`, destination: '/resources', permanent: true,
+      })),
+      // The Examples gallery filters by board, which replaced the two category pages.
+      { source: '/categories', destination: '/projects', permanent: true },
+      { source: '/categories/:slug*', destination: '/projects', permanent: true },
+    ]
   },
   async rewrites() {
     return [
