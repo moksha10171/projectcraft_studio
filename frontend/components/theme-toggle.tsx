@@ -27,7 +27,7 @@ export function ThemeToggle() {
       size="icon"
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-      className="rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] transition-smooth relative"
+      className="rounded-lg h-11 w-11 min-h-[44px] min-w-[44px] transition-smooth relative"
     >
       <Sun className="h-5 w-5 rotate-0 scale-100 transition-all duration-300 dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all duration-300 dark:rotate-0 dark:scale-100" />

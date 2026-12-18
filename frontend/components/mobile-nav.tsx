@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Home, Folder, Grid3x3, Info, ChevronRight, HelpCircle, Zap, BookOpen } from "lucide-react"
+import { Home, LayoutGrid, Info, ChevronRight, HelpCircle, Code2, Cpu, Terminal } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCallback } from "react"
 import { Logo } from "@/components/logo"
@@ -19,17 +19,16 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
   const closeNav = useCallback(() => onOpenChange(false), [onOpenChange])
 
   const mainLinks = [
-    { href: "/studio", label: "Studio", icon: Zap, badge: "Beta" },
+    { href: "/studio", label: "Studio", icon: Code2, badge: "Beta" },
     { href: "/", label: "Home", icon: Home },
-    { href: "/projects", label: "Projects", icon: Folder },
-    { href: "/resources", label: "Resources", icon: BookOpen },
-    { href: "/categories", label: "Categories", icon: Grid3x3 },
+    { href: "/projects", label: "Examples", icon: LayoutGrid },
+    { href: "/resources", label: "Parts", icon: Cpu },
     { href: "/about", label: "About", icon: Info },
   ]
 
   const supportLinks = [
-    { href: "/faq", label: "FAQ", icon: HelpCircle },
-    { href: "/#setup-guide", label: "Setup Guide", icon: HelpCircle },
+    { href: "/faq", label: "Questions", icon: HelpCircle },
+    { href: "/#setup-guide", label: "Setup Guide", icon: Terminal },
   ]
 
   const legalLinks = [
@@ -62,7 +61,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-smooth",
                       isActive
-                        ? "bg-primary/10 text-primary"
+                        ? "bg-muted text-foreground"
                         : "text-foreground/70 hover:bg-muted hover:text-foreground active:scale-[0.98]"
                     )}
                     aria-current={isActive ? "page" : undefined}
@@ -77,7 +76,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
             </div>
 
             <div className="mt-6 pt-6 border-t border-border">
-              <p className="px-4 mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Support</p>
+              <p className="px-4 mb-2 text-xs font-semibold text-muted-foreground">Docs</p>
               <div className="space-y-1">
                 {supportLinks.map((link) => (
                   <Link
@@ -94,7 +93,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
             </div>
 
             <div className="mt-6 pt-6 border-t border-border">
-              <p className="px-4 mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Legal</p>
+              <p className="px-4 mb-2 text-xs font-semibold text-muted-foreground">Legal</p>
               <div className="space-y-1">
                 {legalLinks.map((link) => (
                   <Link
