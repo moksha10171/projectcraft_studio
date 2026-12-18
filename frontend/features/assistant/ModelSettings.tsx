@@ -4,6 +4,7 @@ import { Eye, EyeOff, Loader2, Plus, Trash2 } from 'lucide-react'
 import { createModelSection, DEFAULT_MAX_TOKENS, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS, PROVIDER_MODEL_SUGGESTIONS, type AIProvider, type ModelSection } from '@/lib/arduino-studio/agent-types'
 import { baseUrlError, cleanName, cleanToken, integerError, nameError, typingName } from '@/lib/text'
 import { ConfirmButton } from '@/features/workspace/ConfirmButton'
+import { Select } from '../ui/Select'
 
 const MIN_TOKENS = 512, MAX_TOKENS = 32768
 const PROVIDERS = Object.keys(PROVIDER_LABELS) as AIProvider[]
@@ -70,9 +71,9 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
     </div>
     {open && <div className="model-fields" id={id('fields')}>
       <label className="field"><span>Display Name</span><input id={id('name')} value={model.name} maxLength={100} aria-invalid={!!errors.name} aria-describedby={errors.name ? id('name-error') : undefined} onChange={e => update({ name: typingName(e.target.value) })} onBlur={() => update({ name: cleanName(model.name) })} />{errors.name && <span className="field-error" id={id('name-error')}>{errors.name}</span>}</label>
-      <label className="field"><span>Provider</span><select value={model.provider} onChange={e => { const provider = e.target.value as AIProvider; update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }}>{PROVIDERS.map(provider => <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>)}</select></label>
+      <label className="field"><span>Provider</span><Select aria-label="Provider" value={model.provider} options={PROVIDERS.map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={provider => { update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }} /></label>
       <div className="field"><label htmlFor={id('model')}><span>Model ID</span></label><div className="input-with-action"><input id={id('model')} value={model.model} maxLength={200} spellCheck={false} autoCapitalize="none" placeholder={PROVIDER_DEFAULT_MODELS[model.provider]} aria-invalid={!!errors.model} onChange={e => update({ model: cleanToken(e.target.value) })} /><button type="button" disabled={!!errors.baseUrl || current?.loading} onClick={() => void loadModels()}>{current?.loading && <Loader2 size={14} className="spin" />}Load Models</button></div>
-        {available.length > 0 && <select aria-label="Available Models" value={available.includes(model.model) ? model.model : ''} onChange={e => { if (e.target.value) update({ model: e.target.value }) }}><option value="">{current?.models.length ? 'Choose an Available Model' : 'Choose a Suggested Model'}</option>{available.map(name => <option key={name} value={name}>{name}</option>)}</select>}
+        {available.length > 0 && <Select aria-label="Available Models" value={available.includes(model.model) ? model.model : ''} placeholder={current?.models.length ? 'Choose an Available Model' : 'Choose a Suggested Model'} options={available.map(name => ({ value: name, label: name }))} onChange={name => update({ model: name })} />}
         {errors.model && <span className="field-error">{errors.model}</span>}<span role="status" className={current?.failed ? 'field-error' : 'field-hint'}>{current?.message || 'Type any model ID, or load the list your key can use.'}</span></div>
       <div className="field"><label htmlFor={id('key')}><span>API Key</span></label><div className="input-with-action"><input id={id('key')} type={showKey ? 'text' : 'password'} value={model.apiKey} autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder={model.provider === 'custom' ? 'Optional for local servers' : 'Leave empty to use the server key'} onChange={e => update({ apiKey: cleanToken(e.target.value) })} /><button type="button" className="icon-button" aria-label={showKey ? 'Hide API Key' : 'Show API Key'} aria-pressed={showKey} onClick={() => setShowKey(value => !value)}>{showKey ? <EyeOff size={15} /> : <Eye size={15} />}</button></div><span className="field-hint">Stored in this browser; sent to your backend when you use the assistant.</span></div>
       {model.provider === 'custom' && <label className="field"><span>Base URL</span><input type="url" value={model.baseUrl || ''} maxLength={300} spellCheck={false} autoCapitalize="none" placeholder="http://localhost:11434/v1" aria-invalid={!!errors.baseUrl} onChange={e => update({ baseUrl: cleanToken(e.target.value) })} />{errors.baseUrl && <span className="field-error">{errors.baseUrl}</span>}</label>}
@@ -108,7 +109,7 @@ export function ModelSettings({ models, onChange }: { models: ModelSection[]; on
       onUpdate={changes => onChange(models.map(m => m.id === model.id ? { ...m, ...changes } : m))}
       onRemove={() => remove(model.id)} />)}</ul>
     <div className="model-add">
-      <label className="field"><span>New Provider</span><select value={provider} onChange={e => setProvider(e.target.value as AIProvider)}>{PROVIDERS.map(p => <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>)}</select></label>
+      <label className="field"><span>New Provider</span><Select aria-label="New Provider" value={provider} options={PROVIDERS.map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={setProvider} /></label>
       <button type="button" onClick={add}><Plus size={15} />Add Provider</button>
     </div>
   </div>

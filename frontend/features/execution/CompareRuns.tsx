@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { Run } from '../project/types'
 import { summarizeTrace } from './trace-summary'
+import { Select } from '../ui/Select'
 
 export function CompareRuns({ runs }: { runs: Run[] }) {
   const captures = runs.filter(run => run.trace?.length)
@@ -11,7 +12,7 @@ export function CompareRuns({ runs }: { runs: Run[] }) {
   const right = captures.find(run => run.id === rightId) || captures[1]
   const a = summarizeTrace(left.trace!), b = summarizeTrace(right.trace!)
   const pins = [...new Set([...Object.keys(a.pins), ...Object.keys(b.pins)])].sort()
-  const choose = (label: string, value: string, onChange: (id: string) => void) => <label>{label}<select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{captures.map(run => <option key={run.id} value={run.id}>{run.origin} · rev {run.sourceRevision} · {run.id.slice(0, 8)}</option>)}</select></label>
+  const choose = (label: string, value: string, onChange: (id: string) => void) => <label>{label}<Select aria-label={label} value={value} options={captures.map(run => ({ value: run.id, label: `${run.origin} · rev ${run.sourceRevision} · ${run.id.slice(0, 8)}` }))} onChange={onChange} /></label>
   const duty = (n: number | null | undefined) => n == null ? '—' : `${n.toFixed(1)} %`
   const interval = (n: number | null | undefined) => n == null ? '—' : `${(n / 1000).toFixed(2)} ms`
   return <div className="run-comparison"><div className="signal-toolbar">{choose('Reference Capture', left.id, setLeft)}{choose('Comparison Capture', right.id, setRight)}</div>
