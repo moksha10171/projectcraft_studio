@@ -5,13 +5,13 @@ import { PythonEngine, type PyodideLike } from './python-engine'
 import { runBatch } from './batch'
 import { BLOCKED_NAVIGATOR, lockdown } from './lockdown'
 import { createDisplay, type Display, type DisplayState } from './i2c'
-import type { DisplaySpec, Ranger } from '../circuit/graph'
+import type { Climate, DisplaySpec, Ranger } from '../circuit/graph'
 
 let engine: Engine | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let running = false
 // Inputs that arrive while an engine is still starting (the Python interpreter takes seconds) are applied once it is ready.
-const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>(), waitingRangers = new Map<number, Ranger>()
+const waitingInputs = new Map<number, [boolean, boolean]>(), waitingAnalog = new Map<number, number>(), waitingRangers = new Map<number, Ranger>(), waitingClimates = new Map<number, Climate>()
 const waitingText: string[] = []
 // I2C displays in the circuit, with the version each one last sent, so a frame carries only what changed.
 let screens: { id: string; display: Display; sent: number }[] = []
@@ -42,7 +42,7 @@ async function loadInterpreter(): Promise<PyodideLike> {
   lockdown(self.navigator, BLOCKED_NAVIGATOR)
   return interpreter
 }
-async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[] }): Promise<Engine> {
+async function create(data: { board?: string; hex?: string; displays?: DisplaySpec[]; files?: { name: string; content: string }[]; inputs?: Record<string, boolean>; driven?: number[]; rangers?: Ranger[]; climates?: Climate[] }): Promise<Engine> {
   if (data.board === 'pi4') {
     postMessage({ type: 'status', message: 'Starting the Python interpreter…' })
     const inputs = Object.fromEntries(Object.entries(data.inputs || {}).map(([pin, high]) => [pin, Boolean(high)]))
@@ -52,6 +52,7 @@ async function create(data: { board?: string; hex?: string; displays?: DisplaySp
   const uno = new UnoEngine(data.hex || '', screens.map(s => s.display))
   for (const [pin, high] of Object.entries(data.inputs || {})) uno.input(Number(pin), Boolean(high))
   for (const { trig, echo, cm } of data.rangers || []) uno.ranger(trig, echo, cm)
+  for (const { pin, kind, celsius, humidity } of data.climates || []) uno.climate(pin, kind, celsius, humidity)
   return uno
 }
 function type(text: string) {
@@ -60,7 +61,7 @@ function type(text: string) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingText.length = 0; const mine = generation
+      stop(); engine = null; screens = []; waitingInputs.clear(); waitingAnalog.clear(); waitingRangers.clear(); waitingClimates.clear(); waitingText.length = 0; const mine = generation
       const created = await create(data)
       if (mine !== generation) return // Stopped while starting.
       engine = created
@@ -71,6 +72,8 @@ self.onmessage = async ({ data }) => {
       waitingAnalog.clear()
       for (const { trig, echo, cm } of waitingRangers.values()) engine.ranger?.(trig, echo, cm)
       waitingRangers.clear()
+      for (const { pin, kind, celsius, humidity } of waitingClimates.values()) engine.climate?.(pin, kind, celsius, humidity)
+      waitingClimates.clear()
       waitingText.splice(0).forEach(type)
       if (typeof data.batchSeconds === 'number') { // Headless run for the assistant: no pacing, one result message.
         postMessage({ type: 'batch', ...runBatch(engine, data.batchSeconds), displays: changedScreens(true) ?? {} }); engine = null; return
@@ -79,6 +82,7 @@ self.onmessage = async ({ data }) => {
     } else if (data.type === 'input') { if (engine) engine.input(data.pin, data.high, Boolean(data.driven)); else waitingInputs.set(data.pin, [data.high, Boolean(data.driven)]) }
     else if (data.type === 'analog') { if (engine) engine.analog?.(data.channel, data.volts); else waitingAnalog.set(data.channel, data.volts) }
     else if (data.type === 'ranger') { if (engine) engine.ranger?.(data.trig, data.echo, data.cm); else waitingRangers.set(data.trig, { trig: data.trig, echo: data.echo, cm: data.cm }) }
+    else if (data.type === 'climate') { if (engine) engine.climate?.(data.pin, data.kind, data.celsius, data.humidity); else waitingClimates.set(data.pin, { pin: data.pin, kind: data.kind, celsius: data.celsius, humidity: data.humidity }) }
     else if (data.type === 'serial') { if (engine) type(data.text); else waitingText.push(data.text) }
     else if (data.type === 'pause') stop()
     else if (data.type === 'resume' && engine && !running) { running = true; tick() }

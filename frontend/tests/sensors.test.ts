@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analogInputs, digitalInputs, drivenPins, rangers, sensorSupplies } from '../features/circuit/graph'
-import { lightDark, lightVolts, readingOf, sensorReading, sliderOf, temperatureVolts } from '../features/circuit/sensors'
+import { analogInputs, climates, digitalInputs, drivenPins, rangers, sensorSupplies } from '../features/circuit/graph'
+import { dhtBytes, dhtWaveform, humidityOf, humidityReading, humiditySlider, lightDark, lightVolts, readingOf, sensorReading, sliderOf, temperatureVolts } from '../features/circuit/sensors'
 import { fromWokwiDiagram, toWokwiDiagram } from '../features/project/wokwi'
 import type { Circuit, ProjectContent } from '../features/project/types'
 
@@ -126,4 +126,43 @@ test('a distance sensor needs power and TRIG and ECHO on digital pins, and is a 
   const back = fromWokwiDiagram(diagram, { uno: ['D8', 'D9', '5V', 'GND'], nano: [], mega: [] })
   assert.deepEqual(back.circuit.parts.map(p => [p.kind, p.value]), [['distance', '120 cm']])
   assert.deepEqual(rangers(back.circuit), [{ trig: 9, echo: 8, cm: 120 }])
+})
+
+test('DHT readings are encoded as their datasheets give: DHT11 in whole units, DHT22 in tenths with a sign bit', () => {
+  assert.deepEqual(dhtBytes('dht22', 24, 40), [0x01, 0x90, 0x00, 0xf0, 0x81])
+  assert.deepEqual(dhtBytes('dht22', -10.1, 65.2), [0x02, 0x8c, 0x80, 0x65, 0x73])
+  assert.deepEqual(dhtBytes('dht11', 24.5, 40), [40, 0, 24, 5, 69])
+  const steps = dhtWaveform(dhtBytes('dht22', 24, 40))
+  assert.deepEqual(steps.slice(0, 3), [[30, false], [110, true], [190, false]], 'low 80 µs and high 80 µs before the first bit')
+  assert.equal(steps.length, 2 + 40 * 2 + 2)
+  const highs = steps.slice(2, -2).filter((_, i) => i % 2 === 1).map(([at], i) => steps[2 + 2 * i + 2][0] - at)
+  assert.deepEqual(highs.slice(0, 8), [27, 27, 27, 27, 27, 27, 27, 70], 'the first byte, 0x01, high bit first')
+  assert.deepEqual(steps.at(-1), [steps.at(-2)![0] + 50, true], 'lets go of the line after a last low of 50 µs')
+})
+
+test('a powered DHT with SDA on a digital pin reports both readings, and is a Wokwi DHT22', () => {
+  const circuit: Circuit = { parts: [{ id: 'air', kind: 'dht22', label: 'DHT22 Sensor', x: 0, y: 0, value: '21.5 °C, 55 %' }], nets: [
+    { id: 'v', label: '', terminals: ['board:5V', 'air:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'air:GND'] },
+    { id: 'd', label: '', terminals: ['board:D2', 'air:SDA'] }] }
+  assert.deepEqual(climates(circuit), [{ pin: 2, kind: 'dht22', celsius: 21.5, humidity: 55 }])
+  assert.deepEqual(climates(circuit, { air: -60, 'air:humidity': 120 }), [{ pin: 2, kind: 'dht22', celsius: -40, humidity: 100 }], 'kept to the datasheet ranges')
+  assert.deepEqual(drivenPins(circuit), [2])
+  assert.deepEqual(digitalInputs(circuit, new Set()), {}, 'the data line is a timed signal from the engine, not a level')
+  assert.deepEqual(analogInputs(circuit), {})
+  assert.deepEqual(climates({ ...circuit, nets: circuit.nets.filter(n => n.id !== 'g') }), [], 'unpowered')
+  assert.deepEqual(climates({ ...circuit, nets: circuit.nets.filter(n => n.id !== 'd') }), [], 'SDA not wired')
+  const dht11 = { id: 'air', kind: 'dht11' as const, value: '' }
+  assert.equal(humidityReading(dht11), 40, 'the default when the value has no percentage')
+  assert.equal(humidityReading(dht11, { 'air:humidity': 5 }), 20, 'a DHT11 measures from 20 %')
+  assert.equal(humidityOf('dht11', humiditySlider('dht11', 63)), 63)
+  const content = { boardId: 'uno', files: [], dependencies: [], circuit } as unknown as ProjectContent
+  const diagram = toWokwiDiagram(content)
+  const part = diagram.parts.find(p => p.id === 'air')!
+  assert.equal(part.type, 'wokwi-dht22')
+  assert.deepEqual(part.attrs, { temperature: '21.5', humidity: '55' })
+  const back = fromWokwiDiagram(diagram, { uno: ['D2', '5V', 'GND'], nano: [], mega: [] })
+  assert.deepEqual(back.circuit.parts.map(p => [p.kind, p.value]), [['dht22', '21.5 °C, 55 %']])
+  assert.deepEqual(climates(back.circuit), [{ pin: 2, kind: 'dht22', celsius: 21.5, humidity: 55 }])
+  const withDht11 = { ...content, circuit: { ...circuit, parts: [{ ...circuit.parts[0], kind: 'dht11' as const }] } }
+  assert.throws(() => toWokwiDiagram(withDht11), /no DHT11/)
 })

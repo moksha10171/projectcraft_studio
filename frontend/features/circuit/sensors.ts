@@ -9,13 +9,20 @@
  *   learner decides how long the motion lasts.
  * - distance: wokwi-hc-sr04, an ultrasonic ranger. A pulse of at least 10 µs on TRIG makes ECHO go high for 58 µs
  *   per centimetre to the object, after the module's 200 µs burst of sound.
+ * - dht11 and dht22: temperature and humidity sensors on one data pin (wokwi-dht22 for the DHT22; Wokwi has no DHT11).
+ *   The board holds the line low to ask for a reading, lets go, and the sensor answers with 40 bits as the datasheets
+ *   describe: humidity, temperature and a checksum.
  */
 import type { Part } from '../project/types'
 
-export type SensorKind = 'light' | 'temperature' | 'motion' | 'distance'
-/** Sensors set with a slider; motion has an on/off switch instead. */
+export type SensorKind = 'light' | 'temperature' | 'motion' | 'distance' | 'dht11' | 'dht22'
+/** Sensors set with a slider; motion has an on/off switch instead. A DHT sensor's slider sets its temperature. */
 export type SliderSensor = Exclude<SensorKind, 'motion'>
-export const isSensor = (kind: Part['kind']): kind is SensorKind => kind === 'light' || kind === 'temperature' || kind === 'motion' || kind === 'distance'
+const SENSOR_KINDS = new Set<Part['kind']>(['light', 'temperature', 'motion', 'distance', 'dht11', 'dht22'])
+export const isSensor = (kind: Part['kind']): kind is SensorKind => SENSOR_KINDS.has(kind)
+/** Temperature and humidity sensors that answer on one data pin. */
+export type ClimateKind = 'dht11' | 'dht22'
+export const isClimate = (kind: Part['kind']): kind is ClimateKind => kind === 'dht11' || kind === 'dht22'
 
 interface SensorSpec { unit: string; min: number; max: number; fallback: number; describe: (reading: number) => string }
 export const SENSORS: Record<SensorKind, SensorSpec> = {
@@ -23,6 +30,63 @@ export const SENSORS: Record<SensorKind, SensorSpec> = {
   temperature: { unit: '°C', min: -24, max: 80, fallback: 24, describe: celsius => `${Number(celsius.toFixed(1))} °C` },
   motion: { unit: '(1 for motion, 0 for none)', min: 0, max: 1, fallback: 0, describe: seen => motionSeen(seen) ? 'Motion' : 'No Motion' },
   distance: { unit: 'cm', min: 2, max: 400, fallback: 400, describe: cm => `${Math.round(cm)} cm` },
+  // The datasheets' measuring ranges: DHT11 0 to 50 °C, DHT22 (AM2302) −40 to 80 °C.
+  dht11: { unit: '°C', min: 0, max: 50, fallback: 24, describe: celsius => `${Number(celsius.toFixed(1))} °C` },
+  dht22: { unit: '°C', min: -40, max: 80, fallback: 24, describe: celsius => `${Number(celsius.toFixed(1))} °C` },
+}
+
+/** Relative humidity ranges from the datasheets: DHT11 20 to 90 %, DHT22 0 to 100 %. */
+export const HUMIDITY: Record<ClimateKind, { min: number; max: number; fallback: number }> = { dht11: { min: 20, max: 90, fallback: 40 }, dht22: { min: 0, max: 100, fallback: 40 } }
+/** The control that holds a DHT sensor's humidity, next to its temperature under the part's own id. */
+export const humidityKey = (id: string) => `${id}:humidity`
+export const describeHumidity = (percent: number) => `${Math.round(percent)} %`
+/** A DHT sensor's humidity: the live control, otherwise the percentage in its value ("24 °C, 40 %"), otherwise the default. */
+export function humidityReading(part: Pick<Part, 'id' | 'kind' | 'value'>, controls: Record<string, number> = {}): number {
+  const { min, max, fallback } = HUMIDITY[part.kind as ClimateKind]
+  const given = controls[humidityKey(part.id)] ?? Number.parseFloat(/(-?\d+(?:\.\d+)?)\s*%/.exec(part.value)?.[1] ?? '')
+  return Number.isFinite(given) ? Math.min(max, Math.max(min, given)) : fallback
+}
+export const humiditySlider = (kind: ClimateKind, percent: number) => { const { min, max } = HUMIDITY[kind]; return Math.round(Math.min(1, Math.max(0, (percent - min) / (max - min))) * 1000) }
+export const humidityOf = (kind: ClimateKind, slider: number) => { const { min, max } = HUMIDITY[kind]; return Math.round(min + (max - min) * Math.min(1000, Math.max(0, slider)) / 1000) }
+
+/**
+ * How long the board must hold the data line low to ask for a reading: at least 18 ms for a DHT11 and 0.8 ms for a
+ * DHT22 (AM2302), as their datasheets give. After the board lets go, the sensor waits about 30 µs, then sends.
+ */
+export const DHT_START_US: Record<ClimateKind, number> = { dht11: 18_000, dht22: 800 }
+export const DHT_REPLY_US = 30
+
+/**
+ * The five bytes a DHT sensor sends: humidity (two bytes), temperature (two bytes) and their sum's low byte.
+ * DHT11: whole percent, then whole degrees and tenths. DHT22: tenths of a percent and tenths of a degree as 16-bit
+ * numbers, with the top bit of the temperature set below zero.
+ */
+export function dhtBytes(kind: ClimateKind, celsius: number, humidity: number): number[] {
+  let data: number[]
+  if (kind === 'dht11') {
+    const tenths = Math.round(Math.max(0, celsius) * 10)
+    data = [Math.round(humidity), 0, Math.floor(tenths / 10), tenths % 10]
+  } else {
+    const rh = Math.round(humidity * 10), t = Math.round(Math.abs(celsius) * 10)
+    data = [rh >> 8, rh & 0xff, (t >> 8) | (celsius < 0 ? 0x80 : 0), t & 0xff]
+  }
+  return [...data, data.reduce((sum, byte) => sum + byte, 0) & 0xff]
+}
+
+/**
+ * The sensor's reply as levels and how long each lasts, in µs from when the board lets go of the line: low 80 µs and
+ * high 80 µs to say it is there, then for each bit low 50 µs and high 26–28 µs for a 0 or 70 µs for a 1, then low
+ * 50 µs before it lets go again.
+ */
+export function dhtWaveform(bytes: number[]): [atUs: number, high: boolean][] {
+  const steps: [number, boolean][] = []
+  let at = DHT_REPLY_US
+  const level = (high: boolean, us: number) => { steps.push([at, high]); at += us }
+  level(false, 80); level(true, 80)
+  for (const byte of bytes) for (let bit = 7; bit >= 0; bit--) { level(false, 50); level(true, (byte >> bit) & 1 ? 70 : 27) }
+  level(false, 50)
+  steps.push([at, true])
+  return steps
 }
 
 /** The HC-SR04's timing: its burst of eight 40 kHz pulses before ECHO rises, and ECHO's length per centimetre (sound there and back). */

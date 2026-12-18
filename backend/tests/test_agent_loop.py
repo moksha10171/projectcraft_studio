@@ -267,7 +267,7 @@ async def test_run_simulation_validates_inputs_and_reports_failures_precisely(cl
     assert 'from 0 to 1' in results[2]
     assert 'pot1 is not a button' in results[3] and 'Buttons: none' in results[3]
     assert 'must be a number' in results[4]
-    assert 'pot1 is not a light, temperature, motion or distance sensor' in results[5] and 'Sensors: none' in results[5]
+    assert 'pot1 is not a light, temperature, motion, distance, DHT11 or DHT22 sensor' in results[5] and 'Sensors: none' in results[5]
     assert 'list of {part, reading}' in results[6]
 
 

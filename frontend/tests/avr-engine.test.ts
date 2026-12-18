@@ -161,3 +161,27 @@ test('a distance sensor answers a TRIG pulse of 10 µs or more with an ECHO 58 �
   assert.deepEqual(ping(70, 2).echo.slice(1), [[1, 200], [0, 316]])
   assert.throws(() => ping(70, 100).engine.ranger(14, 8, 10), /D0–D13/)
 })
+
+test('a DHT sensor answers a long enough low on its data line with its 40 bits, timed as the datasheet gives', () => {
+  // LDI r24,lo; LDI r25,hi; SBI DDRD,7 (D7 low); loop: SBIW r24,1; BRNE loop; CBI DDRD,7 (let go); RJMP . (low for about 4N cycles)
+  const ask = (loops: number, kind: 'dht11' | 'dht22') => {
+    const ldi = (reg: number, k: number) => 0xe000 | ((k & 0xf0) << 4) | ((reg - 16) << 4) | (k & 0x0f)
+    const engine = new UnoEngine(program([ldi(24, loops & 0xff), ldi(25, loops >> 8), 0x9a57, 0x9701, 0xf7f1, 0x9857, 0xcfff]))
+    engine.climate(7, kind, -12.3, 48.5)
+    engine.run(40_000)
+    const d7 = engine.drain().filter(e => e.pin === 'D7')
+    const released = d7.findIndex((e, i) => i > 0 && e.value === 1)
+    const edges = d7.slice(released)
+    // After the release: low and high to say it is there, then a low and a high per bit.
+    const bits = edges.slice(3, 3 + 80).filter(e => e.value === 1).map((e, i) => edges[3 + 2 * i + 2].timeUs - e.timeUs > 48 ? 1 : 0)
+    const bytes = [0, 1, 2, 3, 4].map(n => bits.slice(n * 8, n * 8 + 8).reduce((byte, bit) => byte * 2 + bit, 0))
+    return { edges, bytes }
+  }
+  const { edges, bytes } = ask(4000, 'dht22') // about 1 ms
+  assert.equal(Math.round(edges[1].timeUs - edges[0].timeUs), 30, 'the sensor answers 30 µs after the board lets go')
+  assert.deepEqual(bytes, [0x01, 0xe5, 0x80, 0x7b, 0xe1]) // 48.5 %, −12.3 °C
+  assert.equal(edges.length, 1 + 2 + 80 + 2)
+  assert.equal(ask(1000, 'dht22').edges.length, 1, 'a 0.25 ms low is too short to ask a DHT22')
+  assert.equal(ask(4000, 'dht11').edges.length, 1, 'a DHT11 needs 18 ms')
+  assert.throws(() => ask(4000, 'dht22').edges.length && new UnoEngine(program([0xcfff])).climate(14, 'dht22', 20, 40), /D0–D13/)
+})

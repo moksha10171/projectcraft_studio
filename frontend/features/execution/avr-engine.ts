@@ -3,7 +3,7 @@ import { avrInstruction, CPU, AVRADC, adcConfig, AVRIOPort, AVRTimer, AVRTWI, AV
 import type { TraceEvent } from '../project/types'
 import type { Engine } from './engine'
 import { I2CBus, type Display, type DisplayState } from './i2c'
-import { ECHO_DELAY_US, echoMicros } from '../circuit/sensors'
+import { DHT_START_US, dhtBytes, dhtWaveform, ECHO_DELAY_US, echoMicros, type ClimateKind } from '../circuit/sensors'
 
 export function decodeHex(hex: string): Uint16Array {
   const bytes = new Uint8Array(32768)
@@ -57,6 +57,8 @@ export class UnoEngine implements Engine {
   private driven = new Set<string>()
   /** Ultrasonic distance sensors by TRIG pin name: their ECHO pin, distance, when TRIG last rose, and whether a ping is under way. */
   private rangers = new Map<string, { echo: number; cm: number; rose: number; busy: boolean }>()
+  /** DHT sensors by data pin name: the pin, model, reading, when the board started holding the line low, and whether a reply is under way. */
+  private climates = new Map<string, { pin: number; kind: ClimateKind; celsius: number; humidity: number; lowSince: number; busy: boolean }>()
 
   constructor(hex: string, displays: Display[] = []) {
     this.cpu = new CPU(decodeHex(hex), 2048) // ATmega328P SRAM; AVR8js defaults to a larger device.
@@ -86,6 +88,7 @@ export class UnoEngine implements Engine {
           if (!(changed & 1)) continue
           const pin = pins[bit]
           const state = port.pinState(bit)
+          if (this.climates.has(pin)) this.hostLine(pin, state)
           // AVR8js leaves an undriven input low. On the chip, INPUT_PULLUP makes an unconnected pin read HIGH.
           if (state === PinState.InputPullUp && !this.driven.has(keys[bit])) port.setPin(bit, true)
           if (state !== PinState.High && state !== PinState.Low) continue
@@ -151,6 +154,34 @@ export class UnoEngine implements Engine {
       this.input(ranger.echo, true, true)
       this.cpu.addClockEvent(() => { this.input(ranger.echo, false, true); ranger.busy = false }, echoMicros(ranger.cm) * 16)
     }, ECHO_DELAY_US * 16)
+  }
+  /** Connect a DHT11 or DHT22 with its data line on D<pin>, or change its reading. The module's pull-up holds the line high. */
+  climate(pin: number, kind: ClimateKind, celsius: number, humidity: number) {
+    if (!Number.isInteger(pin) || pin < 0 || pin > 13) throw new Error('A DHT sensor needs its data pin on D0–D13')
+    const known = this.climates.get(`D${pin}`)
+    if (known) { Object.assign(known, { kind, celsius, humidity }); return }
+    this.climates.set(`D${pin}`, { pin, kind, celsius, humidity, lowSince: -1, busy: false })
+    this.input(pin, true, true)
+  }
+  /**
+   * The board's side of a DHT data line: holding it low for long enough (18 ms for a DHT11, 0.8 ms for a DHT22) and
+   * then letting go asks for a reading, which the sensor sends as timed low and high levels.
+   */
+  private hostLine(name: string, state: PinState) {
+    const sensor = this.climates.get(name)!
+    if (state === PinState.Low) { if (sensor.lowSince < 0) sensor.lowSince = this.cpu.cycles; return }
+    if (state === PinState.High) { sensor.lowSince = -1; return }
+    if (sensor.lowSince < 0 || sensor.busy) return // An input already, or the sensor is talking.
+    const held = this.cpu.cycles - sensor.lowSince
+    sensor.lowSince = -1
+    this.input(sensor.pin, true, true) // Let go: the pull-up raises the line.
+    if (held < DHT_START_US[sensor.kind] * 16) return
+    sensor.busy = true
+    const steps = dhtWaveform(dhtBytes(sensor.kind, sensor.celsius, sensor.humidity))
+    steps.forEach(([atUs, high], i) => this.cpu.addClockEvent(() => {
+      this.input(sensor.pin, high, true)
+      if (i === steps.length - 1) sensor.busy = false
+    }, atUs * 16))
   }
   /** Apply a voltage (0–5 V) to analog input A<channel>; the stimulus is recorded in the trace. */
   analog(channel: number, volts: number) {

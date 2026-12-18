@@ -5,7 +5,7 @@
  * is reported, never silently dropped.
  */
 import { connect, displayAddress, partPorts } from '../circuit/graph'
-import { sensorReading, SENSORS } from '../circuit/sensors'
+import { describeHumidity, humidityReading, sensorReading, SENSORS } from '../circuit/sensors'
 import type { Circuit, Part, ProjectContent } from './types'
 
 export interface WokwiPart { type: string; id: string; top?: number; left?: number; rotate?: number; hide?: boolean; attrs?: Record<string, string> }
@@ -14,7 +14,7 @@ export interface WokwiDiagram { version: 1; author: string; editor: string; part
 
 type ArduinoBoard = Exclude<ProjectContent['boardId'], 'pi4'>
 const BOARD_TYPES: Record<ArduinoBoard, string> = { uno: 'wokwi-arduino-uno', nano: 'wokwi-arduino-nano', mega: 'wokwi-arduino-mega' }
-const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor', motion: 'wokwi-pir-motion-sensor', distance: 'wokwi-hc-sr04' }
+const PART_TYPES: Record<Part['kind'], string> = { led: 'wokwi-led', resistor: 'wokwi-resistor', button: 'wokwi-pushbutton', potentiometer: 'wokwi-potentiometer', servo: 'wokwi-servo', buzzer: 'wokwi-buzzer', lcd: 'wokwi-lcd1602', oled: 'board-ssd1306', light: 'wokwi-photoresistor-sensor', temperature: 'wokwi-ntc-temperature-sensor', motion: 'wokwi-pir-motion-sensor', distance: 'wokwi-hc-sr04', dht11: '', dht22: 'wokwi-dht22' }
 /** ProjectCraft port → Wokwi pin. Each push-button contact has a left and right leg; either one works. */
 const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   led: { A: 'A', K: 'C' },
@@ -29,8 +29,10 @@ const PIN_OUT: Record<Part['kind'], Record<string, string>> = {
   temperature: { VCC: 'VCC', OUT: 'OUT', GND: 'GND' },
   motion: { VCC: 'VCC', OUT: 'OUT', GND: 'GND' },
   distance: { VCC: 'VCC', TRIG: 'TRIG', ECHO: 'ECHO', GND: 'GND' },
+  dht11: { VCC: 'VCC', SDA: 'SDA', NC: 'NC', GND: 'GND' },
+  dht22: { VCC: 'VCC', SDA: 'SDA', NC: 'NC', GND: 'GND' },
 }
-const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor', motion: 'Motion Sensor', distance: 'Distance Sensor' }
+const LABELS: Record<Part['kind'], string> = { led: 'LED', resistor: 'Resistor', button: 'Push Button', potentiometer: 'Potentiometer', servo: 'Servo', buzzer: 'Passive Buzzer', lcd: 'LCD 16x2', oled: 'OLED 128x64', light: 'Light Sensor', temperature: 'Temperature Sensor', motion: 'Motion Sensor', distance: 'Distance Sensor', dht11: 'DHT11 Sensor', dht22: 'DHT22 Sensor' }
 
 export function wokwiSupported(boardId: ProjectContent['boardId']): boardId is ArduinoBoard { return boardId in BOARD_TYPES }
 
@@ -59,6 +61,8 @@ function boardPinOut(pin: string): string {
 /** A Wokwi project for an Arduino circuit. Raspberry Pi 4 has no Wokwi board, so it is refused. */
 export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
   if (!wokwiSupported(content.boardId)) throw new Error('Wokwi has no Raspberry Pi 4 board. Export the ProjectCraft bundle instead.')
+  // Wokwi models only the DHT22. Exporting a DHT11 as one would change the readings the sketch decodes.
+  if (content.circuit.parts.some(p => p.kind === 'dht11')) throw new Error('Wokwi has no DHT11. Change it to a DHT22 or export the ProjectCraft bundle instead.')
   const parts: WokwiPart[] = [{ type: BOARD_TYPES[content.boardId], id: 'board', top: 0, left: 0, attrs: {} }]
   for (const part of content.circuit.parts) {
     const attrs: Record<string, string> = {}
@@ -71,6 +75,7 @@ export function toWokwiDiagram(content: ProjectContent): WokwiDiagram {
     if (part.kind === 'light') attrs.lux = String(sensorReading(part))
     if (part.kind === 'temperature') attrs.temperature = String(sensorReading(part))
     if (part.kind === 'distance') attrs.distance = String(sensorReading(part))
+    if (part.kind === 'dht22') { attrs.temperature = String(sensorReading(part)); attrs.humidity = String(humidityReading(part)) }
     if (part.label && part.label !== LABELS[part.kind] && (part.kind === 'led' || part.kind === 'button')) attrs.label = part.label
     // Studio places parts to the right of the board; Wokwi's board graphic is about 300 px wide.
     parts.push({ type: PART_TYPES[part.kind], id: part.id, top: Math.round(part.y - 100), left: Math.round(part.x - 100), attrs })
@@ -122,7 +127,7 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
   }
   const boardId = (Object.entries(BOARD_TYPES).find(([, type]) => type === boardPart.type)![0]) as ArduinoBoard
   const pins = new Set(validPins[boardId])
-  const reverse = Object.fromEntries(Object.entries(PART_TYPES).map(([kind, type]) => [type, kind as Part['kind']]))
+  const reverse = Object.fromEntries(Object.entries(PART_TYPES).filter(([, type]) => type).map(([kind, type]) => [type, kind as Part['kind']]))
   const skipped: string[] = []
   const ids = new Map<string, string>() // Wokwi id → Studio id
   const parts: Part[] = []
@@ -138,7 +143,7 @@ export function fromWokwiDiagram(diagram: unknown, validPins: Record<ArduinoBoar
     for (let n = 2; parts.some(p => p.id === id); n++) id = `${id.replace(/\d+$/, '')}${n}`
     ids.set(source.id, id)
     const attrs = source.attrs || {}
-    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : kind === 'light' || kind === 'temperature' || kind === 'distance' ? SENSORS[kind].describe(sensorReading({ id, kind, value: attrs[kind === 'light' ? 'lux' : kind] ?? '' })) : ''
+    const value = kind === 'resistor' ? ohmsLabel(attrs.value ?? '1000') : kind === 'potentiometer' ? '10 kΩ' : kind === 'servo' ? 'SG90' : kind === 'led' ? (attrs.color || '') : kind === 'lcd' || kind === 'oled' ? `0x${displayAddress(kind, attrs.i2cAddress ?? '').toString(16).toUpperCase()}` : kind === 'light' || kind === 'temperature' || kind === 'distance' ? SENSORS[kind].describe(sensorReading({ id, kind, value: attrs[kind === 'light' ? 'lux' : kind] ?? '' })) : kind === 'dht22' ? `${SENSORS.dht22.describe(sensorReading({ id, kind, value: attrs.temperature ?? '' }))}, ${describeHumidity(humidityReading({ id, kind, value: `${attrs.humidity ?? ''} %` }))}` : ''
     const label = (attrs.label || LABELS[kind]).replace(/\s+/g, ' ').trim().slice(0, 100) || LABELS[kind]
     // Studio's own layout: two columns to the right of the board, like newly added parts.
     parts.push({ id, kind, label, value, x: 460 + (parts.length % 2) * 150, y: 100 + Math.floor(parts.length / 2) * 150 })
