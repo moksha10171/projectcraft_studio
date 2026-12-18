@@ -21,7 +21,14 @@ AVR_LAYOUT = {
 # Hardware I2C pins (SDA, SCL) and the usual address of each kind of display module.
 I2C_PINS = {'uno': ('A4', 'A5'), 'nano': ('A4', 'A5'), 'mega': ('D20', 'D21')}
 DISPLAY_NAMES = {'lcd': 'LCD', 'oled': 'OLED'}
-DEFAULT_ADDRESS = {'lcd': 0x27, 'oled': 0x3C}
+# Every part on the I2C bus: the displays and the I2C sensors.
+I2C_NAMES = {**DISPLAY_NAMES, 'bme280': 'BME280', 'mpu6050': 'MPU-6050'}
+DEFAULT_ADDRESS = {'lcd': 0x27, 'oled': 0x3C, 'bme280': 0x76, 'mpu6050': 0x68}
+# How to give a module another address.
+ADDRESS_HINTS = {'lcd': 'most LCD backpacks have A0-A2 pads', 'oled': 'many OLEDs switch to 0x3D',
+                 'bme280': 'a BME280 moves to 0x77 with SDO high', 'mpu6050': 'an MPU-6050 moves to 0x69 with AD0 on 5V'}
+# Sensor libraries whose begin() takes the address, and the address begin() uses without one.
+SENSOR_LIBRARIES = [('bme280', 'Adafruit_BME280', 0x77), ('mpu6050', 'Adafruit_MPU6050', 0x68)]
 HEX_DEFINE = re.compile(r'^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+\(?[ \t]*(0[xX][0-9a-fA-F]{1,2}|\d{1,3})\b', re.MULTILINE)
 HEX_CONST = re.compile(r'\b(?:(?:const|constexpr|static)\s+)+(?:u?int8_t|uint16_t|int|byte|char|unsigned(?:\s+char)?)\s+(\w+)\s*=\s*(0[xX][0-9a-fA-F]{1,2}|\d{1,3})\s*;')
 # Where a sketch names a display's address: the LiquidCrystal_I2C constructor and Adafruit_SSD1306 begin().
@@ -33,7 +40,16 @@ def display_address(kind: str, value: str) -> int:
     """The address a display part answers on: a 0x.. number in its value, or the module's usual default."""
     match = re.search(r'0x([0-9a-fA-F]{1,2})\b', value or '')
     address = int(match.group(1), 16) if match else -1
+    if kind == 'bme280':
+        return address if address in (0x76, 0x77) else DEFAULT_ADDRESS[kind]
     return address if 0x08 <= address <= 0x77 else DEFAULT_ADDRESS[kind]
+
+
+def part_address(part, graph: 'Graph') -> int:
+    """The address an I2C part answers on. An MPU-6050 takes it from AD0: 0x69 when AD0 is wired to the supply."""
+    if part.kind == 'mpu6050':
+        return 0x69 if {'board:5V', 'board:3V3'} & graph.reach(f'{part.id}:AD0', False) else 0x68
+    return display_address(part.kind, part.value)
 
 
 def sketch_addresses(files: list[dict]) -> list[dict]:
@@ -53,6 +69,16 @@ def sketch_addresses(files: list[dict]) -> list[dict]:
                 except ValueError:
                     continue
                 found.append({'kind': kind, 'call': call, 'address': address, 'file': name, 'line': line_of(text, match.start())})
+        for kind, library, default in SENSOR_LIBRARIES:
+            for declared in re.finditer(rf'\b{library}\s+(\w+)\s*[;=({{]', text):
+                for match in re.finditer(rf'\b{declared.group(1)}\s*\.\s*begin\s*\(\s*(\w*)', text):
+                    token = constants.get(match.group(1), match.group(1))
+                    try:
+                        address = int(token, 0) if token else default
+                    except ValueError:
+                        continue
+                    call = f'{declared.group(1)}.begin({match.group(1)})' if token else f'{declared.group(1)}.begin() with no address, which means 0x{default:02X},'
+                    found.append({'kind': kind, 'call': call, 'address': address, 'file': name, 'line': line_of(text, match.start())})
     return found
 
 
@@ -292,7 +318,7 @@ def check_wiring(content: ProjectContent) -> dict:
                 call = entry['calls'][0]
                 findings.append(finding('unconnected-pin', 'warning', f'The sketch uses {terminal} ({call["call"]} at {call["file"]}:{call["line"]}) but nothing is connected to board:{terminal}. A pin that is read while unconnected floats.', terminals=[entry['terminal']], file=call['file'], line=call['line']))
         # Displays and DHT sensors are driven through libraries, so the sketch makes no pinMode call for their pins.
-        display_ports = {f'{p.id}:{port}' for p in content.circuit.parts if p.kind in DISPLAY_NAMES for port in ('SDA', 'SCL')} | {f'{p.id}:SDA' for p in content.circuit.parts if p.kind in CLIMATE_KINDS}
+        display_ports = {f'{p.id}:{port}' for p in content.circuit.parts if p.kind in I2C_NAMES for port in ('SDA', 'SCL')} | {f'{p.id}:SDA' for p in content.circuit.parts if p.kind in CLIMATE_KINDS}
         for terminal in sorted(graph.net_of):
             if is_gpio(terminal) and terminal not in used_terminals and not graph.net_of[terminal] & display_ports:
                 pin = terminal[6:]
@@ -368,9 +394,9 @@ def check_wiring(content: ProjectContent) -> dict:
 
 
 def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
-    """I2C displays: data and clock on the board's I2C pins, power, and addresses that match the sketch."""
+    """I2C displays and sensors: data and clock on the board's I2C pins, power, and addresses that match the sketch."""
     board_id, findings = content.boardId, []
-    displays = [p for p in content.circuit.parts if p.kind in DISPLAY_NAMES]
+    displays = [p for p in content.circuit.parts if p.kind in I2C_NAMES]
     sda, scl = I2C_PINS[board_id]
     board_name = BOARDS[board_id]['name']
     taken: dict[int, str] = {}
@@ -389,17 +415,19 @@ def display_findings(content: ProjectContent, graph: Graph) -> list[dict]:
                    if not set(rails) & graph.reach(f'{part.id}:{port}', False)]
         if missing:
             findings.append(finding('i2c-unpowered', 'warning', f'{name} is not powered: connect {" and ".join(missing)}.', terminals=[f'{part.id}:VCC', f'{part.id}:GND']))
-        address = display_address(part.kind, part.value)
+        address = part_address(part, graph)
         if address in taken:
-            findings.append(finding('i2c-address-clash', 'warning', f'{name} and {taken[address]} both answer at address 0x{address:02X}, so they would talk over each other. Give one module another address (most LCD backpacks have A0-A2 pads; many OLEDs switch to 0x3D) and put it in the part\'s value.',
+            hints = '; '.join(dict.fromkeys(ADDRESS_HINTS[k] for k in (taken[address][1], part.kind)))
+            findings.append(finding('i2c-address-clash', 'warning', f'{name} and {taken[address][0]} both answer at address 0x{address:02X}, so they would talk over each other. Give one module another address ({hints}) and put it in the part\'s value.',
                                     terminals=[f'{part.id}:SDA']))
-        taken.setdefault(address, name)
-    addresses = {(p.kind, display_address(p.kind, p.value)) for p in displays}
+        taken.setdefault(address, (name, part.kind))
+    addresses = {(p.kind, part_address(p, graph)) for p in displays}
     for use in sketch_addresses([f.model_dump() for f in content.files]):
         parts_of_kind = [p for p in displays if p.kind == use['kind']]
         if parts_of_kind and (use['kind'], use['address']) not in addresses:
-            have = ', '.join(sorted({f'0x{display_address(p.kind, p.value):02X}' for p in parts_of_kind}))
-            findings.append(finding('i2c-address', 'warning', f'{use["call"]} uses address 0x{use["address"]:02X}, but the {DISPLAY_NAMES[use["kind"]]} in the circuit answers at {have}. Use the module\'s address in the sketch, or put the address in the part\'s value if the module is set differently.',
+            have = ', '.join(sorted({f'0x{part_address(p, graph):02X}' for p in parts_of_kind}))
+            fix = 'wire AD0 to 5V for 0x69' if use['kind'] == 'mpu6050' else 'put the address in the part\'s value if the module is set differently'
+            findings.append(finding('i2c-address', 'warning', f'{use["call"]} uses address 0x{use["address"]:02X}, but the {I2C_NAMES[use["kind"]]} in the circuit answers at {have}. Use the module\'s address in the sketch, or {fix}.',
                                     file=use['file'], line=use['line']))
     return findings
 
