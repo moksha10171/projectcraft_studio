@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { generatePageMetadata } from "@/lib/metadata-utils"
 
 export const metadata: Metadata = generatePageMetadata({
-    title: "Examples - ProjectCraft",
+    title: "Examples",
     description: "Eleven Arduino and Raspberry Pi examples, from a blinking LED to a tilt alarm, each with its wiring and libraries. Open one in ProjectCraft Studio to build and run it.",
     path: "/projects",
     keywords: [

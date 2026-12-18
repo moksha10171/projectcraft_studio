@@ -198,7 +198,7 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
         <button type="button" className="icon-button" title="Zoom Out" aria-label="Zoom Out" onClick={() => zoomTo(zoom - .15)}><Minus size={15} /></button>
         <span className="zoom-level" aria-live="polite">{Math.round(zoom * 100)}%</span>
         <button type="button" className="icon-button" title="Zoom In" aria-label="Zoom In" onClick={() => zoomTo(zoom + .15)}><Plus size={15} /></button>
-        <button type="button" title="Reset zoom and position" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); setFitted({ key: viewKey, view: fitView(pinNames.length, circuit) }) }}><Scan size={15} />Fit to View</button>
+        <button type="button" title="Reset Zoom and Position" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); setFitted({ key: viewKey, view: fitView(pinNames.length, circuit) }) }}><Scan size={15} />Fit to View</button>
         <span className="toolbar-divider" aria-hidden="true" />
         <button type="button" aria-pressed={shownDrawer?.kind === 'wires'} onClick={() => setDrawer(d => d?.kind === 'wires' ? null : { kind: 'wires' })}><Cable size={15} />Wires<span className="count">{circuit.nets.length}</span></button>
         <button type="button" className="icon-button" aria-pressed={shownDrawer?.kind === 'info'} title="How Parts Are Simulated" aria-label="How Parts Are Simulated" onClick={() => setDrawer(d => d?.kind === 'info' ? null : { kind: 'info' })}><Info size={15} /></button>

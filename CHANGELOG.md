@@ -57,6 +57,9 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- The sitemap lists every part page and every example. It asked the projects API for 1,000 examples, which the API refuses above 100, so examples were never listed, and it was built once at build time.
+- Page titles no longer repeat "ProjectCraft" ("Examples - ProjectCraft | ProjectCraft"), and example pages keep the "| ProjectCraft" ending. A part page's description gets the full stop its summary was missing.
+- Signal analyzer and search buttons use Title Case names (Zoom In, Pan Earlier, Go Back), like the rest of Studio.
 - Search ignores stray spaces, never shows an older query's results over a newer one's, and shows nothing (not the last results) when a search fails. Removing a recent search works with browser storage blocked.
 - The Bookmark button works when browser storage is full or blocked, and arrow keys keep a part inside the circuit area, as dragging does.
 - The Serial Monitor, Serial Plotter, command-line runner and MCP server show text a sketch prints in UTF-8, such as °, é or an emoji, as the Arduino IDE does. Each byte used to show as its own character.

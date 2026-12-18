@@ -1,5 +1,9 @@
 import { fetchProjects } from '@/lib/projectcraft-api'
 import { MetadataRoute } from 'next'
+import { partSummaries } from '@/lib/parts'
+
+/** Built per request (the projects list is cached for five minutes), because at build time the projects API is not up yet. */
+export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
@@ -24,11 +28,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             changeFrequency: 'weekly' as const,
             priority: 0.7,
         })),
+        ...partSummaries().map((part) => ({
+            url: `${baseUrl}/resources/${part.family}/${part.slug}`,
+            lastModified: new Date(),
+            changeFrequency: 'monthly' as const,
+            priority: 0.6,
+        })),
     ]
 
     let projectPages: MetadataRoute.Sitemap = []
     try {
-        const response = await fetchProjects({ limit: 1000 })
+        const response = await fetchProjects({ limit: 100 })
         if (response.success && response.data) {
             projectPages = response.data.map((project) => ({
                 url: `${baseUrl}/projects/${project.slug}`,

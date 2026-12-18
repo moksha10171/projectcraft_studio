@@ -142,7 +142,7 @@ export default function SearchPage() {
                 size="icon"
                 onClick={() => router.back()}
                 className="shrink-0 rounded-xl h-10 w-10 md:hidden"
-                aria-label="Go back"
+                aria-label="Go Back"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>

@@ -61,11 +61,11 @@ export function Signals({ events, timeUs, dropped }: { events: TraceEvent[]; tim
     <div className="signal-toolbar">
       <div className="signal-chips" role="group" aria-label="Visible pins">{[...pins, ...analogPins].map(pin => <button key={pin} type="button" className="signal-chip" aria-pressed={!hidden.has(pin)} onClick={() => setHidden(current => { const next = new Set(current); if (next.has(pin)) next.delete(pin); else next.add(pin); return next })}>{pin}</button>)}</div>
       <div className="signal-controls" role="group" aria-label="Time axis">
-        <button type="button" aria-label="Pan earlier" title="Pan earlier (←)" onClick={() => pan(-1)}><ChevronLeft size={14} /></button>
-        <button type="button" aria-label="Zoom out" title="Zoom out (−)" onClick={() => zoom(2)}><ZoomOut size={14} /></button>
-        <button type="button" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoom(0.5)}><ZoomIn size={14} /></button>
-        <button type="button" aria-label="Fit whole recording" title="Fit whole recording (0)" onClick={() => setView(null)}><Maximize2 size={14} /></button>
-        <button type="button" aria-label="Pan later" title="Pan later (→)" onClick={() => pan(1)}><ChevronRight size={14} /></button>
+        <button type="button" aria-label="Pan Earlier" title="Pan Earlier (←)" onClick={() => pan(-1)}><ChevronLeft size={14} /></button>
+        <button type="button" aria-label="Zoom Out" title="Zoom Out (−)" onClick={() => zoom(2)}><ZoomOut size={14} /></button>
+        <button type="button" aria-label="Zoom In" title="Zoom In (+)" onClick={() => zoom(0.5)}><ZoomIn size={14} /></button>
+        <button type="button" aria-label="Fit Whole Recording" title="Fit Whole Recording (0)" onClick={() => setView(null)}><Maximize2 size={14} /></button>
+        <button type="button" aria-label="Pan Later" title="Pan Later (→)" onClick={() => pan(1)}><ChevronRight size={14} /></button>
         <button type="button" className="signal-export" onClick={download} disabled={!visible.length && !visibleAnalog.length} title="Download visible channels as a Value Change Dump for GTKWave or PulseView"><Download size={14} />VCD</button>
       </div>
     </div>
