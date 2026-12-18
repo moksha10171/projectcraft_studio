@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Home, LayoutGrid, Info, ChevronRight, HelpCircle, Code2, Cpu, Terminal } from "lucide-react"
+import { Home, LayoutGrid, BookOpen, ChevronRight, HelpCircle, Code2, Cpu, Terminal } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCallback } from "react"
 import { Logo } from "@/components/logo"
@@ -23,12 +23,12 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
     { href: "/", label: "Home", icon: Home },
     { href: "/projects", label: "Examples", icon: LayoutGrid },
     { href: "/resources", label: "Parts", icon: Cpu },
-    { href: "/about", label: "About", icon: Info },
+    { href: "/docs", label: "Docs", icon: BookOpen },
   ]
 
   const supportLinks = [
-    { href: "/faq", label: "Questions", icon: HelpCircle },
-    { href: "/#setup-guide", label: "Setup Guide", icon: Terminal },
+    { href: "/docs#questions", label: "Questions", icon: HelpCircle },
+    { href: "/docs#setup", label: "Setup Guide", icon: Terminal },
   ]
 
   const legalLinks = [

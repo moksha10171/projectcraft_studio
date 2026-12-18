@@ -85,6 +85,7 @@ export function generateBreadcrumbs(pathname: string, customLabels: Record<strin
         about: 'About Us',
         contact: 'Contact',
         faq: 'FAQ',
+        docs: 'Docs',
         projects: 'Examples',
         categories: 'Categories',
         studio: 'Studio',

@@ -26,6 +26,8 @@ const nextConfig = {
       // The Examples gallery filters by board, which replaced the two category pages.
       { source: '/categories', destination: '/projects', permanent: true },
       { source: '/categories/:slug*', destination: '/projects', permanent: true },
+      { source: '/about', destination: '/docs#open-source', permanent: true },
+      { source: '/faq', destination: '/docs#questions', permanent: true },
     ]
   },
   async rewrites() {
