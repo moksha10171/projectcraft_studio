@@ -6,6 +6,7 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 ## Unreleased
 
 ### Added
+- One-command local start: `./run.sh` on Linux and macOS, `run.cmd` on Windows. The first run installs the packages, sets up the Python backend and `.env.local`, downloads Arduino CLI 1.5.1 (checksum-pinned) into `.tools/` with the AVR core 1.8.8 and Servo 1.3.0, then starts the Studio and opens it; later runs skip what is done. `--production` serves a built Studio without auto-reload, `--skip-arduino`, `--setup-only` and `--no-open` are the other options. Nothing is installed system-wide.
 - Studio Settings: color theme, editor font size, tab size, word wrap, minimap, default board and a shortcut reference.
 - Export menu with three choices: ProjectCraft bundle, Wokwi `diagram.json` (Arduino boards) or the open file.
 - Import of a Wokwi `diagram.json`, with its `.ino` chosen alongside. Parts and connections Studio cannot model are listed.

@@ -1,5 +1,6 @@
 // Creates and runs the Python backend's virtual environment on Linux, macOS and Windows.
 //   node scripts/backend.mjs            start the API with auto-reload (pnpm dev:backend)
+//   node scripts/backend.mjs --serve    start the API without auto-reload (./run.sh --production)
 //   node scripts/backend.mjs --setup    create backend/.venv and install dependencies (pnpm setup:backend)
 //   node scripts/backend.mjs --test     run the backend tests (pnpm test:backend)
 //   node scripts/backend.mjs --mcp      run the MCP server for AI coding agents (pnpm mcp)
@@ -15,7 +16,10 @@ const python = path.join(cwd, '.venv', windows ? 'Scripts/python.exe' : 'bin/pyt
 // Kept in step with the README and the CI matrix. 3.11 cannot parse the backend (PEP 701 f-strings).
 const MIN = [3, 12], MAX = [3, 14]
 
-const mode = process.argv.find(argument => ['--setup', '--test', '--mcp', '--checks'].includes(argument))
+const mode = process.argv.find(argument => ['--setup', '--serve', '--test', '--mcp', '--checks'].includes(argument))
+// The Arduino compiler that ./run.sh keeps inside this checkout, found by builds the same way as one on PATH.
+const tools = fileURLToPath(new URL('../.tools/arduino-cli', import.meta.url))
+if (existsSync(tools)) process.env.PATH = `${tools}${path.delimiter}${process.env.PATH}`
 // The MCP server and the checks write JSON on stdout, so in those modes everything else goes to stderr.
 const machine = mode === '--mcp' || mode === '--checks'
 const stdio = machine ? ['ignore', 2, 2] : 'inherit'
@@ -107,7 +111,7 @@ const args = mode === '--mcp'
   ? ['-m', 'app.mcp_server', ...process.argv.slice(process.argv.indexOf('--mcp') + 1)]
   : mode === '--checks'
     ? ['-m', 'app.cli_checks']
-    : ['-m', 'uvicorn', 'app.main:app', '--reload', '--host', '127.0.0.1', '--port', '8000']
+    : ['-m', 'uvicorn', 'app.main:app', ...(mode === '--serve' ? [] : ['--reload']), '--host', '127.0.0.1', '--port', '8000']
 // The MCP server's run_project tool starts the command-line runner with this same Node.js.
 const child = spawn(python, args, { cwd, stdio: 'inherit', env: { ...process.env, PROJECTCRAFT_NODE: process.execPath } })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))

@@ -1,6 +1,8 @@
 # Normalise line endings so a Windows checkout builds the same Docker images and scripts as Linux and macOS.
 # backend/Dockerfile uses a heredoc, which fails if its terminator line ends in CR.
 * text=auto eol=lf
+# cmd.exe misreads some batch files with LF endings.
+*.cmd text eol=crlf
 
 *.png binary
 *.jpg binary
