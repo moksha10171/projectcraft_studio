@@ -4,7 +4,7 @@
  * is deterministic, and the script's pin activity is recorded as a trace. Nothing here talks to hardware.
  *
  * Modelled: GPIO modes, outputs, inputs with pull-ups, software PWM, edge callbacks, LED/PWMLED/Buzzer/
- * Button/MotionSensor/DistanceSensor/Servo/AngularServo/TonalBuzzer, HC-SR04 pings by hand on TRIG and ECHO, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
+ * Button/MotionSensor/DistanceSensor/Servo/AngularServo/TonalBuzzer/OutputDevice/DigitalOutputDevice/DigitalInputDevice, HC-SR04 pings by hand on TRIG and ECHO, print() output and input() from the serial monitor. Not modelled: threads, I2C/SPI/UART, other libraries' hardware access.
  */
 import { ECHO_DELAY_US } from '../circuit/sensors'
 
@@ -461,6 +461,14 @@ class LED(_OutputDevice):
     def blink(self, on_time=1, off_time=1, n=None, background=True):
         self._blink.start(on_time, off_time, n, background, lambda: self._set(True), lambda: self._set(False))
 
+class OutputDevice(_OutputDevice):
+    """A relay module or any other on/off output."""
+    pass
+
+class DigitalOutputDevice(OutputDevice):
+    def blink(self, on_time=1, off_time=1, n=None, background=True):
+        self._blink.start(on_time, off_time, n, background, lambda: self._set(True), lambda: self._set(False))
+
 class Buzzer(_OutputDevice):
     def beep(self, on_time=1, off_time=1, n=None, background=True):
         self._blink.start(on_time, off_time, n, background, lambda: self._set(True), lambda: self._set(False))
@@ -526,6 +534,43 @@ class Button:
         return _s().wait_until(lambda: self.is_pressed, timeout)
     def wait_for_release(self, timeout=None):
         return _s().wait_until(lambda: not self.is_pressed, timeout)
+    def close(self):
+        _s().mode.pop(self.pin, None)
+
+class DigitalInputDevice:
+    """A sensor module's DO, or any other on/off input: active while the pin is high (pull_up=False, gpiozero's default)."""
+    def __init__(self, pin=None, pull_up=False, active_state=None, bounce_time=None, pin_factory=None):
+        self.pin = _bcm(pin)
+        self.pull_up = pull_up
+        self._active = (not pull_up) if active_state is None else bool(active_state)
+        self._when_activated = None
+        self._when_deactivated = None
+        sim = _s()
+        sim.numbering = sim.numbering or 'BCM'
+        sim.setup_in(self.pin, 'up' if pull_up else 'down')
+        sim.watch.setdefault(self.pin, []).append(('both', self._edge))
+    def _edge(self):
+        callback = self._when_activated if self.is_active else self._when_deactivated
+        if callback:
+            callback()
+    @property
+    def is_active(self):
+        return (_s().read(self.pin) == 1) == self._active
+    @property
+    def value(self):
+        return 1 if self.is_active else 0
+    @property
+    def when_activated(self): return self._when_activated
+    @when_activated.setter
+    def when_activated(self, fn): self._when_activated = fn
+    @property
+    def when_deactivated(self): return self._when_deactivated
+    @when_deactivated.setter
+    def when_deactivated(self, fn): self._when_deactivated = fn
+    def wait_for_active(self, timeout=None):
+        return _s().wait_until(lambda: self.is_active, timeout)
+    def wait_for_inactive(self, timeout=None):
+        return _s().wait_until(lambda: not self.is_active, timeout)
     def close(self):
         _s().mode.pop(self.pin, None)
 
@@ -749,10 +794,12 @@ for _cls in (Servo, TonalBuzzer):
 PWMLED.__enter__ = _enter; PWMLED.__exit__ = _exit
 Button.__enter__ = _enter; Button.__exit__ = _exit
 MotionSensor.__enter__ = _enter; MotionSensor.__exit__ = _exit
+DigitalInputDevice.__enter__ = _enter; DigitalInputDevice.__exit__ = _exit
 
 _gz = types.ModuleType('gpiozero')
 _gz.LED = LED; _gz.Buzzer = Buzzer; _gz.PWMLED = PWMLED; _gz.Button = Button; _gz.MotionSensor = MotionSensor; _gz.DistanceSensor = DistanceSensor
 _gz.Servo = Servo; _gz.AngularServo = AngularServo; _gz.TonalBuzzer = TonalBuzzer
+_gz.OutputDevice = OutputDevice; _gz.DigitalOutputDevice = DigitalOutputDevice; _gz.DigitalInputDevice = DigitalInputDevice
 
 class _Out:
     def write(self, text):

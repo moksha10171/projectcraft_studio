@@ -28,9 +28,9 @@ Options:
   --expect-lcd <text>    Fail unless an LCD in the circuit shows this text at the end (repeatable; \\n spans both lines)
   --expect-display <id>  Fail unless the LCD or OLED with this id is on and shows something at the end (repeatable)
   --challenge <id>       Fail unless the run completes this challenge (repeatable): ${CHALLENGES.map(c => c.id).join(', ')}
-  --press <part>         Hold this push-button down for the whole run (repeatable)
+  --press <part>         Hold this push-button, joystick or rotary encoder knob down for the whole run (repeatable)
   --pot <part>=<0..1>    Set a potentiometer's position (repeatable; default 0.5)
-  --sensor <part>=<n>    Set a sensor's reading: lux for a light sensor, °C for a temperature, DHT11, DHT22 or BME280 sensor, degrees of pitch for an MPU-6050, 1 or 0 for a motion sensor, cm for a distance sensor (repeatable)
+  --sensor <part>=<n>    Set a sensor's reading: lux for a light sensor, °C for a temperature, DHT11, DHT22 or BME280 sensor, degrees of pitch for an MPU-6050, 1 or 0 for a motion sensor, cm for a distance sensor, 0 to 100 % for a gas, flame, sound, soil moisture or rain sensor (repeatable)
                          <part>:humidity=<n> sets a DHT11, DHT22 or BME280's relative humidity in %
                          <part>:pressure=<n> sets a BME280's air pressure in hPa; <part>:roll=<n> an MPU-6050's roll in degrees
   --min-speed <x>        Fail unless the simulation runs at least x times real time (1 is real time)

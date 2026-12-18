@@ -11,9 +11,12 @@ export interface PartInfo { kind: PartKind; label: string; category: PartCategor
 export const PART_CATALOG: PartInfo[] = [
   { kind: 'button', label: 'Push Button', category: 'Inputs', value: '', keywords: 'switch press tactile' },
   { kind: 'potentiometer', label: 'Potentiometer', category: 'Inputs', value: '10 kΩ', keywords: 'knob dial analog variable resistor' },
+  { kind: 'joystick', label: 'Joystick', category: 'Inputs', value: '', keywords: 'analog thumbstick xy axis ky-023 gamepad' },
+  { kind: 'encoder', label: 'Rotary Encoder', category: 'Inputs', value: '', keywords: 'knob dial ky-040 quadrature clicks turn' },
   { kind: 'led', label: 'LED', category: 'Outputs', value: '', keywords: 'light lamp diode' },
   { kind: 'buzzer', label: 'Passive Buzzer', category: 'Outputs', value: '', keywords: 'sound tone speaker piezo' },
   { kind: 'servo', label: 'Servo', category: 'Outputs', value: 'SG90', keywords: 'motor angle sg90' },
+  { kind: 'relay', label: 'Relay Module', category: 'Outputs', value: 'Active High', keywords: 'switch mains coil srd-05vdc' },
   { kind: 'lcd', label: 'LCD 16x2', category: 'Displays', value: '0x27', keywords: 'screen text i2c 1602' },
   { kind: 'oled', label: 'OLED 128x64', category: 'Displays', value: '0x3C', keywords: 'screen ssd1306 i2c' },
   { kind: 'light', label: 'Light Sensor', category: 'Sensors', value: '500 lux', keywords: 'ldr photoresistor lux' },
@@ -23,6 +26,11 @@ export const PART_CATALOG: PartInfo[] = [
   { kind: 'dht11', label: 'DHT11 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather dht' },
   { kind: 'dht22', label: 'DHT22 Sensor', category: 'Sensors', value: '24 °C, 40 %', keywords: 'temperature humidity climate weather am2302 dht' },
   { kind: 'bme280', label: 'BME280 Sensor', category: 'Sensors', value: '0x76', keywords: 'temperature humidity pressure barometer weather altitude i2c bosch' },
+  { kind: 'gas', label: 'Gas Sensor', category: 'Sensors', value: '0 %', keywords: 'mq-2 mq2 smoke lpg air quality' },
+  { kind: 'flame', label: 'Flame Sensor', category: 'Sensors', value: '0 %', keywords: 'fire infrared ir ky-026' },
+  { kind: 'sound', label: 'Sound Sensor', category: 'Sensors', value: '10 %', keywords: 'microphone mic noise clap ky-038' },
+  { kind: 'soil', label: 'Soil Moisture Sensor', category: 'Sensors', value: '60 %', keywords: 'plant water garden fc-28 hygrometer' },
+  { kind: 'rain', label: 'Rain Sensor', category: 'Sensors', value: '0 %', keywords: 'water drop weather fc-37 wet' },
   { kind: 'mpu6050', label: 'MPU-6050 Sensor', category: 'Sensors', value: '0x68', keywords: 'accelerometer gyroscope tilt imu motion gy-521 i2c' },
   { kind: 'resistor', label: 'Resistor', category: 'Passive', value: '330 Ω', keywords: 'ohm' },
 ]
@@ -59,10 +67,18 @@ const NOTES: Record<PartKind, string> = {
   bme280: 'Reports the temperature, humidity and pressure on its sliders over I2C. Put 0x77 in Value if SDO is high.',
   mpu6050: 'Reports the tilt on its sliders over I2C, held still. Wire AD0 to 5V for address 0x69.',
   resistor: 'An LED still lights through one resistor. Its value is not used in the simulation.',
+  relay: 'Switches on while IN is high, or while IN is low when its Value is Active Low, as on many real modules. Wire VCC to 5V and GND to GND. Its contacts are not part of the circuit here.',
+  joystick: 'Move it with its two sliders. HORZ reads the supply at the far left, VERT at the top. Press Stick joins SEL to GND.',
+  encoder: 'Turn it a click at a time. Each click takes CLK and DT low and back, CLK first when clockwise. Press Knob joins SW to GND.',
+  gas: 'Set the gas level with its slider. AO rises with it, and DO goes low past 50 %. Wire VCC and GND.',
+  flame: 'Set the flame strength with its slider. AO falls as it grows, and DO goes low past 50 %. Wire VCC and GND.',
+  sound: 'Set the loudness with its slider. AO rises with it, and DO goes low past 50 %. AO holds a steady level, not a sound wave.',
+  soil: 'Set the soil moisture with its slider. AO falls as it gets wetter, and DO stays high while it is under 50 %. Wire VCC and GND.',
+  rain: 'Set the wetness with its slider. AO falls as it gets wetter, and DO goes low past 50 %. Wire VCC and GND.',
 }
 
-/** On the Raspberry Pi the Python simulation drives GPIO only: no analog inputs and no I2C. */
-const PI_SIMULATED = new Set<PartKind>(['button', 'led', 'buzzer', 'servo', 'light', 'motion', 'distance', 'resistor'])
+/** On the Raspberry Pi the Python simulation drives GPIO only: no analog inputs and no I2C. A sensor module's DO still reads there. */
+const PI_SIMULATED = new Set<PartKind>(['button', 'led', 'buzzer', 'servo', 'light', 'motion', 'distance', 'resistor', 'relay', 'gas', 'flame', 'sound', 'soil', 'rain'])
 const PI_REASON: Partial<Record<PartKind, string>> = {
   potentiometer: 'The Raspberry Pi has no analog inputs, so the simulation does not read it.',
   temperature: 'The Raspberry Pi has no analog inputs, so the simulation does not read it.',
@@ -72,6 +88,8 @@ const PI_REASON: Partial<Record<PartKind, string>> = {
   dht22: 'Its timed signal is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
   bme280: 'I2C is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
   mpu6050: 'I2C is not simulated on the Raspberry Pi yet, so readings fail there. Use the Uno.',
+  joystick: 'The Raspberry Pi has no analog inputs, so the simulation does not read it.',
+  encoder: 'Turning it is not simulated on the Raspberry Pi yet. Use the Uno.',
 }
 
 export interface Simulation { simulated: boolean; note: string }

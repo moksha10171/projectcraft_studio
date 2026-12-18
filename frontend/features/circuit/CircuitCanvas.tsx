@@ -1,12 +1,13 @@
 'use client'
 import { useMemo, useRef, useState } from 'react'
-import { Cable, Info, Minus, Plus, Scan, Volume2, VolumeX } from 'lucide-react'
+import { Cable, Info, Minus, Plus, RotateCcw, RotateCw, Scan, Volume2, VolumeX } from 'lucide-react'
 import type { Board, Circuit, Part } from '../project/types'
 import { busSensorWiring, connect, displayWiring, ledDrives, sensorSupplies, signalDrives } from './graph'
-import { describeHumidity, humidityKey, humidityOf, humidityReading, humiditySlider, isClimate, isSensor, motionSeen, readingOf, SENSORS, sensorReading, sliderOf, type ClimateKind, type SliderSensor } from './sensors'
+import { describeHumidity, humidityKey, humidityOf, humidityReading, humiditySlider, isClimate, isModule, isSensor, MODULES, motionSeen, readingOf, SENSORS, sensorReading, sliderOf, type ClimateKind, type ModuleKind, type SliderSensor } from './sensors'
+import { encoderSteps, stickOf, verticalKey } from './controls'
 import { BUS_SENSORS, busReadingOf, busReadings, busSlider, isBusSensor, quantityKey, type Quantity } from './bus-sensors'
 import { BOARD_LEFT, BOARD_RIGHT, BOARD_TOP, boardBottom, fitView, netRoles, terminalPositions as layoutTerminals, wirePath } from './layout'
-import { BuzzerBadge, DisplayScreen, ServoBadge, busStatus, displayStatus, sensorStatus, signalStatus } from './PartVisuals'
+import { BuzzerBadge, DisplayScreen, ServoBadge, busStatus, displayStatus, handStatus, relayStatus, sensorStatus, signalStatus } from './PartVisuals'
 import type { DisplayState } from '../execution/i2c'
 import { useBuzzerSound } from './useBuzzerSound'
 import type { Timing } from '../execution/pulses'
@@ -18,7 +19,7 @@ import { nearestTerminal, terminalName } from './wiring'
 interface Props { circuit: Circuit; board: Board; states: Record<string, number>; levels: Record<string, number>; timing: Timing; timeUs: number; onChange: (circuit: Circuit) => void; onButton: (id: string, pressed: boolean) => void; /** Each part's live control by id: a potentiometer's position (0–1), a sensor's reading (lux, °C). */ controls: Record<string, number>; onControl: (id: string, value: number) => void; running: boolean; displays?: Record<string, DisplayState> }
 /** How close, in diagram units, a dragged wire must come to a pin to snap onto it. */
 const SNAP = 16
-const CONTROLLED: Part['kind'][] = ['potentiometer', 'light', 'temperature', 'distance', 'dht11', 'dht22', 'bme280', 'mpu6050', 'motion', 'button', 'buzzer']
+const CONTROLLED: Part['kind'][] = ['potentiometer', 'joystick', 'encoder', 'light', 'temperature', 'distance', 'dht11', 'dht22', 'bme280', 'mpu6050', 'gas', 'flame', 'sound', 'soil', 'rain', 'motion', 'button', 'buzzer']
 
 export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, onChange, onButton, controls, onControl, running, displays = {} }: Props) {
   const [drawer, setDrawer] = useState<DrawerView | null>(null)
@@ -38,7 +39,7 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
   const screens = useMemo(() => displayWiring(circuit, board.id), [circuit, board.id])
   const supplies = useMemo(() => sensorSupplies(circuit), [circuit])
   const probes = useMemo(() => busSensorWiring(circuit, board.id), [circuit, board.id])
-  const status = Object.fromEntries(circuit.parts.map(part => [part.id, isSensor(part.kind) ? sensorStatus(part, supplies[part.id], controls) : probes[part.id] ? busStatus(part, probes[part.id], controls) : screens[part.id] ? displayStatus(displays[part.id], screens[part.id].problem, running) : signalStatus(part, signals[part.id], timing, timeUs, running)]))
+  const status = Object.fromEntries(circuit.parts.map(part => [part.id, isSensor(part.kind) ? sensorStatus(part, supplies[part.id], controls) : probes[part.id] ? busStatus(part, probes[part.id], controls) : screens[part.id] ? displayStatus(displays[part.id], screens[part.id].problem, running) : part.kind === 'relay' ? relayStatus(part, signals[part.id], signals[part.id] ? levels[signals[part.id].pin] : undefined, running) : handStatus(part, controls) ?? signalStatus(part, signals[part.id], timing, timeUs, running)]))
   const [sound, setSound] = useState(false)
   const audible = circuit.parts.map(part => part.kind === 'buzzer' ? status[part.id]?.frequency ?? null : null).find(f => f !== null) ?? null
   useBuzzerSound(sound && running ? audible : null)
@@ -168,16 +169,27 @@ export function CircuitCanvas({ circuit, board, states, levels, timing, timeUs, 
     </div>
 
     {circuit.parts.some(part => CONTROLLED.includes(part.kind)) && <div className="part-controls" role="group" aria-label="Part Controls">
-      {circuit.parts.filter(part => CONTROLLED.includes(part.kind)).map(part => <div className="part-actions" key={part.id}><span>{part.label}</span>{part.kind === 'potentiometer' && <label className="pot-slider"><span className="sr-only">{part.label} wiper position</span><input type="range" min="0" max="100" step="1" value={Math.round((controls[part.id] ?? 0.5) * 100)} onChange={e => onControl(part.id, Number(e.target.value) / 100)} aria-valuetext={`${Math.round((controls[part.id] ?? 0.5) * 100)} percent toward terminal 2`} /><output>{Math.round((controls[part.id] ?? 0.5) * 100)} %</output></label>}{(part.kind === 'light' || part.kind === 'temperature' || part.kind === 'distance' || isClimate(part.kind)) && <SensorSlider part={part} kind={part.kind} reading={sensorReading(part, controls)} onChange={value => onControl(part.id, value)} />}{isClimate(part.kind) && <HumiditySlider part={part} kind={part.kind} percent={humidityReading(part, controls)} onChange={value => onControl(humidityKey(part.id), value)} />}{isBusSensor(part.kind) && (() => { const readings = busReadings(part, controls); return BUS_SENSORS[part.kind].quantities.map((q, i) => <BusSlider key={q.label} part={part} quantity={q} reading={readings[i]} onChange={value => onControl(quantityKey(part.id, q), value)} />) })()}{part.kind === 'motion' && (() => { const seen = motionSeen(sensorReading(part, controls)); return <button type="button" aria-pressed={seen} onClick={() => onControl(part.id, seen ? 0 : 1)}>Motion {seen ? 'On' : 'Off'}</button> })()}{part.kind === 'button' && <button type="button" disabled={!running} title={running ? undefined : 'Press Run to use the button'} onPointerDown={() => onButton(part.id, true)} onPointerUp={() => onButton(part.id, false)} onPointerLeave={() => onButton(part.id, false)} onKeyDown={e => { if (e.code === 'Space') { e.preventDefault(); onButton(part.id, true) } }} onKeyUp={e => { if (e.code === 'Space') onButton(part.id, false) }} onBlur={() => onButton(part.id, false)}>Hold Button</button>}{part.kind === 'buzzer' && <button type="button" aria-pressed={sound} onClick={() => setSound(on => !on)}>{sound ? <Volume2 size={13} /> : <VolumeX size={13} />}Sound {sound ? 'On' : 'Off'}</button>}</div>)}
+      {circuit.parts.filter(part => CONTROLLED.includes(part.kind)).map(part => <div className="part-actions" key={part.id}><span>{part.label}</span>{part.kind === 'potentiometer' && <label className="pot-slider"><span className="sr-only">{part.label} wiper position</span><input type="range" min="0" max="100" step="1" value={Math.round((controls[part.id] ?? 0.5) * 100)} onChange={e => onControl(part.id, Number(e.target.value) / 100)} aria-valuetext={`${Math.round((controls[part.id] ?? 0.5) * 100)} percent toward terminal 2`} /><output>{Math.round((controls[part.id] ?? 0.5) * 100)} %</output></label>}{part.kind === 'joystick' && (() => { const stick = stickOf(part, controls); return <><AxisSlider label="Horizontal" part={part} share={stick.horizontal} low="Left" high="Right" onChange={value => onControl(part.id, value)} /><AxisSlider label="Vertical" part={part} share={stick.vertical} low="Down" high="Up" onChange={value => onControl(verticalKey(part.id), value)} /><HoldButton label="Press Stick" running={running} onHold={down => onButton(part.id, down)} /></> })()}{part.kind === 'encoder' && (() => { const steps = encoderSteps(part, controls); return <><button type="button" onClick={() => onControl(part.id, steps - 1)}><RotateCcw size={13} />Turn Left</button><button type="button" onClick={() => onControl(part.id, steps + 1)}><RotateCw size={13} />Turn Right</button><HoldButton label="Press Knob" running={running} onHold={down => onButton(part.id, down)} /></> })()}{(part.kind === 'light' || part.kind === 'temperature' || part.kind === 'distance' || isClimate(part.kind) || isModule(part.kind)) && <SensorSlider part={part} kind={part.kind} reading={sensorReading(part, controls)} onChange={value => onControl(part.id, value)} />}{isClimate(part.kind) && <HumiditySlider part={part} kind={part.kind} percent={humidityReading(part, controls)} onChange={value => onControl(humidityKey(part.id), value)} />}{isBusSensor(part.kind) && (() => { const readings = busReadings(part, controls); return BUS_SENSORS[part.kind].quantities.map((q, i) => <BusSlider key={q.label} part={part} quantity={q} reading={readings[i]} onChange={value => onControl(quantityKey(part.id, q), value)} />) })()}{part.kind === 'motion' && (() => { const seen = motionSeen(sensorReading(part, controls)); return <button type="button" aria-pressed={seen} onClick={() => onControl(part.id, seen ? 0 : 1)}>Motion {seen ? 'On' : 'Off'}</button> })()}{part.kind === 'button' && <HoldButton label="Hold Button" running={running} onHold={down => onButton(part.id, down)} />}{part.kind === 'buzzer' && <button type="button" aria-pressed={sound} onClick={() => setSound(on => !on)}>{sound ? <Volume2 size={13} /> : <VolumeX size={13} />}Sound {sound ? 'On' : 'Off'}</button>}</div>)}
     </div>}
   </div>
 }
 
 /** Sets a sensor's reading while the sketch runs: light on a log scale from 0.1 to 100,000 lux, temperature from −24 to 80 °C, distance from 2 to 400 cm. */
-const SLIDER_NAMES: Record<SliderSensor, string> = { light: 'light level', temperature: 'temperature', distance: 'distance to the object', dht11: 'temperature', dht22: 'temperature' }
+const SLIDER_NAMES: Record<SliderSensor, string> = { light: 'light level', temperature: 'temperature', distance: 'distance to the object', dht11: 'temperature', dht22: 'temperature', ...Object.fromEntries(Object.entries(MODULES).map(([kind, { senses }]) => [kind, senses])) as Record<ModuleKind, string> }
 function SensorSlider({ part, kind, reading, onChange }: { part: Part; kind: SliderSensor; reading: number; onChange: (value: number) => void }) {
   const text = SENSORS[kind].describe(reading)
   return <label className="pot-slider sensor-slider"><span className="sr-only">{part.label} {SLIDER_NAMES[kind]}</span><input type="range" min="0" max="1000" step="1" value={sliderOf(kind, reading)} onChange={e => onChange(readingOf(kind, Number(e.target.value)))} aria-valuetext={text} /><output>{text}</output></label>
+}
+
+/** Holds a part's push switch down while pressed with the pointer or Space. It works only while the sketch runs. */
+function HoldButton({ label, running, onHold }: { label: string; running: boolean; onHold: (down: boolean) => void }) {
+  return <button type="button" disabled={!running} title={running ? undefined : `Press Run to use ${label}`} onPointerDown={() => onHold(true)} onPointerUp={() => onHold(false)} onPointerLeave={() => onHold(false)} onKeyDown={e => { if (e.code === 'Space') { e.preventDefault(); onHold(true) } }} onKeyUp={e => { if (e.code === 'Space') onHold(false) }} onBlur={() => onHold(false)}>{label}</button>
+}
+
+/** One joystick axis, 0 to 100 %, with 50 % at rest. */
+function AxisSlider({ label, part, share, low, high, onChange }: { label: string; part: Part; share: number; low: string; high: string; onChange: (value: number) => void }) {
+  const text = share === 50 ? 'Centred' : share < 50 ? `${low} ${(50 - share) * 2} %` : `${high} ${(share - 50) * 2} %`
+  return <label className="pot-slider sensor-slider"><span className="sr-only">{part.label} {label.toLowerCase()} position</span><input type="range" min="0" max="100" step="1" value={share} onChange={e => onChange(Number(e.target.value))} onDoubleClick={() => onChange(50)} aria-valuetext={`${label} ${text}`} /><output>{text}</output></label>
 }
 
 /** Sets one quantity an I2C sensor measures, such as a BME280's pressure or an MPU-6050's roll. */
