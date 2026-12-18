@@ -71,7 +71,7 @@ interface FAQItem {
   answer: string
 }
 
-export function FAQPageSchema({ faqs, url = `${APP_CONFIG.url}/faq` }: { faqs: FAQItem[]; url?: string }) {
+export function FAQPageSchema({ faqs, url = `${APP_CONFIG.url}/docs` }: { faqs: FAQItem[]; url?: string }) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",

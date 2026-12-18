@@ -20,7 +20,7 @@ export function Header() {
     { href: "/studio", label: "Studio", badge: true },
     { href: "/projects", label: "Examples" },
     { href: "/resources", label: "Parts" },
-    { href: "/faq", label: "Docs" },
+    { href: "/docs", label: "Docs" },
   ]
 
   return (

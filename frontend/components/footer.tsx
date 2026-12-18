@@ -18,9 +18,9 @@ const COLUMNS = [
   {
     heading: "Docs",
     links: [
-      { href: "/#setup-guide", label: "Setup Guide" },
-      { href: "/faq", label: "Questions" },
-      { href: "/about", label: "About" },
+      { href: "/docs#setup", label: "Setup Guide" },
+      { href: "/docs#questions", label: "Questions" },
+      { href: "/docs#limits", label: "Limits" },
     ],
   },
   {
