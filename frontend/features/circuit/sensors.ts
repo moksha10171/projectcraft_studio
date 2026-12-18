@@ -89,6 +89,31 @@ export function dhtWaveform(bytes: number[]): [atUs: number, high: boolean][] {
   return steps
 }
 
+/**
+ * The DHT replies on one pin of a recorded run, read back from its levels: each reply's last edge and its five
+ * bytes when the checksum holds. A bit is a 1 when its high lasts longer than 48 µs, between the 27 and 70 µs sent.
+ */
+export function dhtReplies(edges: { timeUs: number; value: number }[]): { timeUs: number; bytes: number[] }[] {
+  const near = (us: number, expected: number) => Math.abs(us - expected) <= 15
+  const replies: { timeUs: number; bytes: number[] }[] = []
+  for (let i = 0; i + 83 < edges.length; i++) {
+    const [low, high, first] = [edges[i], edges[i + 1], edges[i + 2]]
+    if (low.value !== 0 || high.value !== 1 || first.value !== 0 || !near(high.timeUs - low.timeUs, 80) || !near(first.timeUs - high.timeUs, 80)) continue
+    const bits: number[] = []
+    for (let k = 0; k < 40; k++) {
+      const [fall, rise, next] = [edges[i + 2 + 2 * k], edges[i + 3 + 2 * k], edges[i + 4 + 2 * k]]
+      if (fall.value !== 0 || rise.value !== 1 || next.value !== 0) break
+      bits.push(next.timeUs - rise.timeUs > 48 ? 1 : 0)
+    }
+    if (bits.length < 40) continue
+    const bytes = [0, 1, 2, 3, 4].map(n => bits.slice(n * 8, n * 8 + 8).reduce((byte, bit) => byte * 2 + bit, 0))
+    if (((bytes[0] + bytes[1] + bytes[2] + bytes[3]) & 0xff) !== bytes[4]) continue
+    replies.push({ timeUs: edges[i + 82].timeUs, bytes })
+    i += 82
+  }
+  return replies
+}
+
 /** The HC-SR04's timing: its burst of eight 40 kHz pulses before ECHO rises, and ECHO's length per centimetre (sound there and back). */
 export const ECHO_DELAY_US = 200
 export const echoMicros = (cm: number) => Math.round(cm * 58)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
 import { UnoEngine, decodeHex } from '../features/execution/avr-engine'
+import { dhtReplies } from '../features/circuit/sensors'
 
 test('firmware loader checks checksums and flash bounds', () => {
   assert.throws(() => decodeHex(':0400000000000000FF\n:00000001FF'), /checksum/)
@@ -172,9 +173,7 @@ test('a DHT sensor answers a long enough low on its data line with its 40 bits, 
     const d7 = engine.drain().filter(e => e.pin === 'D7')
     const released = d7.findIndex((e, i) => i > 0 && e.value === 1)
     const edges = d7.slice(released)
-    // After the release: low and high to say it is there, then a low and a high per bit.
-    const bits = edges.slice(3, 3 + 80).filter(e => e.value === 1).map((e, i) => edges[3 + 2 * i + 2].timeUs - e.timeUs > 48 ? 1 : 0)
-    const bytes = [0, 1, 2, 3, 4].map(n => bits.slice(n * 8, n * 8 + 8).reduce((byte, bit) => byte * 2 + bit, 0))
+    const bytes = dhtReplies(edges.map(e => ({ timeUs: e.timeUs, value: e.value ?? 0 })))[0]?.bytes
     return { edges, bytes }
   }
   const { edges, bytes } = ask(4000, 'dht22') // about 1 ms

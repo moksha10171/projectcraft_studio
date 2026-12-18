@@ -102,6 +102,21 @@ test('--sensor sets a sensor reading and is checked against the circuit', async 
   await assert.rejects(runProject({}, { ...OPTIONS, sensors: { pot1: 1 } }, deps), /no light, temperature, motion, distance or DHT sensor with that id/)
 })
 
+test('--sensor <part>:humidity sets a DHT sensor\'s second reading, and only a DHT takes one', async () => {
+  const parsed = parseArguments(['run', 'x', '--sensor', 'air=-12.3', '--sensor', 'air:humidity=72.5'])
+  assert.ok(parsed !== 'help')
+  assert.deepEqual(parsed.sensors, { air: -12.3, 'air:humidity': 72.5 })
+  const content = project('uno', [{ name: 'sketch.ino', content: '' }])
+  content.circuit = { parts: [{ id: 'air', kind: 'dht22', label: 'DHT22 Sensor', x: 0, y: 0, value: '24 °C, 40 %' }, { id: 'ldr', kind: 'light', label: 'Light Sensor', x: 0, y: 0, value: '' }], nets: [
+    { id: 'v', label: '', terminals: ['board:5V', 'air:VCC'] }, { id: 'g', label: '', terminals: ['board:GND', 'air:GND'] }, { id: 'd', label: '', terminals: ['board:D2', 'air:SDA'] }] }
+  const deps = { backendChecks: backend(content, { artifact: { content: TOGGLE_D13 } }), runPython: python }
+  const report = await runProject({}, { ...OPTIONS, seconds: 0.01, sensors: { air: -12.3, 'air:humidity': 72.5 } }, deps)
+  assert.equal(report.status, 'passed')
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'air:humidity': 101 } }, deps), /--sensor air:humidity must be between 0 and 100 %/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { air: -41 } }, deps), /--sensor air must be between -40 and 80/)
+  await assert.rejects(runProject({}, { ...OPTIONS, sensors: { 'ldr:humidity': 50 } }, deps), /only a DHT11 or DHT22 takes a second reading/)
+})
+
 test('Pi: a challenge and expected output are checked against what the script did', { timeout: 120_000 }, async () => {
   const script = 'import RPi.GPIO as GPIO\nimport time\nGPIO.setmode(GPIO.BCM)\nGPIO.setup(17, GPIO.OUT)\nprint("ready")\nwhile True:\n    GPIO.output(17, 1); time.sleep(0.1)\n    GPIO.output(17, 0); time.sleep(0.1)\n'
   const deps = { backendChecks: backend(project('pi4', [{ name: 'main.py', content: script }])), runPython: python }
