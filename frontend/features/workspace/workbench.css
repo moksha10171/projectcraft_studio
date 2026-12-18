@@ -190,6 +190,9 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .editor-loading{height:100%;display:flex;align-items:center;justify-content:center;gap:var(--s2);color:var(--wb-muted)}
 .editor-footer{min-height:32px;display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);border-top:1px solid var(--wb-border);font-size:var(--t-xs);color:var(--wb-muted)}
 .workbench .editor-footer button{min-height:28px;margin-left:auto;padding:0 var(--s2);font-size:var(--t-xs)}
+.footer-file{display:none}
+/* Monaco's own floating keyboard button on iPhone and iPad covers code; tapping the code already opens the keyboard. */
+.workbench .iPadShowKeyboard{display:none!important}
 .workbench-status{min-height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:0 var(--s4);border-top:1px solid var(--wb-border);background:var(--wb-panel);font-size:var(--t-xs);color:var(--wb-muted)}
 .workbench-status>span{display:flex;align-items:center;gap:var(--s2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .workbench-status kbd{font:var(--t-xs) var(--mono);padding:0 var(--s1);border:1px solid var(--wb-border);border-radius:var(--r-sm)}
@@ -702,6 +705,9 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .signal-svg,.plot-frame{min-width:1000px}
   .workbench .header-actions>button.icon-button{border-color:var(--wb-border)}
   .run-list>button>span:nth-child(3){display:none}
+  /* The file bar folds into the footer, so code starts right under the tabs. */
+  .code-surface>.surface-title,.footer-encoding{display:none}
+  .footer-file{display:inline;color:var(--wb-text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* One header row: Projects, the name over its board and save state, Build, Run and More. */
   .workbench-header{gap:var(--s1);padding:0 var(--s1)}
   .workbench-brand,.workbench-toolbar{display:none}
@@ -765,4 +771,5 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
   .workbench .code-keys>div>button{flex-shrink:0;min-width:40px;min-height:36px;padding:0 var(--s3);border:1px solid var(--wb-border);background:var(--wb-raised);font:500 15px var(--mono)}
   .workbench .code-keys>button{flex-shrink:0;min-height:36px;color:var(--wb-accent);font-weight:600}
   .workbench.is-typing .editor-footer{display:none}
+  .workbench.is-typing .mobile-surfaces{display:none}
 }
