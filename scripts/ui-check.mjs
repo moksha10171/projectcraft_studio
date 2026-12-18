@@ -96,9 +96,13 @@ try {
     if (narrow) { await page.getByRole('button', { name: 'Open Workspace Navigation' }).click(); await check(page, `${width} studio navigation`, { checkTitles: false }); await page.keyboard.press('Escape') }
     await page.getByRole('button', { name: 'Assistant', exact: true }).click()
     await check(page, `${width} assistant`, { checkTitles: false })
-    await page.getByRole('button', { name: 'Configure AI Providers' }).click()
+    await page.getByRole('button', { name: 'Add Context' }).click()
+    await check(page, `${width} add context menu`, { checkTitles: false })
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /^AI Model:/ }).click()
     await page.getByRole('button', { name: 'Add Provider' }).click()
     await check(page, `${width} providers`, { checkTitles: false })
+    await page.getByRole('button', { name: 'Back To Assistant' }).click()
     await page.getByRole('button', { name: 'Close Assistant' }).click()
     await page.getByRole('button', { name: 'Studio Settings' }).click()
     await page.locator('.setup-list, .setup-error').first().waitFor()
@@ -294,7 +298,7 @@ try {
   await page.getByRole('button', { name: 'Dismiss Message' }).click()
 
   await page.getByRole('button', { name: 'Assistant', exact: true }).click()
-  await page.getByRole('button', { name: 'Configure AI Providers' }).click()
+  await page.getByRole('button', { name: /^AI Model:/ }).click()
   await pick(page.getByRole('combobox', { name: 'New Provider' }), 'custom')
   await page.getByRole('button', { name: 'Add Provider' }).click()
   const key = page.getByLabel('API Key', { exact: true })

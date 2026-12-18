@@ -17,6 +17,7 @@ import { Signals } from '../execution/Signals'
 import { trackTiming, type Timing } from '../execution/pulses'
 import { CompareRuns } from '../execution/CompareRuns'
 import { Assistant } from '../assistant/Assistant'
+import { contextItems } from '../assistant/context'
 import { SerialMonitor } from './SerialMonitor'
 import { CodeKeys } from './CodeKeys'
 import { useVisualViewport } from './useVisualViewport'
@@ -513,7 +514,7 @@ export default function Workbench() {
         </>}
         <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : building ? `${draft?.boardId === 'pi4' ? 'Checking' : 'Compiling'}… ${buildSeconds} s${buildSeconds >= 10 ? ' · a first build can take a while' : ''}` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
       </main>
-      {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} />}
+      {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} context={() => contextItems({ file: currentFile, diagnostics: run?.diagnostics, events, wiring })} />}
     </div>
     <input type="file" ref={importInput} className="sr-only" aria-label="Import project file" tabIndex={-1} accept=".json,.ino,.py" multiple onChange={e => { const files = [...(e.target.files || [])]; if (files.length) void importFiles(files); e.target.value = '' }} />
     {settingsOpen && <SettingsDialog settings={settings} boards={boards} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onSetup={setupChecked} />}
