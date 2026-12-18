@@ -144,7 +144,7 @@ try {
     const invalid = await (await invalidBuild).json()
     assert.equal(invalid.status, 'failed')
     assert.ok(invalid.diagnostics.some(d => d.file === 'sketch.ino' && d.line === 2))
-    await page.locator('.diagnostic').first().click()
+    await page.getByRole('button', { name: 'Go To Line 2' }).click()
     await page.waitForFunction(() => document.activeElement?.closest('.monaco-editor') !== null)
   }
 

@@ -48,7 +48,7 @@ function inspect({ checkTitles }) {
     if (!bare || /[a-z][A-Z]|\d|\.[a-z]+$|_/.test(bare) || !/^[a-z]/.test(bare)) return true
     return index > 0 && minor.has(bare)
   })
-  const selectors = ['button:not(.file-item):not(.diagnostic):not(.link-button)', '[data-slot=button]', '[role=tab]', 'summary', '.field > span:first-child', '.rail-heading', 'th', 'legend', '.template-card strong']
+  const selectors = ['button:not(.file-item):not(.link-button)', '[data-slot=button]', '[role=tab]', 'summary', '.field > span:first-child', '.rail-heading', 'th', 'legend', '.template-card strong']
   if (checkTitles) selectors.push('h1', 'h2', 'h3', 'nav a')
   else selectors.push('.workbench h1', '.workbench h2', '.workbench h3')
   for (const el of document.querySelectorAll(selectors.join(','))) {

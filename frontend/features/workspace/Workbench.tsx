@@ -29,7 +29,7 @@ import { FileSection } from './FileSection'
 import { ExportMenu, type ExportKind } from './ExportMenu'
 import { SettingsDialog } from './SettingsDialog'
 import type { SetupReport } from './SetupSection'
-import { DiagnosticFixHint } from './DiagnosticFixHint'
+import { ProblemList } from './ProblemList'
 import { useStudioSettings } from './settings'
 import { fromWokwiDiagram, isWokwiDiagram, toWokwiDiagram, wokwiSupported } from '../project/wokwi'
 import { cleanName, nameError, typingName } from '@/lib/text'
@@ -500,7 +500,7 @@ export default function Workbench() {
           <ResultsPanel tab={results} onTab={setResults} counts={{ problems: run?.diagnostics.length || 0, wiring: wiring?.findings.filter(f => f.severity !== 'info').length || 0 }}
             status={building ? `Building… ${buildSeconds} s` : stale ? 'Edited since the last build' : run ? `${run.status} · ${run.engine}` : 'No checks run yet'} statusTone={stale ? 'stale' : run?.valid ? 'passed' : ''}>
               {results === 'problems' && stale && !!run?.diagnostics.length && <p className="result-caption">From the last build, before your latest edits. Build again to check them.</p>}
-              {results === 'problems' && (run?.diagnostics.length ? run.diagnostics.map((d, i) => <div className="diagnostic-item" key={i}><button className="diagnostic" onClick={() => jump(d.file, d.line, d.column)}><span className={`severity ${d.severity}`}>{d.severity}</span><span>{d.message}</span>{d.file && <code>{d.file}:{d.line}</code>}</button>{d.fix && <DiagnosticFixHint fix={d.fix} />}</div>) : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
+              {results === 'problems' && (run?.diagnostics.length ? <ProblemList diagnostics={run.diagnostics} onJump={jump} /> : <p className="empty-result">{run?.valid ? stale ? `Showing a saved result from revision ${run.sourceRevision}. Run or build to check the current source.` : 'This revision passed its compiler check.' : simulated ? 'Press Run (Ctrl/⌘ + Enter) to build and simulate. Compiler problems appear here; select one to jump to its source.' : 'Press Build (Ctrl/⌘ + Enter) to compile. Select a problem to jump to its source.'}</p>)}
               {results === 'output' && <pre className="build-output">{run ? `Run ${run.id}\nRevision ${run.sourceRevision} · ${run.boardId} · ${run.durationMs} ms\n\n${run.output}` : 'No build output yet. Press Run or Build; AI is not required.'}</pre>}
               {results === 'plotter' && <Plotter events={events} timeUs={timeUs} />}
               {results === 'serial' && <SerialMonitor events={events} running={running} waiting={waiting} starting={running && !!notice && timeUs === 0} python={draft.boardId === 'pi4'} onSend={line => worker.current?.postMessage({ type: 'serial', text: `${line}\n` })} />}
@@ -512,7 +512,7 @@ export default function Workbench() {
               {results === 'notes' && <label className="experiment-notes"><span>Prediction, observations and limitations</span><textarea aria-label="Project notes" maxLength={20_000} value={draft.notes} onChange={e => change({ ...draft, notes: e.target.value })} placeholder="What do you expect to happen? What did you observe?" /></label>}
           </ResultsPanel>
         </>}
-        <footer className="workbench-status"><span><span className="status-dot" />Local backend · {project ? `Project ${project.id.slice(0, 8)}` : 'Ready to begin'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : building ? `${draft?.boardId === 'pi4' ? 'Checking' : 'Compiling'}… ${buildSeconds} s${buildSeconds >= 10 ? ' · a first build can take a while' : ''}` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
+        <footer className="workbench-status"><span><span className="status-dot" />{project ? `Connected · ${project.name}` : 'Connected'}</span><span>{running ? `${(timeUs / 1e6).toFixed(2)} s simulated` : building ? `${draft?.boardId === 'pi4' ? 'Checking' : 'Compiling'}… ${buildSeconds} s${buildSeconds >= 10 ? ' · a first build can take a while' : ''}` : 'Run builds first when needed'}</span><span><kbd>Ctrl/⌘</kbd><kbd>Enter</kbd> {simulated ? 'Run' : 'Build'}</span></footer>
       </main>
       {assistant && project && <Assistant key={project.id} project={project} patches={patches} beforeSend={persist} onPatch={patch => setPatches(list => [...list, patch])} onDecision={decide} onClose={() => setAssistant(false)} context={() => contextItems({ file: currentFile, diagnostics: run?.diagnostics, events, wiring })} />}
     </div>
