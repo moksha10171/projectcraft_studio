@@ -491,7 +491,7 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .assistant-empty{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--s3);padding-top:var(--s5)}
 .assistant-empty h2{font-size:var(--t-xl);font-weight:700;letter-spacing:-.01em}
 .assistant-starters{display:flex;flex-direction:column;gap:var(--s2)}
-.workbench .assistant-starters button{justify-content:flex-start;min-height:44px;padding:var(--s2) var(--s3);text-align:left;border-color:var(--wb-border);border-radius:var(--r-lg);background:var(--wb-raised);font-size:var(--t);line-height:1.4}
+.workbench .assistant-starters button{justify-content:flex-start;min-height:44px;padding:var(--s2) var(--s3);text-align:left;border-color:var(--wb-border);border-radius:var(--r);background:var(--wb-raised);font-size:var(--t);line-height:1.4}
 .workbench .assistant-starters button:hover:not(:disabled){border-color:var(--wb-accent);background:var(--wb-raised)}
 /* Composer: one box holding added context, the message and a row of controls. */
 .assistant-composer{padding:var(--s2) var(--s3) var(--s3)}
@@ -507,24 +507,24 @@ div.warning-note{display:flex;flex-direction:column;align-items:flex-start;gap:v
 .workbench .composer-chips button{width:24px;min-height:24px;padding:0;color:var(--wb-muted)}
 .composer-bar{display:flex;align-items:center;gap:var(--s1);padding:var(--s1) 6px 6px}
 .composer-spacer{flex:1}
-.workbench .composer-plus{width:36px;min-height:36px;padding:0;border-radius:var(--r-lg);color:var(--wb-muted)}
+.workbench .composer-plus{width:36px;min-height:36px;padding:0;border-radius:var(--r);color:var(--wb-muted)}
 .workbench .composer-plus[aria-expanded=true],.workbench .composer-chip[aria-expanded=true]{background:var(--wb-raised)}
-.workbench .composer-chip{min-height:32px;padding:0 var(--s2) 0 10px;gap:6px;border-color:var(--wb-border);border-radius:var(--r-lg);font-weight:600}
-.workbench .composer-model{min-width:0;max-width:140px;min-height:32px;padding:0 var(--s2);gap:var(--s1);border-radius:var(--r-lg);color:var(--wb-muted);font-weight:500}
+.workbench .composer-chip{min-height:32px;padding:0 var(--s2) 0 10px;gap:6px;border-color:var(--wb-border);border-radius:var(--r);font-weight:600}
+.workbench .composer-model{min-width:0;max-width:140px;min-height:32px;padding:0 var(--s2);gap:var(--s1);border-radius:var(--r);color:var(--wb-muted);font-weight:500}
 .composer-model span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.workbench .composer-send{width:36px;min-height:36px;padding:0;border-radius:var(--r-lg);border-color:var(--wb-border)}
+.workbench .composer-send{width:36px;min-height:36px;padding:0;border-radius:var(--r);border-color:var(--wb-border)}
 .workbench .composer-send.primary:disabled{background:var(--wb-raised);border-color:var(--wb-raised);color:var(--wb-muted);opacity:1}
 /* Composer menus: a popover above the composer on wide screens, a bottom sheet on phones. */
 .composer-menu-layer{position:absolute;left:0;right:0;bottom:calc(100% + var(--s2));z-index:5}
-.workbench button.composer-scrim{position:fixed;inset:0;z-index:0;width:auto;min-height:0;padding:0;border:0;border-radius:0;background:transparent;cursor:default}
+.workbench button.composer-scrim{position:fixed;inset:0;z-index:0;width:auto;min-height:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer}
 .workbench button.composer-scrim:hover{background:transparent}
 .composer-menu{position:relative;z-index:1;display:flex;flex-direction:column;padding:var(--s2);border:1px solid var(--wb-border);border-radius:var(--r-xl);background:var(--wb-panel);box-shadow:0 12px 32px #0005}
 .composer-menu>[role=menu]{display:flex;flex-direction:column;gap:2px}
 .composer-menu h2{padding:var(--s1) var(--s3) var(--s2);font-size:var(--t-lg);font-weight:700}
 .composer-menu-handle{display:none}
-.workbench .composer-menu-row{justify-content:flex-start;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s3);border-radius:var(--r-lg);text-align:left}
+.workbench .composer-menu-row{justify-content:flex-start;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s3);border-radius:var(--r);text-align:left}
 .workbench .composer-menu-row[aria-checked=true]{background:var(--wb-raised)}
-.composer-menu-row .row-icon{width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--wb-border);border-radius:10px;background:var(--wb-bg);color:var(--wb-accent)}
+.composer-menu-row .row-icon{width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--wb-border);border-radius:var(--r);background:var(--wb-bg);color:var(--wb-accent)}
 .composer-menu-row .row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .composer-menu-row .row-text strong{font-size:var(--t-lg);font-weight:600}
 .composer-menu-row .row-text small{font-size:var(--t);color:var(--wb-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
