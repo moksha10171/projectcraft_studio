@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 from app.routes.studio import _ws_id
@@ -13,6 +13,8 @@ from app.agent.session import TOOLS, READ_ONLY
 from app.routes.workbench import SignalEvent
 from app.agent.settings import AGENT_MAX_TURNS
 from app.db.engine import SessionLocal
+from app import access
+from app.limits import limit
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -37,6 +39,7 @@ def agent_info():
             "maxTurns": AGENT_MAX_TURNS,
             "changes": "Edits accumulate in a draft that is compiled and wiring-checked, then staged as one proposal for review.",
             "auth": "none",
+            "customProvider": not access.public_site(),
         },
     }
 
@@ -50,11 +53,12 @@ class AgentRequest(BaseModel):
     mode: Literal["arduino", "raspberry-pi"] = "arduino"
 
 
-@router.post("")
-async def agent_post(request: AgentRequest, db: Session = Depends(get_db)):
+@router.post("", dependencies=[Depends(limit("ai"))])
+async def agent_post(request: AgentRequest, http: Request, db: Session = Depends(get_db)):
     """One user message drives the assistant loop; progress streams back as server-sent events."""
     from app.agent.loop import run_agent_loop, with_keepalive
     workspace_id = _ws_id(request.workspaceId)
+    access.require(db, workspace_id, access.owner_of(http))
     return StreamingResponse(
         with_keepalive(run_agent_loop(workspace_id, request.message, request.modelConfig, request.mode, db, intent=request.intent)),
         media_type="text/event-stream",
@@ -69,7 +73,7 @@ class ModelQuery(BaseModel):
     baseUrl: str = Field(default="", max_length=2000)
 
 
-@router.post("/models")
+@router.post("/models", dependencies=[Depends(limit("ai-setup"))])
 async def models(query: ModelQuery):
     """The models this provider offers to this key."""
     from app.agent.model_list import ModelListError, list_models
@@ -87,7 +91,7 @@ class ConnectionTest(ModelQuery):
     supportsNativeTools: bool = True
 
 
-@router.post("/test")
+@router.post("/test", dependencies=[Depends(limit("ai-setup"))])
 async def test_connection(query: ConnectionTest):
     """One short model turn with the assistant's tool definitions, so a bad key, model or schema shows up here."""
     from app.agent.connection import check_connection

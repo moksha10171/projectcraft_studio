@@ -2,7 +2,7 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,8 +15,32 @@ from app.routes.projects import _get_projects
 from app.routes.studio import get_db
 from app.services.experiments import get_project, save_project, create_project, propose_files, decide_patch, step_history, delete_project
 from app.services.builds import build_project
+from app import access
+from app.db.engine import SessionLocal
+from app.limits import limit, one_build
 
-router = APIRouter(prefix='/workbench', tags=['workbench'])
+
+def own_project(request: Request) -> None:
+    """Every route under /projects/{project_id}: on a public site only the browser that made the project gets past this."""
+    project_id = request.path_params.get('project_id')
+    owner = access.owner_of(request)
+    if project_id is None or owner is None:
+        return
+    with SessionLocal() as db:
+        access.require(db, project_id, owner)
+
+
+router = APIRouter(prefix='/workbench', tags=['workbench'], dependencies=[Depends(own_project)])
+
+
+def owned(db: Session, request: Request, project):
+    """Records the new project as this browser's, and returns it."""
+    access.claim(db, project.id, access.owner_of(request))
+    return project
+
+
+def room(request: Request, db: Session = Depends(get_db)) -> None:
+    access.check_room(db, access.owner_of(request))
 
 
 class NewProject(Contract):
@@ -104,7 +128,8 @@ async def setup():
 @router.get('/boards')
 def boards():
     # Static data: Studio waits for this to start, so it must not wait for the compiler.
-    return {'boards': [{'id': key, **value} for key, value in BOARDS.items()]}
+    # publicSite tells Studio that projects are private to this browser and custom AI addresses are off.
+    return {'boards': [{'id': key, **value} for key, value in BOARDS.items()], 'publicSite': access.public_site()}
 
 
 SERVO_SKETCH = """// Servo control: the potentiometer on A0 sets the angle of a servo on D9.
@@ -307,7 +332,11 @@ def template(body: NewProject):
 
 
 @router.get('/projects')
-def projects(db: Session = Depends(get_db)):
+def projects(request: Request, db: Session = Depends(get_db)):
+    shown = access.visible(db, access.owner_of(request))
+    if shown is not None:
+        # A public site lists this browser's projects only, and never turns stray workspaces into projects.
+        return [json.loads(row.document) for row in db.scalars(select(ExperimentProject).where(ExperimentProject.id.in_(shown))).all()]
     # Import legacy workspaces without rewriting their files or losing any history.
     for ws in db.scalars(select(Workspace)).all():
         if db.get(ExperimentProject, ws.id):
@@ -322,9 +351,9 @@ def projects(db: Session = Depends(get_db)):
     return [json.loads(row.document) for row in db.scalars(select(ExperimentProject)).all()]
 
 
-@router.post('/projects')
-def new_project(body: NewProject, db: Session = Depends(get_db)):
-    return create_project(db, template(body))
+@router.post('/projects', dependencies=[Depends(limit('create')), Depends(room)])
+def new_project(body: NewProject, request: Request, db: Session = Depends(get_db)):
+    return owned(db, request, create_project(db, template(body)))
 
 
 # Catalog examples that match a starter template get that template's circuit and notes.
@@ -345,8 +374,8 @@ class OpenExample(BaseModel):
     circuit: Circuit | None = None
 
 
-@router.post('/examples/{slug}')
-def open_example(slug: str, body: OpenExample | None = None, db: Session = Depends(get_db)):
+@router.post('/examples/{slug}', dependencies=[Depends(limit('create')), Depends(room)])
+def open_example(slug: str, request: Request, body: OpenExample | None = None, db: Session = Depends(get_db)):
     """Create a Studio project from a catalog example's source file."""
     entry = next((p for p in _get_projects() if p.get('slug') == slug), None)
     source = _example_file(entry, 'downloadPath')
@@ -370,7 +399,7 @@ def open_example(slug: str, body: OpenExample | None = None, db: Session = Depen
         content = ProjectContent.model_validate(content.model_dump())
     except ValidationError as exc:
         raise HTTPException(422, exc.errors(include_url=False, include_context=False)) from None
-    return create_project(db, content)
+    return owned(db, request, create_project(db, content))
 
 
 @router.get('/examples/{slug}/diagram')
@@ -383,9 +412,9 @@ def example_diagram(slug: str):
     return json.loads(diagram.read_text(encoding='utf-8'))
 
 
-@router.post('/import')
-def import_bundle(body: Bundle, db: Session = Depends(get_db)):
-    project = create_project(db, body.project)
+@router.post('/import', dependencies=[Depends(limit('create')), Depends(room)])
+def import_bundle(body: Bundle, request: Request, db: Session = Depends(get_db)):
+    project = owned(db, request, create_project(db, body.project))
     # Imported runs are reference data; never claim they were executed here.
     for source in body.runs:
         allowed = source.model_dump(exclude_none=True)
@@ -403,7 +432,7 @@ def read_project(project_id: str, db: Session = Depends(get_db)):
     return get_project(db, project_id)
 
 
-@router.put('/projects/{project_id}')
+@router.put('/projects/{project_id}', dependencies=[Depends(limit('save'))])
 def update_project(project_id: str, body: SaveProject, db: Session = Depends(get_db)):
     return save_project(db, project_id, body.content, body.baseRevision)
 
@@ -411,15 +440,16 @@ def update_project(project_id: str, body: SaveProject, db: Session = Depends(get
 @router.delete('/projects/{project_id}')
 def remove_project(project_id: str, db: Session = Depends(get_db)):
     delete_project(db, project_id)
+    access.release(db, project_id)
     return {'deleted': project_id}
 
 
-@router.post('/projects/{project_id}/undo')
+@router.post('/projects/{project_id}/undo', dependencies=[Depends(limit('save'))])
 def undo(project_id: str, body: UndoBody, db: Session = Depends(get_db)):
     return step_history(db, project_id, body.baseRevision, 'undo')
 
 
-@router.post('/projects/{project_id}/redo')
+@router.post('/projects/{project_id}/redo', dependencies=[Depends(limit('save'))])
 def redo(project_id: str, body: UndoBody, db: Session = Depends(get_db)):
     return step_history(db, project_id, body.baseRevision, 'redo')
 
@@ -441,9 +471,10 @@ def wiring_check(project_id: str, db: Session = Depends(get_db)):
     return {'revision': project.revision, **check_wiring(ProjectContent.model_validate(project.model_dump(include=set(ProjectContent.model_fields))))}
 
 
-@router.post('/projects/{project_id}/build')
-async def build(project_id: str, body: RevisionBody, db: Session = Depends(get_db)):
-    return await build_project(db, project_id, body.revision)
+@router.post('/projects/{project_id}/build', dependencies=[Depends(limit('build'))])
+async def build(project_id: str, body: RevisionBody, request: Request, db: Session = Depends(get_db)):
+    async with one_build(request):
+        return await build_project(db, project_id, body.revision)
 
 
 @router.get('/projects/{project_id}/runs')
@@ -458,12 +489,12 @@ def patches(project_id: str, db: Session = Depends(get_db)):
     return [json.loads(p.document) for p in db.scalars(select(ExperimentPatch).where(ExperimentPatch.project_id == project_id)).all()]
 
 
-@router.post('/projects/{project_id}/patches')
+@router.post('/projects/{project_id}/patches', dependencies=[Depends(limit('save'))])
 def propose(project_id: str, body: ProposedFiles, db: Session = Depends(get_db)):
     return propose_files(db, project_id, body)
 
 
-@router.post('/projects/{project_id}/patches/{patch_id}/{action}')
+@router.post('/projects/{project_id}/patches/{patch_id}/{action}', dependencies=[Depends(limit('save'))])
 def decide(project_id: str, patch_id: str, action: Literal['apply', 'reject'], db: Session = Depends(get_db)):
     return decide_patch(db, project_id, patch_id, action)
 
@@ -481,7 +512,7 @@ SIMULATORS = {
 }
 
 
-@router.post('/projects/{project_id}/recordings')
+@router.post('/projects/{project_id}/recordings', dependencies=[Depends(limit('save'))])
 def record(project_id: str, body: Recording, db: Session = Depends(get_db)):
     import uuid
     from app.services.experiments import timestamp

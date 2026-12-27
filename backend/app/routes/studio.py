@@ -11,12 +11,14 @@ import re
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.engine import SessionLocal
 from app.db import repo
+from app import access
+from app.limits import check
 
 router = APIRouter(prefix="/studio", tags=["studio"])
 
@@ -54,11 +56,13 @@ class WorkspacePutBody(BaseModel):
 
 @router.get("/workspace")
 def get_workspace(
+    request: Request,
     workspaceId: Optional[str] = Query(default="default"),
     section: str = Query(default="all"),
     db: Session = Depends(get_db),
 ):
     ws_id = _ws_id(workspaceId)
+    access.require(db, ws_id, access.owner_of(request))
     ws = repo.get_or_create_workspace(db, ws_id)
     db.commit()
 
@@ -78,8 +82,10 @@ def get_workspace(
 
 
 @router.put("/workspace")
-def put_workspace(body: WorkspacePutBody, db: Session = Depends(get_db)):
+def put_workspace(body: WorkspacePutBody, request: Request, db: Session = Depends(get_db)):
     ws_id = _ws_id(body.workspaceId)
+    access.require(db, ws_id, access.owner_of(request))
+    check(request, "save")
     repo.get_or_create_workspace(db, ws_id)
 
     data = body.data or {}
@@ -141,11 +147,13 @@ def put_workspace(body: WorkspacePutBody, db: Session = Depends(get_db)):
 
 @router.delete("/workspace")
 def delete_workspace(
+    request: Request,
     workspaceId: Optional[str] = Query(default="default"),
     section: str = Query(default="chat"),
     db: Session = Depends(get_db),
 ):
     ws_id = _ws_id(workspaceId)
+    access.require(db, ws_id, access.owner_of(request))
     if section == "chat":
         repo.clear_chat_messages(db, ws_id)
         repo.clear_agent_turns(db, ws_id)
