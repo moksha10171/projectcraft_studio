@@ -57,6 +57,9 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - The code editor's content-hashed files are cached for a year, so repeat visits no longer revalidate each of them. On a throttled 1.6 Mbit / 300 ms link a repeat visit measured about 2.2 s against 2.7 s before.
 
 ### Security
+- A public site keeps each browser's projects private. With `PROJECTCRAFT_PUBLIC=1`, each browser gets its own key in a cookie, and only that browser can list, open, change, build or delete the projects it made; another browser gets Project Not Found. Projects saved before the switch are kept but belong to no one. Each browser keeps at most 50 projects.
+- A public site turns off custom AI addresses, so a visitor cannot make the server reach addresses on its own network. Studio then offers only Google Gemini, Groq, OpenAI and Anthropic.
+- A public site limits builds (one at a time and 6 a minute per browser), new projects, saves and assistant messages, and caps each for the whole site, with a message that says when to try again.
 - Development tools no longer pull in `cross-spawn` versions with Windows command-injection advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) or `minimatch` versions with denial-of-service and escaping advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4): `pnpm.overrides` lifts them to `cross-spawn` 7.1.2 and `minimatch` 11.0.12. Both came in through ESLint only, not through Studio or the runner. `pnpm audit` reports no known vulnerabilities.
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
