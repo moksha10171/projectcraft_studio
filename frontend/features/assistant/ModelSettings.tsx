@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Loader2, Plus, Trash2 } from 'lucide-react'
 import { createModelSection, DEFAULT_MAX_TOKENS, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS, PROVIDER_MODEL_SUGGESTIONS, type AIProvider, type ModelSection } from '@/lib/arduino-studio/agent-types'
 import { baseUrlError, cleanName, cleanToken, integerError, nameError, typingName } from '@/lib/text'
@@ -8,6 +8,19 @@ import { Select } from '../ui/Select'
 
 const MIN_TOKENS = 512, MAX_TOKENS = 32768
 const PROVIDERS = Object.keys(PROVIDER_LABELS) as AIProvider[]
+export const CUSTOM_OFF = 'Custom AI addresses are turned off on this site. Choose another provider.'
+
+/** Whether this server lets a visitor point the assistant at an address of their own. A public site does not. */
+function useCustomAllowed() {
+  const [allowed, setAllowed] = useState(true)
+  useEffect(() => {
+    let active = true
+    fetch('/api/agent/info').then(r => r.ok ? r.json() : null).then(body => { if (active && body?.data?.customProvider === false) setAllowed(false) }).catch(() => { /* The server refuses it anyway. */ })
+    return () => { active = false }
+  }, [])
+  return allowed
+}
+
 interface TestResult { state: 'idle' | 'testing' | 'ok' | 'warning' | 'failed'; message: string }
 const UNTESTED: TestResult = { state: 'idle', message: '' }
 
@@ -20,7 +33,7 @@ export function modelErrors(model: ModelSection) {
   }
 }
 
-function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model: ModelSection; onActivate: () => void; onUpdate: (changes: Partial<ModelSection>) => void; onRemove: () => void; startOpen: boolean }) {
+function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen, customAllowed }: { model: ModelSection; onActivate: () => void; onUpdate: (changes: Partial<ModelSection>) => void; onRemove: () => void; startOpen: boolean; customAllowed: boolean }) {
   const [open, setOpen] = useState(startOpen)
   const [showKey, setShowKey] = useState(false)
   const [tokens, setTokens] = useState(String(model.maxTokens ?? DEFAULT_MAX_TOKENS))
@@ -71,7 +84,7 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
     </div>
     {open && <div className="model-fields" id={id('fields')}>
       <label className="field"><span>Display Name</span><input id={id('name')} value={model.name} maxLength={100} aria-invalid={!!errors.name} aria-describedby={errors.name ? id('name-error') : undefined} onChange={e => update({ name: typingName(e.target.value) })} onBlur={() => update({ name: cleanName(model.name) })} />{errors.name && <span className="field-error" id={id('name-error')}>{errors.name}</span>}</label>
-      <label className="field"><span>Provider</span><Select aria-label="Provider" value={model.provider} options={PROVIDERS.map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={provider => { update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }} /></label>
+      <label className="field"><span>Provider</span><Select aria-label="Provider" value={model.provider} options={PROVIDERS.filter(p => customAllowed || p !== 'custom' || model.provider === 'custom').map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={provider => { update({ provider, model: PROVIDER_DEFAULT_MODELS[provider], baseUrl: PROVIDER_BASE_URLS[provider], supportsNativeTools: provider !== 'custom' }) }} />{!customAllowed && model.provider === 'custom' && <span className="field-error">{CUSTOM_OFF}</span>}</label>
       <div className="field"><label htmlFor={id('model')}><span>Model ID</span></label><div className="input-with-action"><input id={id('model')} value={model.model} maxLength={200} spellCheck={false} autoCapitalize="none" placeholder={PROVIDER_DEFAULT_MODELS[model.provider]} aria-invalid={!!errors.model} onChange={e => update({ model: cleanToken(e.target.value) })} /><button type="button" disabled={!!errors.baseUrl || current?.loading} onClick={() => void loadModels()}>{current?.loading && <Loader2 size={14} className="spin" />}Load Models</button></div>
         {available.length > 0 && <Select aria-label="Available Models" value={available.includes(model.model) ? model.model : ''} placeholder={current?.models.length ? 'Choose an Available Model' : 'Choose a Suggested Model'} options={available.map(name => ({ value: name, label: name }))} onChange={name => update({ model: name })} />}
         {errors.model && <span className="field-error">{errors.model}</span>}<span role="status" className={current?.failed ? 'field-error' : 'field-hint'}>{current?.message || 'Type any model ID, or load the list your key can use.'}</span></div>
@@ -91,6 +104,8 @@ function ModelCard({ model, onActivate, onUpdate, onRemove, startOpen }: { model
 export function ModelSettings({ models, onChange }: { models: ModelSection[]; onChange: (models: ModelSection[]) => void }) {
   const [provider, setProvider] = useState<AIProvider>('gemini')
   const [added, setAdded] = useState('')
+  const customAllowed = useCustomAllowed()
+  const offered = PROVIDERS.filter(p => customAllowed || p !== 'custom')
   const add = () => {
     const model = createModelSection(provider)
     model.isActive = !models.some(m => m.isActive)
@@ -104,12 +119,12 @@ export function ModelSettings({ models, onChange }: { models: ModelSection[]; on
   return <div className="model-settings">
     <h2>AI Providers</h2>
     <p>{models.length ? 'The selected provider answers the assistant. AI is optional; everything else works without it.' : 'No provider added. The assistant then uses a key configured on the server, if there is one.'}</p>
-    <ul className="model-list">{models.map(model => <ModelCard key={model.id} model={model} startOpen={model.id === added}
+    <ul className="model-list">{models.map(model => <ModelCard key={model.id} model={model} startOpen={model.id === added} customAllowed={customAllowed}
       onActivate={() => onChange(models.map(m => ({ ...m, isActive: m.id === model.id })))}
       onUpdate={changes => onChange(models.map(m => m.id === model.id ? { ...m, ...changes } : m))}
       onRemove={() => remove(model.id)} />)}</ul>
     <div className="model-add">
-      <label className="field"><span>New Provider</span><Select aria-label="New Provider" value={provider} options={PROVIDERS.map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={setProvider} /></label>
+      <label className="field"><span>New Provider</span><Select aria-label="New Provider" value={provider} options={offered.map(p => ({ value: p, label: PROVIDER_LABELS[p] }))} onChange={setProvider} /></label>
       <button type="button" onClick={add}><Plus size={15} />Add Provider</button>
     </div>
   </div>

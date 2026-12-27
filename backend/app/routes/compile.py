@@ -15,9 +15,10 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.limits import limit
 from app.services import sandbox
 from app.services.libraries import add_fixes
 
@@ -109,7 +110,7 @@ def compiler_info():
             "boards": ["arduino:avr:uno", "arduino:avr:nano", "arduino:avr:mega"]}
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(limit("build"))])
 async def compile_code(body: CompileRequest):
     if sum(len(f.content.encode()) for f in body.files) > 1_000_000:
         raise HTTPException(413, "Project exceeds the 1 MB compiler limit")

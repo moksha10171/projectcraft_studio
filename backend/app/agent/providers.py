@@ -21,6 +21,9 @@ METADATA_ADDRESSES = {ipaddress.ip_address("fd00:ec2::254"), ipaddress.ip_addres
 REFUSED_ADDRESS = "That address is reserved for machine metadata and cannot be used as an AI provider."
 
 
+CUSTOM_OFF = "Custom AI addresses are turned off on this site. Choose Google Gemini, Groq, OpenAI or Anthropic."
+
+
 def _forbidden(address: str) -> bool:
     try:
         ip = ipaddress.ip_address(address.split("%")[0])
@@ -52,6 +55,10 @@ def resolve_endpoint(config: dict) -> tuple[str, str, str | None]:
         raise ValueError("Unsupported AI provider")
     key = str(config.get("apiKey") or "").strip()
     if provider == "custom":
+        from app.access import public_site
+        if public_site():
+            # On a public site a visitor's address would be fetched from the server's own network.
+            raise ValueError(CUSTOM_OFF)
         base_url = str(config.get("baseUrl") or "").strip().rstrip("/")
         parsed = urlsplit(base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:

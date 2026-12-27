@@ -15,6 +15,9 @@ router = APIRouter(tags=["health"])
 log = logging.getLogger(__name__)
 
 
+from app.access import public_site
+
+
 def _db_status() -> dict:
     try:
         from app.db.engine import SessionLocal
@@ -52,7 +55,7 @@ def health():
 
     return {
         "status": "healthy" if data_ok else "degraded",
-        "mode": "open-source",
+        "mode": "public" if public_site() else "self-hosted",
         "auth": "none",
         "backend": "python",
         "checks": {

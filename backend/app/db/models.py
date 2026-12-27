@@ -200,3 +200,10 @@ class ExperimentPatch(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     project_id: Mapped[str] = mapped_column(String(64), index=True)
     document: Mapped[str] = mapped_column(Text)
+
+
+class ProjectOwner(Base):
+    """Which browser a project belongs to on a public site. Its own table, so older databases need no migration."""
+    __tablename__ = 'project_owners'
+    project_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(64), index=True)

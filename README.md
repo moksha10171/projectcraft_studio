@@ -280,6 +280,10 @@ This is a trusted single-user application without built-in login. Both servers l
 `PROJECTCRAFT_HOST=0.0.0.0` to serve other machines, and add `PROJECTCRAFT_ALLOWED_HOSTS=your.domain` when it is
 reached by a name. Use authentication at your reverse proxy or a VPN for remote access. See [SECURITY.md](SECURITY.md).
 
+To open Studio to the public, also set `PROJECTCRAFT_PUBLIC=1`. Each browser then sees only the projects it made
+(kept by a cookie, at most 50), custom AI addresses are turned off, and builds, new projects and assistant messages are
+limited per browser and for the whole site. Projects saved before you turn it on are kept but no browser can open them.
+
 ## Development
 
 ```bash

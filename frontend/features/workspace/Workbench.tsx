@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Bot, Check, ChevronDown, CircuitBoard, House, Code2, Cpu, Expand, FileCode2, FolderOpen, History, Loader2, Moon, MoreHorizontal, Package, Play, Plus, RotateCcw, RotateCw, Save, Settings, Shrink, Square, Sun, Upload, X, Trash2 } from 'lucide-react'
+import { ArrowRight, Bot, Check, ChevronDown, CircuitBoard, House, Code2, Cpu, Expand, FileCode2, FolderOpen, History, Loader2, Moon, MoreHorizontal, Package, Play, Plus, RotateCcw, RotateCw, Save, Settings, Shrink, Square, Sun, Upload, X, Trash2, Lock } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { OnMount } from '@monaco-editor/react'
 import { loader } from '@monaco-editor/react'
@@ -88,7 +88,7 @@ function formatWhen(iso: string) {
 
 export default function Workbench() {
   const { resolvedTheme, setTheme } = useTheme()
-  const [projects, setProjects] = useState<Project[]>([]), [boards, setBoards] = useState<Board[]>([])
+  const [projects, setProjects] = useState<Project[]>([]), [boards, setBoards] = useState<Board[]>([]), [publicSite, setPublicSite] = useState(false)
   const [project, setProject] = useState<Project | null>(null), [draft, setDraft] = useState<ProjectContent | null>(null)
   const projectRef = useRef<Project | null>(null), draftRef = useRef<ProjectContent | null>(null)
   const saveTask = useRef<Promise<Project> | null>(null)
@@ -177,8 +177,8 @@ export default function Workbench() {
   const load = useCallback(async () => {
     try {
       setLoading(true); setError('')
-      const [catalog, list] = await Promise.all([request<{ boards: Board[] }>('/boards'), request<Project[]>('/projects')])
-      setBoards(catalog.boards); setProjects(current => [...list, ...current.filter(p => !list.some(item => item.id === p.id))])
+      const [catalog, list] = await Promise.all([request<{ boards: Board[]; publicSite?: boolean }>('/boards'), request<Project[]>('/projects')])
+      setBoards(catalog.boards); setPublicSite(!!catalog.publicSite); setProjects(current => [...list, ...current.filter(p => !list.some(item => item.id === p.id))])
       const last = cache.get('projectcraft:last-project')
       const next = list.find(p => p.id === last) || list[0]
       // The user may have opened or created something while this was loading: never undo that.
@@ -499,6 +499,7 @@ export default function Workbench() {
       <aside id="project-navigation" aria-label="Workspace" className={`project-rail ${railOpen ? 'is-open' : ''}`}><div className="mobile-rail-title"><h2>Projects</h2><button type="button" className="icon-button" aria-label="Close Workspace Navigation" onClick={() => setRailOpen(false)}><X size={18} /></button></div>
         <div className="rail-section"><div className="rail-heading"><span>Project</span></div>
           <label className="sr-only" htmlFor="project-switcher">Open Project</label><Select id="project-switcher" aria-label="Open Project" value={project?.id || ''} placeholder="Open a Project" options={projects.map(p => ({ value: p.id, label: p.name }))} onChange={async id => { try { await persist(); const selected = await request<Project>(`/projects/${id}`); await activate(selected) } catch (err) { setError(err instanceof Error ? err.message : 'Could not open project') } }} />
+          {publicSite && <p className="rail-note"><Lock size={13} aria-hidden="true" />Only you can see these projects. They are kept for this browser.</p>}
           <button type="button" className="rail-action" onClick={() => { setRailOpen(false); setDialog(true) }}><Plus size={15} />New Project</button>
           <button type="button" className="rail-action" onClick={() => importInput.current?.click()}><Upload size={15} />Import Project</button>
           <button type="button" className="rail-action" disabled={!project} onClick={() => { setRailOpen(false); setResults('runs'); setSurface('results') }}><History size={15} />Run History<span className="count">{runs.length}</span></button>
