@@ -64,6 +64,8 @@ The project is pre-1.0: minor versions may change behaviour, and each such chang
 - A `Secret scan` workflow runs gitleaks on every pull request and push to `main`.
 
 ### Fixed
+- Part pages now match the makers' datasheets on 26 values, among them the Raspberry Pi 5's Wi-Fi and memory sizes, the ESP32's pin, ADC and PWM counts, the ESP32-C6's default I2C and SPI pins, the LILYGO T-Display's screen pins, and the 74HC595's pin 15. The ESP32-Ethernet-Kit no longer lists a CAN bus, microSD slot or LCD it does not have.
+- Five parts that had two pages with different data (the 5V relay, DS3231 clock, RC522 reader, ESP8266 NodeMCU and flame sensor) now have one page each, and their old addresses lead there.
 - Buttons in the Assistant panel and the phone menus now use the same 8px corners as every other button, the dimmed area behind a menu shows the hand cursor, and the board is named Arduino Nano (Classic).
 - On phones, the board button under the project name now reads out what it shows, the board and save state, then Change Board, so voice control and screen readers match the screen.
 - A project whose declared library is not installed where the compiler runs now reports Library Not Installed, says the code was not compiled and offers the install command, instead of a raw arduino-cli instruction.
