@@ -2,7 +2,7 @@
     "overview": {
         "title": "Arduino Resources",
         "description": "A guide to Arduino boards, sensors, modules, and components for embedded systems and IoT projects",
-        "totalComponents": 50,
+        "totalComponents": 32,
         "categories": [
             "Board",
             "Sensor",
@@ -77,7 +77,7 @@
                 "Flash Memory": "48 KB",
                 "SRAM": "6 KB",
                 "EEPROM": "256 bytes",
-                "Digital I/O Pins": "20 (5 PWM)",
+                "Digital I/O Pins": "14 (5 PWM)",
                 "Analog Input Pins": "8",
                 "USB": "Micro USB",
                 "Dimensions": "45 x 18 mm"
@@ -284,7 +284,7 @@
             "fullDescription": "The SG90 is a lightweight, affordable micro servo motor perfect for RC aircraft, robots, and automation projects. It provides precise position control with 180-degree rotation and operates on standard PWM signals from Arduino.",
             "specifications": {
                 "Operating Voltage": "4.8V - 6V DC",
-                "Stall Torque": "1.8 kg/cm at 4.8V",
+                "Stall Torque": "1.8 kg·cm at 4.8V",
                 "Operating Speed": "0.1s/60° at 4.8V",
                 "Rotation": "180 degrees",
                 "Pulse Width": "1000µs - 2000µs",
@@ -596,7 +596,7 @@
             "shortDesc": "High-precision digital sensor with ±0.5°C accuracy and ±2% humidity accuracy",
             "fullDescription": "The DHT22 (AM2302) is an upgraded version of the DHT11, offering significantly better accuracy and wider measurement ranges. Ideal for professional weather stations and precision environmental monitoring applications.",
             "specifications": {
-                "Operating Voltage": "3.3V - 5.5V",
+                "Operating Voltage": "3.3V - 6V",
                 "Current Consumption": "2.5mA max",
                 "Temperature Range": "-40°C to +80°C",
                 "Temperature Accuracy": "±0.5°C",
@@ -663,7 +663,7 @@
                 "Peak Current": "2A per channel (3A peak)",
                 "Maximum Power": "25W",
                 "Motor Control": "2 DC motors or 1 stepper",
-                "Protection": "Thermal shutdown, over-current",
+                "Protection": "Thermal shutdown; sense pins for an external current limit",
                 "Voltage Drop": "~2V across driver",
                 "PWM Frequency": "Up to 40kHz",
                 "Dimensions": "43 x 43 x 27 mm"
@@ -775,7 +775,7 @@
                 "ESP32"
             ],
             "relatedComponents": [
-                "esp8266-wifi",
+                "esp8266-nodemcu",
                 "l298n-driver"
             ],
             "tutorials": [
@@ -790,72 +790,6 @@
             ]
         },
         {
-            "slug": "esp8266-wifi",
-            "name": "ESP8266 WiFi Module (NodeMCU)",
-            "category": "Communication",
-            "shortDesc": "WiFi-enabled microcontroller with Arduino IDE support for IoT projects",
-            "fullDescription": "The NodeMCU ESP8266 is a powerful WiFi-enabled development board with integrated TCP/IP stack. Features 80MHz CPU, 4MB flash, and can be programmed directly via Arduino IDE. Perfect for IoT applications requiring internet connectivity.",
-            "specifications": {
-                "Microcontroller": "Tensilica Xtensa LX106",
-                "Operating Voltage": "3.3V",
-                "Input Voltage": "4.5V - 10V (via USB or VIN)",
-                "Clock Speed": "80 MHz (up to 160 MHz)",
-                "Flash Memory": "4 MB",
-                "SRAM": "64 KB + 96 KB data",
-                "Digital I/O": "11-16 pins",
-                "Analog Input": "1 (10-bit ADC)",
-                "WiFi": "802.11 b/g/n 2.4GHz",
-                "USB": "Micro USB with CP2102",
-                "Dimensions": "49 x 25 mm"
-            },
-            "pinout": {
-                "3V3": "3.3V output",
-                "GND": "Ground",
-                "D0-D8": "Digital GPIO pins",
-                "A0": "Analog input (0-3.3V)",
-                "TX/RX": "Serial communication",
-                "RST": "Reset",
-                "EN": "Enable"
-            },
-            "wiring": {
-                "Power": "Micro USB or Vin (5V)",
-                "Sensors": "Connect to 3.3V pins only",
-                "Note": "All GPIO are 3.3V - use level shifters for 5V devices"
-            },
-            "useCases": [
-                "WiFi-enabled IoT devices",
-                "Web servers and APIs",
-                "MQTT clients",
-                "Weather stations with cloud upload",
-                "Home automation nodes",
-                "Remote sensor monitoring"
-            ],
-            "codeSnippet": {
-                "language": "cpp",
-                "title": "WiFi Web Server",
-                "code": "#include <ESP8266WiFi.h>\n#include <ESP8266WebServer.h>\n\nconst char* ssid = \"YourSSID\";\nconst char* password = \"YourPassword\";\n\nESP8266WebServer server(80);\n\nvoid handleRoot() {\n  server.send(200, \"text/html\", \"<h1>ESP8266 WebServer</h1>\");\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  WiFi.begin(ssid, password);\n  \n  while (WiFi.status() != WL_CONNECTED) {\n    delay(500);\n    Serial.print(\".\");\n  }\n  \n  Serial.println(\"\");\n  Serial.print(\"IP: \");\n  Serial.println(WiFi.localIP());\n  \n  server.on(\"/\", handleRoot);\n  server.begin();\n}\n\nvoid loop() {\n  server.handleClient();\n}\n"
-            },
-            "pricing": "$4.00 - $8.00",
-            "image": "/images/resources/esp8266-nodemcu.jpg",
-            "compatibleBoards": [
-                "Standalone (can be programmed via Arduino IDE)"
-            ],
-            "relatedComponents": [
-                "hc-05-bluetooth",
-                "dht22-sensor"
-            ],
-            "tutorials": [
-                {
-                    "title": "ESP8266 Arduino IDE Setup",
-                    "url": "https://randomnerdtutorials.com/how-to-install-esp8266-board-arduino-ide/"
-                },
-                {
-                    "title": "ESP8266 Web Server Tutorial",
-                    "url": "https://randomnerdtutorials.com/esp8266-webserver-arduino/"
-                }
-            ]
-        },
-        {
             "slug": "ds3231-rtc",
             "name": "DS3231 Real-Time Clock Module",
             "category": "Modules",
@@ -865,7 +799,7 @@
                 "Operating Voltage": "2.3V - 5.5V",
                 "Current": "<300µA typical",
                 "Accuracy": "±2ppm (0°C to +40°C), ±3.5ppm (-40°C to +85°C)",
-                "Drift": "~±2 minutes per year",
+                "Drift": "About ±1 minute per year (±2 ppm from 0°C to +40°C)",
                 "Interface": "I2C (address 0x68)",
                 "Battery Backup": "CR2032 3V coin cell",
                 "Alarms": "2 programmable time-of-day",
@@ -929,10 +863,12 @@
             "specifications": {
                 "Operating Voltage": "5V DC",
                 "Contact Rating": "10A at 250V AC, 10A at 30V DC",
+                "Relay Type": "SPDT (Single Pole Double Throw)",
                 "Activation Voltage": "2.5V - 5V",
                 "Driver Current": "15-20mA per channel",
                 "Isolation": "Opto-isolated",
-                "Logic": "Active Low (typically)",
+                "Protection": "Flyback diode included",
+                "Logic": "Active Low on most modules; some have a jumper to choose Low or High",
                 "Response Time": "<10ms",
                 "LED Indicators": "Power and relay status",
                 "Dimensions": "50 x 26 x 18 mm"
@@ -994,12 +930,13 @@
             "fullDescription": "The RC522 RFID module enables reading and writing MIFARE cards and tags that comply with ISO 14443A standard. Operating at 13.56MHz with SPI communication, it's perfect for access control, attendance systems, and smart card applications.",
             "specifications": {
                 "Operating Frequency": "13.56 MHz",
+                "Protocol": "ISO/IEC 14443 A, MIFARE",
                 "Operating Voltage": "2.5V - 3.3V",
                 "Current": "13-26mA (active), <80µA (sleep)",
                 "Read Range": "~5 cm",
                 "Interface": "SPI (up to 10Mbps)",
                 "Supported Cards": "MIFARE Classic, UltraLight, NTAG",
-                "Data Rate": "Up to 424 kbit/s",
+                "Data Rate": "106 to 848 kbit/s to the card (ISO/IEC 14443 A)",
                 "Operating Temp": "-25°C to +85°C",
                 "Dimensions": "40 x 60 mm"
             },
@@ -1065,7 +1002,7 @@
                 "Center Position": "~512 (2.5V at 5V supply)",
                 "Potentiometer": "10kΩ dual-axis",
                 "Switch": "Momentary pushbutton",
-                "Rotation": "360° continuous",
+                "Movement": "Tilts on two axes (X and Y) and clicks down; it does not spin",
                 "Dimensions": "34 x 26 x 32 mm"
             },
             "pinout": {
@@ -1422,7 +1359,6 @@
                 "Operating Voltage": "3.3V - 5V DC",
                 "Photoresistor": "GL5528 or similar",
                 "Resistance Range": "1MΩ (darkness) to 10kΩ (bright light)",
-                "Detection Range": "Lux measurement capability",
                 "Output": "Analog (varying voltage) and Digital (threshold)",
                 "Comparator": "LM393",
                 "Response Time": "<20ms",
@@ -2059,67 +1995,6 @@
                 {
                     "title": "HX711 Library",
                     "url": "https://github.com/bogde/HX711"
-                }
-            ]
-        },
-        {
-            "slug": "ky-026-flame-digital",
-            "name": "KY-026 Flame Sensor Module",
-            "category": "Sensor",
-            "shortDesc": "IR flame detection sensor with both analog and digital output for fire safety",
-            "fullDescription": "The KY-026 is an infrared-based flame detection sensor module that can detect flames and light sources within the infrared spectrum (760-1100nm). Features adjustable sensitivity potentiometer, dual output modes, and can detect flames up to 80cm away. Ideal for robot firefighting and fire alarm applications.",
-            "specifications": {
-                "Operating Voltage": "3.3V - 5.5V DC",
-                "Detection Wavelength": "760nm - 1100nm (IR)",
-                "Detection Range": "20cm - 80cm (adjustable)",
-                "Detection Angle": "Approximately 60°",
-                "Output": "Analog (0-5V) and Digital (HIGH/LOW)",
-                "Sensitivity": "Adjustable via trim potentiometer",
-                "Indicators": "Power LED, Detection LED",
-                "Operating Temperature": "−25°C to +85°C",
-                "Dimensions": "38 x 15 mm"
-            },
-            "pinout": {
-                "VCC": "Power (3.3V - 5V)",
-                "GND": "Ground",
-                "DO": "Digital output",
-                "AO": "Analog output"
-            },
-            "wiring": {
-                "VCC": "Arduino 5V",
-                "GND": "Arduino GND",
-                "DO": "Arduino Digital Pin D5",
-                "AO": "Arduino Analog Pin A1"
-            },
-            "useCases": [
-                "Fire detection and alarm systems",
-                "Robot firefighting competitions",
-                "Flame monitoring in industrial burners",
-                "Automatic fire extinguisher activation",
-                "Safety systems for workshops",
-                "Smart home fire protection"
-            ],
-            "codeSnippet": {
-                "language": "cpp",
-                "title": "Advanced Flame Detection",
-                "code": "// KY-026 Flame Sensor Module\nconst int flameAnalog = A1;\nconst int flameDigital = 5;\nconst int alarmPin = 9;\nconst int ledPin = 13;\n\nint threshold = 600; // Analog threshold\n\nvoid setup() {\n  pinMode(flameDigital, INPUT);\n  pinMode(alarmPin, OUTPUT);\n  pinMode(ledPin, OUTPUT);\n  Serial.begin(9600);\n  Serial.println(\"KY-026 Flame Detection System\");\n}\n\nvoid loop() {\n  int analogValue = analogRead(flameAnalog);\n  int digitalValue = digitalRead(flameDigital);\n  \n  Serial.print(\"Analog: \");\n  Serial.print(analogValue);\n  Serial.print(\" | Digital: \");\n  Serial.print(digitalValue);\n  \n  // Flame detection logic\n  if (digitalValue == LOW || analogValue > threshold) {\n    Serial.println(\" - FLAME DETECTED!\");\n    digitalWrite(ledPin, HIGH);\n    \n    // Sound alarm\n    tone(alarmPin, 1000, 200);\n    delay(300);\n    tone(alarmPin, 1500, 200);\n    delay(300);\n  } else {\n    Serial.println(\" - Normal\");\n    digitalWrite(ledPin, LOW);\n    noTone(alarmPin);\n  }\n  \n  delay(500);\n}\n"
-            },
-            "pricing": "$1.50 - $3.00",
-            "image": "/images/resources/ky026-flame.jpg",
-            "compatibleBoards": [
-                "Arduino Uno",
-                "Arduino Nano",
-                "Arduino Mega",
-                "ESP32"
-            ],
-            "relatedComponents": [
-                "mq2-gas-sensor",
-                "relay-module-5v"
-            ],
-            "tutorials": [
-                {
-                    "title": "KY-026 Flame Sensor Guide",
-                    "url": "https://sensorkit.joy-it.net/en/sensors/ky-026"
                 }
             ]
         }

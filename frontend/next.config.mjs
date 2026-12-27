@@ -28,6 +28,14 @@ const nextConfig = {
       { source: '/categories/:slug*', destination: '/projects', permanent: true },
       { source: '/about', destination: '/docs#open-source', permanent: true },
       { source: '/faq', destination: '/docs#questions', permanent: true },
+      // Parts that were listed twice now have one page each.
+      ...[
+        ['components/relay-module-5v', 'arduino/relay-module-5v'],
+        ['components/ds3231-rtc', 'arduino/ds3231-rtc'],
+        ['components/rc522-rfid', 'arduino/rfid-rc522'],
+        ['arduino/esp8266-wifi', 'esp32/esp8266-nodemcu'],
+        ['arduino/ky-026-flame-digital', 'arduino/flame-sensor-module'],
+      ].map(([from, to]) => ({ source: `/resources/${from}`, destination: `/resources/${to}`, permanent: true })),
     ]
   },
   async rewrites() {

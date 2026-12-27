@@ -20,10 +20,10 @@
                 "Flash Memory": "4MB",
                 "SRAM": "520KB",
                 "Connectivity": "WiFi 802.11 b/g/n, Bluetooth v4.2 (BR/EDR and BLE)",
-                "GPIO Pins": "40 pins (30-pin or 36-pin variant)",
-                "ADC": "16 channels, 12-bit",
+                "GPIO Pins": "34 on the ESP32 chip; the 30-pin and 36-pin boards bring out fewer",
+                "ADC": "18 channels, 12-bit (ADC2 pins can’t be read while Wi-Fi is on)",
                 "DAC": "2 channels, 8-bit",
-                "PWM": "19 pins",
+                "PWM": "16 LEDC channels, on any output pin",
                 "Touch Sensors": "10 capacitive touch pins",
                 "Communication": "3x UART, 3x SPI, 2x I2C, I2S",
                 "Special Features": "Hall sensor, temperature sensor",
@@ -153,12 +153,12 @@
                 "Connectivity": "WiFi 802.11 b/g/n, Bluetooth LE 5.0 (2Mbps)",
                 "GPIO Pins": "45 programmable",
                 "ADC": "20 channels, 12-bit",
-                "DAC": "2 channels",
+                "DAC": "None (the ESP32-S3 has no DAC)",
                 "Communication": "3x UART, 2x I2C, 4x SPI, 2x I2S",
                 "Special Features": "Vector instructions for AI, LCD interface, DVP camera interface",
                 "USB": "USB OTG, USB Serial/JTAG",
                 "Neural Network": "Vector instruction acceleration",
-                "Dimensions": "25.4 x 46 mm"
+                "Dimensions": "62.8 x 25.4 mm (board)"
             },
             "pinout": {
                 "Power": "5V, 3.3V, GND",
@@ -285,7 +285,7 @@
                 "Dimensions": "58 x 31 x 13 mm"
             },
             "pinout": {
-                "Power": "VIN (7-12V), 3V3, GND",
+                "Power": "VIN (5V is safest; keep it under about 7V), 3V3, GND",
                 "Serial": "TX (GPIO1), RX (GPIO3)",
                 "I2C": "SDA (GPIO4/D2), SCL (GPIO5/D1)",
                 "SPI": "MOSI (GPIO13), MISO (GPIO12), SCK (GPIO14), CS (GPIO15)",
@@ -341,7 +341,7 @@
                 "PWM": "All GPIO pins",
                 "Communication": "UART, SPI, I2C",
                 "USB-to-Serial": "CH340G",
-                "Power": "5V via Micro-USB, up to 24V max input, 3.3V logic",
+                "Power": "5V via Micro-USB or the 5V pin, 3.3V logic",
                 "Deep Sleep": "Optimized for battery applications",
                 "Dimensions": "34 x 25 x 6 mm"
             },
@@ -466,7 +466,7 @@
                 "Protocols": "Matter, Thread, Zigbee support",
                 "GPIO Pins": "30 programmable (QFN40 package)",
                 "ADC": "7 channels, 12-bit",
-                "Communication": "3x UART, 2x I2C, 3x SPI, I2S, USB Serial/JTAG",
+                "Communication": "3x UART (one low-power), 2x I2C (one low-power), 1x general-purpose SPI, I2S, USB Serial/JTAG",
                 "Security": "RSA-3072 secure boot, AES-128/256 encryption, HMAC, ECDSA",
                 "Power Consumption": "Low-power with WiFi 6 TWT support",
                 "Dimensions": "Standard dev board form factor"
@@ -474,8 +474,8 @@
             "pinout": {
                 "Power": "5V (USB), 3.3V, GND",
                 "Serial": "TX (GPIO16), RX (GPIO17)",
-                "I2C": "SDA (GPIO6), SCL (GPIO7)",
-                "SPI": "MOSI (GPIO7), MISO (GPIO2), SCK (GPIO6)",
+                "I2C": "SDA (GPIO23), SCL (GPIO22) by default in the Arduino core",
+                "SPI": "MOSI (GPIO19), MISO (GPIO20), SCK (GPIO21), SS (GPIO18) by default in the Arduino core",
                 "USB": "D+ (GPIO13), D- (GPIO12)"
             },
             "useCases": [
@@ -650,7 +650,7 @@
                 "GPIO Pins": "43 programmable",
                 "ADC": "20 channels, 13-bit",
                 "DAC": "2 channels, 8-bit",
-                "Communication": "4x SPI, 2x I2C, 2x I2S, 2x UART",
+                "Communication": "4x SPI (2 for general use), 2x I2C, 1x I2S, 2x UART",
                 "USB": "USB OTG 1.1 (native, no USB-to-Serial chip needed)",
                 "Touch": "14 capacitive touch pins",
                 "Temperature Sensor": "Built-in",
@@ -880,9 +880,9 @@
             "shortDesc": "ESP32 with built-in 1.14\" IPS color display and two programmable buttons",
             "fullDescription": "The LILYGO T-Display features an ESP32 with a built-in 1.14-inch 135x240 IPS color display, two programmable buttons, and battery charging circuit. Its compact design and integrated display make it perfect for creating portable displays, gauges, and interactive devices without external components.",
             "specifications": {
-                "Processor": "ESP32-WROVER-B dual-core @ 240MHz",
-                "Flash Memory": "4MB",
-                "PSRAM": "8MB",
+                "Processor": "ESP32 dual-core @ 240MHz",
+                "Flash Memory": "4MB or 16MB",
+                "PSRAM": "None (set PSRAM to Disabled in the Arduino IDE)",
                 "Display": "1.14\" IPS TFT 135x240 ST7789",
                 "Buttons": "2 programmable buttons",
                 "Battery": "JST 1.25mm connector, charging circuit",
@@ -892,9 +892,9 @@
                 "Dimensions": "52 x 26 x 9 mm"
             },
             "pinout": {
-                "Display": "GPIO 4 (TFT_CS), GPIO 16 (DC), GPIO 23 (MOSI), GPIO 18 (SCK)",
+                "Display": "GPIO 19 (MOSI), GPIO 18 (SCLK), GPIO 5 (CS), GPIO 16 (DC), GPIO 23 (RST), GPIO 4 (backlight)",
                 "Buttons": "GPIO 0, GPIO 35",
-                "LED": "GPIO 5",
+                "Battery": "GPIO 34 (battery voltage)",
                 "Available": "Multiple GPIO pins exposed"
             },
             "useCases": [
@@ -912,9 +912,6 @@
             },
             "pricing": "$10 - $15",
             "image": "/images/resources/lilygo-t-display.jpg",
-            "compatibleBoards": [
-                "ESP32-WROVER modules"
-            ],
             "relatedComponents": [
                 "m5stick-c-plus",
                 "esp32-wrover"
@@ -934,32 +931,25 @@
             "slug": "esp32-ethernet-kit",
             "name": "ESP32-Ethernet-Kit",
             "category": "Board",
-            "shortDesc": "ESP32 development board with wired Ethernet, PoE support, and CAN bus",
-            "fullDescription": "The ESP32-Ethernet-Kit combines WiFi/Bluetooth with wired 100Mbps Ethernet via the IP101GRI PHY chip. Features optional PoE (Power over Ethernet), CAN bus interface, SD card slot, and LCD interface, making it ideal for industrial applications requiring reliable wired connectivity.",
+            "shortDesc": "ESP32 development board with wired Ethernet and optional PoE",
+            "fullDescription": "The ESP32-Ethernet-Kit combines WiFi/Bluetooth with wired 100Mbps Ethernet via the IP101GRI PHY chip. An optional PoE board powers it over the Ethernet cable, making it ideal for industrial applications requiring reliable wired connectivity.",
             "specifications": {
-                "Processor": "ESP32-WROVER-B dual-core @ 240MHz",
+                "Processor": "ESP32-WROVER-E dual-core @ 240MHz (v1.2)",
                 "Flash Memory": "4MB",
                 "PSRAM": "8MB",
                 "Ethernet": "10/100Mbps via IP101GRI PHY",
-                "PoE": "Optional 802.3af PoE support",
-                "CAN Bus": "SN65HVD230 CAN transceiver",
-                "Storage": "MicroSD card slot",
-                "LCD Interface": "8-bit parallel LCD interface",
+                "PoE": "Optional PoE board (IEEE 802.3at)",
                 "USB": "Micro-USB",
                 "GPIO": "Accessible via headers",
                 "Dimensions": "88 x 68 mm"
             },
             "pinout": {
-                "Ethernet PHY": "RMII interface (GPIO0,19,21,22,25,26,27)",
-                "CAN": "TX (GPIO25), RX (GPIO26)",
-                "SD Card": "SPI interface",
-                "LCD": "8-bit parallel data bus"
+                "Ethernet PHY": "RMII interface (GPIO0,19,21,22,25,26,27)"
             },
             "useCases": [
                 "Industrial automation and control",
                 "Reliable network appliances",
                 "PoE-powered IoT devices",
-                "CAN bus gateways",
                 "Wired security systems",
                 "Network monitoring devices"
             ],
@@ -971,7 +961,7 @@
             "pricing": "$25 - $35",
             "image": "/images/resources/esp32-ethernet-kit.jpg",
             "compatibleBoards": [
-                "ESP32-WROVER-B"
+                "ESP32-WROVER-E"
             ],
             "relatedComponents": [
                 "esp32-wrover",

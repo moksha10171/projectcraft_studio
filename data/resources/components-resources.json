@@ -2,7 +2,7 @@
     "overview": {
         "title": "Electronic Components Library",
         "description": "Essential passive and active electronic components including resistors, capacitors, transistors, ICs, and diodes with specifications, applications, and circuit examples",
-        "totalComponents": 22,
+        "totalComponents": 19,
         "categories": [
             "Resistor",
             "Capacitor",
@@ -295,6 +295,7 @@
                 "Drain-Source Voltage (Vdss)": "100V",
                 "On-Resistance (Rds(on))": "0.044Ω @ Vgs=10V",
                 "Gate Threshold Voltage (Vgs(th))": "2-4V",
+                "Logic Level": "No. Rds(on) is rated at Vgs = 10V, so a 5V Arduino pin does not fully turn it on",
                 "Power Dissipation": "130W @ 25°C",
                 "Package": "TO-220 (3-pin through-hole)",
                 "Pin Configuration": "1=Gate, 2=Drain, 3=Source"
@@ -320,7 +321,7 @@
             },
             "pricing": "$0.50 - $1.50",
             "image": "/images/resources/irf540n-mosfet.jpg",
-            "safetyNotes": "Use heatsink for high-current applications. Always add flyback diode for inductive loads. Gate-source voltage should not exceed 20V.",
+            "safetyNotes": "Use heatsink for high-current applications. Always add flyback diode for inductive loads. Gate-source voltage should not exceed 20V. Driven straight from a 5V pin it stays partly on and heats up; use a logic-level MOSFET or a gate driver for high currents.",
             "relatedComponents": [
                 "2n2222-transistor",
                 "1n4007-diode",
@@ -409,8 +410,8 @@
                 "Output Current": "1.5A max",
                 "Input Voltage Range": "7V to 35V",
                 "Dropout Voltage": "~2V",
-                "Line Regulation": "100mV typical",
-                "Load Regulation": "100mV typical",
+                "Line Regulation": "4mV typical, 100mV max (7V to 25V in)",
+                "Load Regulation": "9mV typical, 100mV max (5mA to 1.5A)",
                 "Package": "TO-220 (3-pin)",
                 "Operating Temperature": "0°C to +125°C",
                 "Thermal Shutdown": "Yes"
@@ -531,7 +532,7 @@
                 "Output Type": "3-state (can be high-Z)"
             },
             "pinout": {
-                "Pin 1-7, 15": "Q1-Q7, Q7' - Parallel outputs",
+                "Pin 15, 1-7": "Q0 (pin 15), Q1-Q7 (pins 1-7) - Parallel outputs",
                 "Pin 8": "GND - Ground",
                 "Pin 9": "Q7S - Serial output for cascading",
                 "Pin 10": "MR - Master reset (active low, tie HIGH)",
@@ -696,8 +697,8 @@
                 "Type": "Silicon Rectifier Diode",
                 "Forward Current (If)": "1A average",
                 "Peak Reverse Voltage (Vrrm)": "1000V",
-                "Forward Voltage Drop (Vf)": "0.7V @ 1A (1.1V max)",
-                "Recovery Time": "Fast recovery",
+                "Forward Voltage Drop (Vf)": "1.1V max @ 1A",
+                "Recovery Time": "Standard recovery (not a fast diode)",
                 "Package": "DO-41 (axial leads)",
                 "Operating Temperature": "-65°C to +175°C",
                 "Polarity": "Cathode marked with band"
@@ -850,71 +851,6 @@
             ]
         },
         {
-            "slug": "rc522-rfid",
-            "name": "RC522 RFID Module",
-            "category": "Communication",
-            "shortDesc": "13.56MHz RFID reader/writer module for access control and contactless identification",
-            "fullDescription": "The RC522 is a highly integrated RFID reader/writer module operating at 13.56MHz. It supports ISO/IEC 14443 A/MIFARE cards and provides SPI, I2C, and UART interfaces. Ideal for access control systems, inventory management, and contactless payment applications.",
-            "specifications": {
-                "Type": "RFID Reader/Writer Module",
-                "Frequency": "13.56 MHz",
-                "Protocol": "ISO/IEC 14443 A, MIFARE",
-                "Read Range": "0 - 60mm (depending on tag size)",
-                "Interface": "SPI (default), I2C, UART",
-                "Operating Voltage": "3.3V",
-                "Current Draw": "13-26mA (active), <80µA (power down)",
-                "Data Rate": "Up to 10 Mbit/s",
-                "Supported Cards": "MIFARE Classic 1K, 4K, Ultralight, DESFire",
-                "Operating Temperature": "-20C to +80C",
-                "Dimensions": "40 x 60mm (module with antenna)"
-            },
-            "pinout": {
-                "SDA/SS": "SPI Chip Select",
-                "SCK": "SPI Clock",
-                "MOSI": "SPI Data In",
-                "MISO": "SPI Data Out",
-                "IRQ": "Interrupt (optional)",
-                "GND": "Ground",
-                "RST": "Reset",
-                "3.3V": "Power supply"
-            },
-            "wiring": {
-                "Arduino Uno": "SDA->Pin 10, SCK->Pin 13, MOSI->Pin 11, MISO->Pin 12, RST->Pin 9",
-                "ESP32": "Use any GPIO pins for SPI",
-                "Note": "MUST use 3.3V power, NOT 5V!"
-            },
-            "useCases": [
-                "Access control systems",
-                "Automated attendance tracking",
-                "Smart lockers and cabinets",
-                "Inventory and asset management",
-                "Contactless payment terminals",
-                "Library book management"
-            ],
-            "codeSnippet": {
-                "language": "cpp",
-                "title": "RC522 Card Reading",
-                "code": "// Requires MFRC522 library\n#include <SPI.h>\n#include <MFRC522.h>\n\n#define SS_PIN 10\n#define RST_PIN 9\n\nMFRC522 rfid(SS_PIN, RST_PIN);\n\nvoid setup() {\n  Serial.begin(9600);\n  SPI.begin();\n  rfid.PCD_Init();\n  \n  Serial.println(\"RFID Reader Ready\");\n  Serial.println(\"Place card near reader...\");\n}\n\nvoid loop() {\n  if (!rfid.PICC_IsNewCardPresent())\n    return;\n  \n  if (!rfid.PICC_ReadCardSerial())\n    return;\n  \n  Serial.print(\"Card UID: \");\n  for (byte i = 0; i < rfid.uid.size; i++) {\n    Serial.print(rfid.uid.uidByte[i] < 0x10 ? \" 0\" : \" \");\n    Serial.print(rfid.uid.uidByte[i], HEX);\n  }\n  Serial.println();\n  \n  rfid.PICC_HaltA();\n  rfid.PCD_StopCrypto1();\n  \n  delay(1000);\n}"
-            },
-            "pricing": "$1 - $3",
-            "image": "/images/resources/rc522-rfid.jpg",
-            "safetyNotes": "CRITICAL: Use only 3.3V power! 5V will damage the module. Many modules include level shifters for 5V MCU compatibility.",
-            "relatedComponents": [
-                "pn532-nfc",
-                "oled-ssd1306"
-            ],
-            "tutorials": [
-                {
-                    "title": "RC522 RFID Tutorial",
-                    "url": "https://lastminuteengineers.com/how-rfid-works-rc522-arduino-tutorial/"
-                },
-                {
-                    "title": "MFRC522 Library Guide",
-                    "url": "https://github.com/miguelbalboa/rfid"
-                }
-            ]
-        },
-        {
             "slug": "pn532-nfc",
             "name": "PN532 NFC/RFID Module",
             "category": "Communication",
@@ -963,7 +899,7 @@
             "image": "/images/resources/pn532-nfc.jpg",
             "safetyNotes": "Module typically includes voltage regulator for 5V operation. Check module specifications for power requirements.",
             "relatedComponents": [
-                "rc522-rfid",
+                "rfid-rc522",
                 "esp32-devkit-v1"
             ],
             "tutorials": [
@@ -1095,138 +1031,6 @@
                 {
                     "title": "GPS Tracker Project",
                     "url": "https://create.arduino.cc/projecthub/electropeak/neo-6m-gps-module-with-arduino-70d24e"
-                }
-            ]
-        },
-        {
-            "slug": "relay-module-5v",
-            "name": "5V Single Channel Relay Module",
-            "category": "Modules",
-            "shortDesc": "Optocoupler-isolated relay for controlling high-power AC/DC devices with microcontrollers",
-            "fullDescription": "The 5V relay module allows microcontrollers to safely control high-voltage and high-current devices. Featuring optocoupler isolation for protection, it can switch up to 250VAC/30VDC at 10A, making it essential for home automation and appliance control projects.",
-            "specifications": {
-                "Type": "Electromechanical Relay Module",
-                "Control Voltage": "5V DC",
-                "Relay Type": "SPDT (Single Pole Double Throw)",
-                "Contact Rating": "10A @ 250VAC, 10A @ 30VDC",
-                "Coil Resistance": "70Ω",
-                "Trigger Current": "15-20mA",
-                "Isolation": "Optocoupler (PC817)",
-                "LED Indicators": "Power and relay status",
-                "Switching Time": "<10ms",
-                "Protection": "Flyback diode included",
-                "Screw Terminals": "COM, NO, NC",
-                "Logic": "Active LOW or HIGH (jumper selectable)",
-                "Dimensions": "50 x 26 x 18mm (single channel)"
-            },
-            "pinout": {
-                "VCC": "5V power input",
-                "GND": "Ground",
-                "IN": "Control signal input",
-                "COM": "Common terminal (relay)",
-                "NO": "Normally Open contact",
-                "NC": "Normally Closed contact"
-            },
-            "wiring": {
-                "Arduino": "VCC to 5V, GND to GND, IN to Digital Pin",
-                "Load Connection": "AC/DC device between COM and NO (or NC)",
-                "Safety": "Never work on live AC circuits without proper safety measures"
-            },
-            "useCases": [
-                "Home automation and appliance control",
-                "Lighting control systems",
-                "Motor and pump control",
-                "Irrigation systems",
-                "Smart power outlets",
-                "Industrial automation"
-            ],
-            "codeSnippet": {
-                "language": "cpp",
-                "title": "Arduino Relay Control",
-                "code": "// Simple relay control example\nconst int relayPin = 7;\n\nvoid setup() {\n  pinMode(relayPin, OUTPUT);\n  digitalWrite(relayPin, LOW); // Relay OFF (for active HIGH modules)\n  Serial.begin(9600);\n  Serial.println(\"Relay Module Ready\");\n}\n\nvoid loop() {\n  // Turn relay ON\n  digitalWrite(relayPin, HIGH);\n  Serial.println(\"Relay ON - Device Powered\");\n  delay(5000);\n  \n  // Turn relay OFF\n  digitalWrite(relayPin, LOW);\n  Serial.println(\"Relay OFF - Device Unpowered\");\n  delay(5000);\n}\n\n// For multiple relays:\n// const int relay1 = 7;\n// const int relay2 = 8;\n// digitalWrite(relay1, HIGH);\n// digitalWrite(relay2, LOW);"
-            },
-            "pricing": "$1 - $3 (single), $3-8 (4-channel)",
-            "image": "/images/resources/relay-module-5v.jpg",
-            "safetyNotes": "WARNING: Can switch mains voltage (110V/220V AC). Risk of electric shock. Only qualified personnel should work with AC power. Always disconnect power before wiring.",
-            "relatedComponents": [
-                "pir-sensor",
-                "esp32-devkit-v1"
-            ],
-            "tutorials": [
-                {
-                    "title": "Relay Module Tutorial",
-                    "url": "https://randomnerdtutorials.com/guide-for-relay-module-with-arduino/"
-                },
-                {
-                    "title": "Home Automation with Relays",
-                    "url": "https://create.arduino.cc/projecthub/electropeak/home-automation-using-arduino-and-relay-module-f5ff9c"
-                }
-            ]
-        },
-        {
-            "slug": "ds3231-rtc",
-            "name": "DS3231 Real-Time Clock Module",
-            "category": "Modules",
-            "shortDesc": "High-precision RTC with temperature-compensated crystal and battery backup for timekeeping",
-            "fullDescription": "The DS3231 is an extremely accurate I2C real-time clock with integrated temperature-compensated crystal oscillator (TCXO). With battery backup capability and ±2ppm accuracy, it maintains accurate time even when the main power is off, perfect for data logging and scheduling applications.",
-            "specifications": {
-                "Type": "Real-Time Clock (RTC) Module",
-                "Clock Chip": "DS3231 (Maxim Integrated)",
-                "Accuracy": "±2ppm (±1 minute/year)",
-                "Temperature Compensation": "Yes (TCXO)",
-                "Interface": "I2C (400kHz)",
-                "I2C Address": "0x68",
-                "Operating Voltage": "2.3V - 5.5V",
-                "Current Draw": "200µA (active), 840nA (battery backup)",
-                "Battery": "CR2032 (3V, included on most modules)",
-                "Battery Life": "8-10 years (typical)",
-                "Temperature Range": "-40°C to +85°C",
-                "Timekeeping": "Seconds, minutes, hours, day, date, month, year",
-                "Alarms": "2 programmable alarms",
-                "Square Wave": "1Hz, 1.024kHz, 4.096kHz, 8.192kHz",
-                "Dimensions": "38 x 22 x 14mm (with battery holder)"
-            },
-            "pinout": {
-                "VCC": "5V or 3.3V power",
-                "GND": "Ground",
-                "SDA": "I2C Data",
-                "SCL": "I2C Clock",
-                "SQW": "Square Wave output (optional)",
-                "32K": "32.768kHz output (optional)"
-            },
-            "wiring": {
-                "Arduino Uno": "SDA to A4, SCL to A5, VCC to 5V, GND to GND",
-                "Arduino Mega": "SDA to Pin 20, SCL to Pin 21",
-                "ESP32": "SDA to GPIO21, SCL to GPIO22 (or any I2C pins)"
-            },
-            "useCases": [
-                "Data logging with timestamps",
-                "Scheduling and automation systems",
-                "Digital clocks and alarm systems",
-                "Time-based event triggering",
-                "Calendar applications",
-                "Power-efficient timekeeping"
-            ],
-            "codeSnippet": {
-                "language": "cpp",
-                "title": "Arduino RTC Time Reading",
-                "code": "// Requires RTClib library\n#include <Wire.h>\n#include <RTClib.h>\n\nRTC_DS3231 rtc;\n\nvoid setup() {\n  Serial.begin(9600);\n  \n  if (!rtc.begin()) {\n    Serial.println(\"RTC not found!\");\n    while (1);\n  }\n  \n  if (rtc.lostPower()) {\n    Serial.println(\"RTC lost power, setting time!\");\n    // Set to compile time\n    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));\n  }\n}\n\nvoid loop() {\n  DateTime now = rtc.now();\n  \n  Serial.print(now.year(), DEC);\n  Serial.print('/');\n  Serial.print(now.month(), DEC);\n  Serial.print('/');\n  Serial.print(now.day(), DEC);\n  Serial.print(\" \");\n  Serial.print(now.hour(), DEC);\n  Serial.print(':');\n  Serial.print(now.minute(), DEC);\n  Serial.print(':');\n  Serial.print(now.second(), DEC);\n  Serial.println();\n  \n  Serial.print(\"Temperature: \");\n  Serial.print(rtc.getTemperature());\n  Serial.println(\" C\");\n  \n  delay(1000);\n}"
-            },
-            "pricing": "$2 - $5",
-            "image": "/images/resources/ds3231-rtc.jpg",
-            "safetyNotes": "Install CR2032 battery with correct polarity. Battery backup ensures time is maintained during power loss.",
-            "relatedComponents": [
-                "oled-ssd1306",
-                "lcd-16x2"
-            ],
-            "tutorials": [
-                {
-                    "title": "DS3231 RTC Module Tutorial",
-                    "url": "https://lastminuteengineers.com/ds3231-rtc-arduino-tutorial/"
-                },
-                {
-                    "title": "Data Logger with RTC",
-                    "url": "https://randomnerdtutorials.com/arduino-temperature-data-logger-with-sd-card-module/"
                 }
             ]
         },

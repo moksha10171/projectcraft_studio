@@ -23,6 +23,16 @@ test('every part page has its name, type, code and only working links', () => {
   }
 })
 
+test('each part has one page, in one family', () => {
+  const seen = new Map<string, string>()
+  for (const family of PART_FAMILIES) {
+    for (const { slug } of partSlugs(family.id)) {
+      assert.ok(!seen.has(slug), `${slug} is listed under both ${seen.get(slug)} and ${family.id}`)
+      seen.set(slug, family.id)
+    }
+  }
+})
+
 test('every related part named in the data has a page', () => {
   for (const family of PART_FAMILIES) {
     for (const raw of family.parts as { slug: string; relatedComponents?: string[] }[]) {
